@@ -105,10 +105,56 @@ try {
   await expect(lookup).toHaveValue(fitImport.id)
   expect(fitImport.id).not.toBe(appleId)
   expect(fitImport.records.length).toBeGreaterThan(0)
+  for (const [format, name] of [
+    ["tcx", "wearable-workout.tcx"],
+    ["gpx", "wearable-route.gpx"],
+    ["csv", "wearable-samples.csv"],
+  ]) {
+    await page.getByLabel("Wearable file format").selectOption(format)
+    const fixtureUrl = new URL(`../../tests/fixtures/${name}`, import.meta.url)
+    await fileInput.setInputFiles({ name, mimeType: "application/octet-stream", buffer: await readFile(fixtureUrl) })
+    const imported = page.waitForResponse((response) => new URL(response.url()).search === `?format=${format}`)
+    await importButton.click()
+    const response = await imported
+    expect(response.status()).toBe(200)
+    const data = await response.json()
+    expect(data.source_format).toBe(format)
+    await expect(lookup).toHaveValue(data.id)
+  }
   await lookup.fill(appleId)
   await page.getByRole("button", { name: "Open wearable import" }).click()
   await expect(page.getByText("Wearable import opened.")).toBeVisible()
   await expect(lookup).toHaveValue(appleId)
+
+  await page.getByRole("button", { name: "Timeline", exact: true }).click()
+  await page.locator("#timeline-day").fill("2026-03-08")
+  await page.getByLabel("Time zone").fill("America/New_York")
+  await page.getByRole("button", { name: "Load timeline" }).click()
+  await expect(page.getByRole("status").filter({ hasText: "23-hour calendar day" })).toBeVisible()
+
+  await page.getByRole("button", { name: "Diary", exact: true }).click()
+  await page.locator("#diary-source").selectOption("food_id:fixture-oats")
+  await page.getByRole("button", { name: "Add portion", exact: true }).click()
+  await page.getByRole("button", { name: "Calculate nutrition totals" }).click()
+  await expect(page.getByText("150 kcal", { exact: true })).toBeVisible()
+
+  await page.getByRole("button", { name: "Capture", exact: true }).click()
+  await page.getByLabel("Capture method").selectOption("hydration")
+  await page.getByRole("button", { name: "Create review draft" }).click()
+  const reviewForm = page.getByRole("region", { name: "Review draft" })
+  await reviewForm.getByLabel("Amount", { exact: true }).fill("0.25")
+  await reviewForm.getByLabel("Unit", { exact: true }).selectOption("l")
+  await page.getByRole("button", { name: "Confirm reviewed entry" }).click()
+  await expect(page.getByText("water · 250 ml", { exact: true })).toBeVisible()
+
+  await page.getByRole("button", { name: "Labs", exact: true }).click()
+  await page.getByRole("button", { name: "Preview report" }).click()
+  await expect(page.getByRole("button", { name: "Show verified trends" })).toBeDisabled()
+  await page.getByRole("checkbox", { name: "Verified fixture-protein from fixture-lab-first" }).check()
+  await page.getByRole("button", { name: "Show verified trends" }).click()
+  await expect(page.getByRole("heading", { name: "fixture-protein (g/L)" })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+
   await page.getByRole("button", { name: "Insole", exact: true }).click()
   await expect(page.getByRole("heading", { name: "Pressure replay" })).toBeVisible()
   await page.getByRole("button", { name: "Lock workspace" }).click()
@@ -117,7 +163,7 @@ try {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
   expect(externalRequests.length).toBe(0)
   expect(pageErrors).toBe(0)
-  console.log("Browser smoke passed: owner access, insole and wearable imports, replay, export and token cleanup")
+  console.log("Browser smoke passed: owner access, imports, replay, export, timeline, diary, hydration, lab review and token cleanup")
 } finally {
   await browser.close()
 }

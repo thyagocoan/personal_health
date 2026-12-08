@@ -12,4 +12,7 @@ States: Proposed, Ready, In Progress, Blocked, Review, Done. Ready requires appr
 | TASK-007 | REQ-25 | Verify integrated revision | P1 | qa_engineer, security_engineer, code_reviewer | TASK-006 | Required checks pass and blocking defects close. | Done | [Delivery report](SYNTHETIC_SLICE_DELIVERY.md) and [hosted check](https://github.com/thyagocoan/personal_health/actions/runs/48022979761) |
 | TASK-008 | REQ-18 | W1 synthetic XML/ZIP and FIT imports | P2 | backend_engineer, database_engineer, frontend_engineer and Lead | Released synthetic foundation and owner approval for W1 | Normalize selected data with provenance, deduplicate exact replays, reject unmarked/invalid input, and verify authenticated retrieval, deletion and backup/restore | Done locally | [W1 delivery report](WEARABLE_IMPORTS_DELIVERY.md) |
 
-These IDs coordinate the first increment. The [domain work packages](../planning/backlog.md) retain module sequencing and specialist dependencies.
+TASK-008 shipped in v0.2.0. [TASK-009 through TASK-018](NEXT_TEN_TASKS.md) are staged
+for review in task order. Live MedGemma evaluation remains pending gated checkpoint
+access and a configured local runtime. The [domain work packages](../planning/backlog.md)
+retain module sequencing and specialist dependencies.
