@@ -8,6 +8,7 @@ import socket
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from http.client import HTTPConnection
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.error import HTTPError
@@ -136,6 +137,21 @@ def request(base, path, token=None, body=None, *, method=None, origin=None):
         return response.status, payload, response.headers
 
 
+def oversize_status(port: int, token: str) -> int:
+    """Check that the server rejects an oversized declaration before any body is sent."""
+    connection = HTTPConnection("127.0.0.1", port, timeout=25)
+    try:
+        connection.putrequest("POST", IMPORT)
+        connection.putheader("Authorization", "Bearer " + token)
+        connection.putheader("Content-Type", "application/json")
+        connection.putheader("Content-Length", str(8 * 1024 * 1024 + 1))
+        connection.endheaders()
+        with connection.getresponse() as response:
+            return response.status
+    finally:
+        connection.close()
+
+
 def free_port():
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
@@ -180,7 +196,7 @@ def verify(home: Path, browser: bool, *, build: bool = True):
             request(base, IMPORT, token, b'{"invalid":"verification-canary"}')[0] == 422,
             "malformed upload is rejected",
         )
-        oversize = request(base, IMPORT, token, b" " * (8 * 1024 * 1024 + 1))[0]
+        oversize = oversize_status(source_port, token)
         expect(oversize == 413, f"oversize upload returns 413 (observed {oversize})")
         with ThreadPoolExecutor(2) as workers:
             results = list(workers.map(lambda _: request(base, IMPORT, token, golden), range(2)))
