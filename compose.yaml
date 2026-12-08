@@ -1,0 +1,126 @@
+services:
+  db:
+    image: postgres:17-alpine@sha256:742f40ea20b9ff2ff31db5458d127452988a2164df9e17441e191f3b72252193
+    entrypoint: ["/bin/sh", "/usr/local/bin/prepare-local-credentials.sh"]
+    tmpfs: ["/run/db-credentials:mode=0700"]
+    environment:
+      POSTGRES_DB: personal_health
+      POSTGRES_USER: postgres
+    secrets: [database_password, database_admin_password]
+    dns: [127.0.0.1]
+    volumes:
+      - type: bind
+        source: ${PHI_DATA_ROOT:?Create local settings first}/database
+        target: /var/lib/postgresql/data
+        bind: { create_host_path: false }
+      - ./infrastructure/init-database.sh:/docker-entrypoint-initdb.d/01-insole.sh:ro
+      - ./infrastructure/prepare-database-credentials.sh:/usr/local/bin/prepare-local-credentials.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "insole", "-d", "personal_health"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    networks: [persistence]
+  api: &api_service
+    image: personal-health-api:local
+    build:
+      context: .
+      dockerfile: infrastructure/api.Dockerfile
+    user: "${PHI_UID:-10001}:${PHI_GID:-10001}"
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    depends_on:
+      db: { condition: service_healthy }
+    environment: &api_environment
+      PHI_DATABASE_URL_FILE: /run/secrets/database_url
+      PHI_TOKEN_FILE: /run/secrets/token
+      PHI_OBJECT_KEY_FILE: /run/secrets/object_key
+      PHI_LEDGER_KEY_FILE: /run/secrets/ledger_key
+      PHI_OBJECT_DIR: /objects
+      PHI_LEDGER_DIR: /ledger
+      PHI_LEDGER_HEAD_DIR: /ledger-head
+      PHI_ORIGIN: http://127.0.0.1:${PHI_PORT:-3000}
+    secrets: [database_url, token, object_key, ledger_key]
+    dns: [127.0.0.1]
+    volumes:
+      - type: bind
+        source: ${PHI_DATA_ROOT}/objects
+        target: /objects
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${PHI_LEDGER_ROOT:?Create the canonical ledger directory first}
+        target: /ledger
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${PHI_LEDGER_HEAD_ROOT:?Create the ledger checkpoint directory first}
+        target: /ledger-head
+        bind: { create_host_path: false }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2).close()"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    networks: [persistence, application]
+  maintenance:
+    <<: *api_service
+    profiles: [maintenance]
+    healthcheck: { disable: true }
+    networks: [persistence]
+    environment:
+      <<: *api_environment
+      PHI_BACKUP_KEY_FILE: /run/secrets/backup_key
+    secrets: [database_url, object_key, ledger_key, backup_key]
+    volumes:
+      - type: bind
+        source: ${PHI_DATA_ROOT}/objects
+        target: /objects
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${PHI_LEDGER_ROOT}
+        target: /ledger
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${PHI_LEDGER_HEAD_ROOT}
+        target: /ledger-head
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${PHI_BACKUP_ROOT:?Create the backup directory first}
+        target: /backups
+        bind: { create_host_path: false }
+  web:
+    image: personal-health-web:local
+    build:
+      context: .
+      dockerfile: infrastructure/web.Dockerfile
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN, SETUID, SETGID]
+    dns: [127.0.0.1]
+    depends_on:
+      api: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:${PHI_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    networks:
+      application: {}
+      ingress: { gw_priority: 1 }
+secrets:
+  database_password: { file: "${PHI_SECRET_ROOT:?Create local settings first}/database-password" }
+  database_admin_password: { file: "${PHI_SECRET_ROOT}/database-admin-password" }
+  database_url: { file: "${PHI_SECRET_ROOT}/database-url" }
+  token: { file: "${PHI_SECRET_ROOT}/owner-token" }
+  object_key: { file: "${PHI_SECRET_ROOT}/object-key" }
+  ledger_key: { file: "${PHI_SECRET_ROOT}/ledger-key" }
+  backup_key: { file: "${PHI_SECRET_ROOT}/backup-key" }
+networks:
+  application: { internal: true }
+  persistence: { internal: true }
+  ingress: { enable_ipv6: false }

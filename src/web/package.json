@@ -1,0 +1,20 @@
+{
+  "name": "personal-health-web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "next build",
+    "start": "next start --hostname 127.0.0.1",
+    "lint": "eslint app next.config.mjs"
+  },
+  "dependencies": {
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "eslint": "9.39.1",
+    "eslint-config-next": "16.5.1"
+  }
+}

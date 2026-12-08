@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "generator_version": "1.0.0",
+  "synthetic": true,
+  "capture_id": "86a7171a-5c08-4c67-8dee-46fcc9c2d5ca",
+  "started_at": "2026-01-01T00:00:00Z",
+  "unit": "kPa",
+  "calibration": "synthetic_identity",
+  "sides": {
+    "left": {"rows":2,"cols":2,"first_ordinal":0,"last_ordinal":4,"interval_ms":10},
+    "right": {"rows":2,"cols":2,"first_ordinal":0,"last_ordinal":4,"interval_ms":10}
+  },
+  "frames": [
+    {"side":"left","ordinal":0,"elapsed_ms":0,"values":[0,0,0,0]},
+    {"side":"left","ordinal":1,"elapsed_ms":10,"values":[0,19,20,40]},
+    {"side":"left","ordinal":3,"elapsed_ms":30,"values":[21,45,0,20]},
+    {"side":"left","ordinal":4,"elapsed_ms":40,"values":[0,0,0,0]},
+    {"side":"right","ordinal":0,"elapsed_ms":0,"values":[0,0,0,0]},
+    {"side":"right","ordinal":1,"elapsed_ms":10,"values":[0,20,0,0]},
+    {"side":"right","ordinal":2,"elapsed_ms":20,"values":[20,21,30,55]},
+    {"side":"right","ordinal":3,"elapsed_ms":30,"values":[0,10,30,40]},
+    {"side":"right","ordinal":4,"elapsed_ms":40,"values":[0,0,0,0]}
+  ]
+}

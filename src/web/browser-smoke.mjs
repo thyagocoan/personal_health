@@ -1,0 +1,95 @@
+import { createHash } from "node:crypto"
+import { readFile } from "node:fs/promises"
+import { isAbsolute, join } from "node:path"
+import { chromium, expect } from "@playwright/test"
+
+const [baseURL, localHome] = process.argv.slice(2)
+const base = new URL(baseURL)
+if (base.protocol !== "http:" || base.hostname !== "127.0.0.1" || base.href !== `${base.origin}/`) {
+  throw new Error("Expected the loopback web origin at http://127.0.0.1:<port>")
+}
+if (!localHome || !isAbsolute(localHome)) {
+  throw new Error("Expected the absolute local settings directory")
+}
+
+const token = (await readFile(join(localHome, "secrets", "owner-token"), "utf8")).trim()
+const fixturePath = new URL("../../tests/fixtures/golden-insole.json", import.meta.url)
+const fixture = await readFile(fixturePath)
+const digest = createHash("sha256").update(fixture).digest("hex")
+const browser = await chromium.launch(
+  process.env.PLAYWRIGHT_BROWSER_CHANNEL ? { channel: process.env.PLAYWRIGHT_BROWSER_CHANNEL } : {},
+)
+
+try {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, acceptDownloads: true })
+  const externalRequests = []
+  let pageErrors = 0
+  page.on("pageerror", () => { pageErrors += 1 })
+  await page.route("**/*", (route) => {
+    if (new URL(route.request().url()).origin === base.origin) return route.continue()
+    externalRequests.push(true)
+    return route.abort()
+  })
+
+  await page.goto(base.href)
+  await page.getByLabel("Local access token").fill("invalid-token")
+  await page.getByRole("button", { name: "Open workspace" }).click()
+  await expect(page.getByRole("alert").filter({ hasText: "token was rejected" })).toBeVisible()
+  await page.getByLabel("Local access token").fill(token)
+  await page.getByRole("button", { name: "Open workspace" }).click()
+  await page.getByLabel("Synthetic capture file").setInputFiles({
+    name: "golden-insole.json",
+    mimeType: "application/json",
+    buffer: fixture,
+  })
+
+  const firstImport = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === "/v1/imports/insole-sessions",
+  )
+  await page.getByRole("button", { name: "Import capture" }).click()
+  const firstImportResponse = await firstImport
+  expect([200, 201]).toContain(firstImportResponse.status())
+  const { id, source_sha256: sourceHash } = await firstImportResponse.json()
+  expect(sourceHash).toBe(digest)
+  await expect(page.getByText("4 / 5", { exact: true })).toBeVisible()
+  await expect(page.getByText("5 / 5", { exact: true })).toBeVisible()
+  await expect(page.getByText("Cadence unavailable for this session.")).toBeVisible()
+  await expect(page.getByText(digest, { exact: true })).toBeVisible()
+
+  const slider = page.getByRole("slider")
+  await slider.press("ArrowRight")
+  await slider.press("ArrowRight")
+  await expect(page.getByText("Frame 2 is missing")).toBeVisible()
+  await expect(page.getByRole("table")).toHaveCount(0)
+  await page.getByRole("radio", { name: "Right" }).check()
+  await expect(page.getByRole("table", { name: "Frame 2 pressure readings in kilopascals" })).toBeVisible()
+  await expect(page.getByText("55 kPa", { exact: true })).toBeVisible()
+
+  await page.getByRole("button", { name: "Import capture" }).click()
+  await expect(page.getByText("Existing capture reopened.", { exact: true })).toBeVisible()
+  await expect(page.getByLabel("Existing session ID")).toHaveValue(id)
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Export summary" }).click(),
+  ])
+  const exported = JSON.parse(await readFile(await download.path(), "utf8"))
+  expect(download.suggestedFilename()).toBe("insole-session.json")
+  expect(exported.id).toBe(id)
+  expect(exported.source_sha256).toBe(digest)
+
+  await page.getByRole("button", { name: "Delete session" }).click()
+  await expect(page.getByRole("dialog")).toBeVisible()
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click()
+  await expect(page.getByRole("dialog")).toBeHidden()
+  await expect(page.getByRole("heading", { name: "Pressure replay" })).toBeVisible()
+  await page.getByRole("button", { name: "Lock workspace" }).click()
+  await expect(page.getByLabel("Local access token")).toHaveValue("")
+  expect(await page.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  expect(externalRequests.length).toBe(0)
+  expect(pageErrors).toBe(0)
+  console.log("Browser smoke passed: authorization, idempotent import, keyboard replay, gaps, coverage, export and token cleanup")
+} finally {
+  await browser.close()
+}
