@@ -321,6 +321,25 @@ def verify(home: Path, browser: bool, *, build: bool = True):
         dst = "/v1/wearables/timeline?day=2026-03-08&timezone=America%2FNew_York"
         status, day, _ = request(base, dst, token)
         expect(status == 200 and day["day_seconds"] == 23 * 3600, "DST uses elapsed day length")
+        catalog_path = "/v1/nutrition/catalog"
+        status, catalog, _ = request(base, catalog_path, token)
+        expect(
+            request(base, catalog_path)[0] == 401
+            and status == 200
+            and any(food["id"] == "fixture-oats" for food in catalog),
+            "the synthetic food catalog requires owner authorization",
+        )
+        diary_path = "/v1/nutrition/diary"
+        portion = {"food_id": "fixture-oats", "amount": "40", "unit": "g"}
+        body = json.dumps({"synthetic": True, "entries": [portion]}).encode()
+        status, diary, _ = request(base, diary_path, token, body)
+        expect(
+            status == 200
+            and diary["totals"]["energy_kcal"]["amount"] == "150"
+            and diary["totals"]["calcium_mg"]["state"] == "missing"
+            and request(base, diary_path, token, b'{"entries":[]}')[0] == 422,
+            "diary totals preserve exact portions and missing nutrients",
+        )
         if browser:
             subprocess.run(
                 ["node", "browser-smoke.mjs", base, str(home)],
