@@ -128,7 +128,7 @@ try {
 
   await page.getByRole("button", { name: "Timeline", exact: true }).click()
   await page.locator("#timeline-day").fill("2026-03-08")
-  await page.getByLabel("Time zone").fill("America/New_York")
+  await page.locator("#timeline-timezone").fill("America/New_York")
   await page.getByRole("button", { name: "Load timeline" }).click()
   await expect(page.getByRole("status").filter({ hasText: "23-hour calendar day" })).toBeVisible()
 
