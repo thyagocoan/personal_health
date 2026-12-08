@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import DiaryStorageControls from "./diary-storage-controls"
 
 const errors = { 422: "Check the selected portions and recipe yields." }
 const quantityPattern = "[0-9]{1,6}([.][0-9]{1,6})?"
@@ -57,6 +58,10 @@ export default function NutritionPanel({ token, request, entries, setEntries }) 
   const [catalog, setCatalog] = useState(null)
   const [ingredients, setIngredients] = useState([])
   const [recipes, setRecipes] = useState([])
+  const [day, setDay] = useState(() => {
+    const now = new Date()
+    return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+  })
   const [result, setResult] = useState(null)
   const [calculatedEntries, setCalculatedEntries] = useState(null)
   const [pending, setPending] = useState(false)
@@ -123,9 +128,29 @@ export default function NutritionPanel({ token, request, entries, setEntries }) 
   }
 
   const foodNames = Object.fromEntries((catalog ?? []).map(({ id, name }) => [id, name]))
+  const draft = { day, recipes, entries: entries.map(({ portion }) => portion) }
+
+  function loadDiary(snapshot) {
+    const restored = snapshot.entries.map((portion) => ({ key: nextKey.current++, portion }))
+    setEntries(restored)
+    setIngredients([])
+    setRecipes(snapshot.recipes)
+    setDay(snapshot.day)
+    setResult(snapshot.calculation)
+    setCalculatedEntries(restored)
+  }
+
+  function newDiary() {
+    setEntries([])
+    setRecipes([])
+    setIngredients([])
+    setResult(null)
+    setError("")
+  }
 
   return (
     <div className="workspace">
+      <DiaryStorageControls token={token} request={request} draft={draft} busy={pending} onDay={setDay} onLoad={loadDiary} onNew={newDiary} />
       {error && <p className="error" role="alert">{error}</p>}
       {catalog ? (
         <>

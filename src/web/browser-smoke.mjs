@@ -137,6 +137,11 @@ try {
   await page.getByRole("button", { name: "Add portion", exact: true }).click()
   await page.getByRole("button", { name: "Calculate nutrition totals" }).click()
   await expect(page.getByText("150 kcal", { exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Save diary", exact: true }).click()
+  await expect(page.getByText("Saved diary revision 1.", { exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Open diary", exact: true }).click()
+  await expect(page.getByText("Opened diary revision 1.", { exact: true })).toBeVisible()
+  await expect(page.getByText("150 kcal", { exact: true })).toBeVisible()
 
   await page.getByRole("button", { name: "Capture", exact: true }).click()
   await page.getByLabel("Capture method").selectOption("hydration")
