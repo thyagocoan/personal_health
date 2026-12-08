@@ -1,0 +1,390 @@
+"""Run the approved synthetic scenario in disposable Compose projects."""
+
+import argparse
+import base64
+import hashlib
+import json
+import socket
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+from uuid import uuid4
+
+from create_local_settings import create_settings
+
+ROOT = Path(__file__).resolve().parents[1]
+IMPORT = "/v1/imports/insole-sessions"
+
+
+def expect(condition: bool, description: str) -> None:
+    if not condition:
+        raise AssertionError(description)
+    print(f"PASS {description}", flush=True)
+
+
+def compose(settings: Path, project: str, *args: str, check: bool = True):
+    return subprocess.run(
+        ["docker", "compose", "--env-file", str(settings), "-p", project, *args],
+        cwd=ROOT,
+        check=check,
+    )
+
+
+def compose_output(settings: Path, project: str, *args: str):
+    return subprocess.check_output(
+        ["docker", "compose", "--env-file", str(settings), "-p", project, *args],
+        cwd=ROOT,
+        text=True,
+    ).strip()
+
+
+def verify_networks(settings: Path, project: str):
+    for service in ("db", "api", "web"):
+        container = compose_output(settings, project, "ps", "-q", service)
+        configuration = json.loads(subprocess.check_output(["docker", "inspect", container]))[0]
+        expect(
+            configuration["HostConfig"]["Dns"] == ["127.0.0.1"],
+            f"{service} has no configured external DNS resolver",
+        )
+        networking = configuration["NetworkSettings"]
+        networks = list(networking["Networks"])
+        expect(bool(networks), f"{service} has declared runtime networks")
+        for network in networks:
+            internal = subprocess.check_output(
+                ["docker", "network", "inspect", "--format", "{{.Internal}}", network],
+                text=True,
+            ).strip()
+            if service == "web" and network.endswith("_ingress"):
+                expect(internal == "false", "web ingress bridge provides loopback forwarding")
+            else:
+                expect(internal == "true", f"{service} network is internal")
+        bindings = [binding for items in networking["Ports"].values() if items for binding in items]
+        if service == "web":
+            expect(
+                len(bindings) == 1 and bindings[0]["HostIp"] == "127.0.0.1",
+                "web has exactly one loopback publication",
+            )
+            compose(
+                settings,
+                project,
+                "exec",
+                "-T",
+                "web",
+                "sh",
+                "-c",
+                'test -z "$(ip -4 route show default)" && test -z "$(ip -6 route show default)" '
+                "&& nft list chain inet insole_ingress output | grep -q 'oifname.*drop' "
+                "&& grep -Eq '^Uid:[[:space:]]+1000[[:space:]]+1000' /proc/1/status "
+                "&& grep -Eq '^CapEff:[[:space:]]+0+$' /proc/1/status",
+            )
+            expect(True, "web process has no default route or effective capabilities")
+        else:
+            expect(not bindings, f"{service} has no published port")
+
+
+def verify_interrupted_import(settings: Path, project: str):
+    spec = ROOT / "tests" / "integration" / "interrupted_import.py"
+    golden = (ROOT / "tests" / "fixtures" / "golden-insole.json").read_bytes()
+    subprocess.run(
+        [
+            "docker",
+            "compose",
+            "--env-file",
+            str(settings),
+            "-p",
+            project,
+            "exec",
+            "-T",
+            "api",
+            "python",
+            "-",
+            base64.b64encode(golden).decode(),
+        ],
+        cwd=ROOT,
+        input=spec.read_bytes(),
+        check=True,
+    )
+    expect(True, "interrupted import rolls back manifest, cleans orphan and retries once")
+
+
+def request(base, path, token=None, body=None, *, method=None, origin=None):
+    headers = {}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+    if origin:
+        headers["Origin"] = origin
+    try:
+        response = urlopen(
+            Request(base + path, data=body, headers=headers, method=method),
+            timeout=25,
+        )
+    except HTTPError as error:
+        response = error
+    with response:
+        raw = response.read()
+        payload = (
+            json.loads(raw)
+            if raw and response.headers.get_content_type() == "application/json"
+            else None
+        )
+        return response.status, payload, response.headers
+
+
+def free_port():
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        return listener.getsockname()[1]
+
+
+def verify(home: Path, browser: bool, *, build: bool = True):
+    project = f"ph-check-{uuid4().hex[:10]}"
+    source_port, restore_port = free_port(), free_port()
+    settings = create_settings(home, source_port, False)
+    restore_settings = create_settings(home, restore_port, True)
+    base = f"http://127.0.0.1:{source_port}"
+    restore_base = f"http://127.0.0.1:{restore_port}"
+    token = (home / "secrets" / "owner-token").read_text().strip()
+    golden = (ROOT / "tests" / "fixtures" / "golden-insole.json").read_bytes()
+    retained = (ROOT / "tests" / "fixtures" / "retained-insole.json").read_bytes()
+    try:
+        if build:
+            compose(settings, project, "build", "api", "web")
+        compose(settings, project, "up", "-d", "--wait", "db")
+        compose(
+            settings,
+            project,
+            "run",
+            "--rm",
+            "maintenance",
+            "python",
+            "-m",
+            "api.recovery",
+            "init-ledger",
+        )
+        compose(settings, project, "up", "-d", "--wait", "api", "web")
+        verify_networks(settings, project)
+        verify_interrupted_import(settings, project)
+        expect(request(base, "/v1/auth/check")[0] == 401, "missing bearer is rejected")
+        expect(request(base, "/v1/auth/check", token)[0] == 204, "valid bearer reaches API")
+        expect(
+            request(base, IMPORT, token, golden, origin="https://example.invalid")[0] == 403,
+            "cross-origin upload is rejected",
+        )
+        expect(
+            request(base, IMPORT, token, b'{"invalid":"verification-canary"}')[0] == 422,
+            "malformed upload is rejected",
+        )
+        oversize = request(base, IMPORT, token, b" " * (8 * 1024 * 1024 + 1))[0]
+        expect(oversize == 413, f"oversize upload returns 413 (observed {oversize})")
+        with ThreadPoolExecutor(2) as workers:
+            results = list(workers.map(lambda _: request(base, IMPORT, token, golden), range(2)))
+        expect(
+            sorted(result[0] for result in results) == [200, 201], "concurrent replay is idempotent"
+        )
+        code, session, _ = results[0]
+        expect(code in {200, 201} and session == results[1][1], "duplicate returns same session")
+        route = f"/v1/sessions/{session['id']}"
+        expect(
+            request(base, route)[0] == 401 and request(base, route + "/export")[0] == 401,
+            "session reads and exports require bearer",
+        )
+        expect(request(base, IMPORT, token, golden + b" ")[0] == 409, "changed bytes conflict")
+        _, frames, _ = request(base, f"{route}/frames?side=left&from=0&limit=5", token)
+        expect(frames["frames"][1]["contact_count"] == 2, "threshold honors inclusive comparison")
+        expect(
+            frames["frames"][2]["status"] == "missing" and "values" not in frames["frames"][2],
+            "missing sample has no fabricated values",
+        )
+        status, summary, headers = request(base, f"{route}/export", token)
+        expect(
+            status == 200
+            and summary["source_sha256"] == hashlib.sha256(golden).hexdigest()
+            and headers["Cache-Control"] == "no-store",
+            "export is scoped with matching digest",
+        )
+        status, control, _ = request(base, IMPORT, token, retained)
+        expect(status == 201, "retained recovery control is imported")
+        late_fixture = json.loads(retained)
+        late_fixture["capture_id"] = str(uuid4())
+        status, late, _ = request(base, IMPORT, token, json.dumps(late_fixture).encode())
+        expect(status == 201, "cutover recovery control is imported")
+        if browser:
+            subprocess.run(
+                ["node", "browser-smoke.mjs", base, str(home)],
+                cwd=ROOT / "src" / "web",
+                check=True,
+            )
+        compose(
+            settings,
+            project,
+            "exec",
+            "-T",
+            "api",
+            "python",
+            "-c",
+            "import socket, sys; "
+            "s=socket.socket(); s.settimeout(2); "
+            "sys.exit(1 if s.connect_ex(('192.0.2.1', 443)) == 0 else 0)",
+        )
+        expect(True, "runtime cannot connect to test-network address")
+        stale = (home / "ledger" / "deletions.fernet").read_bytes()
+        compose(
+            settings,
+            project,
+            "run",
+            "--rm",
+            "maintenance",
+            "python",
+            "-m",
+            "api.recovery",
+            "backup",
+            "/backups/before-deletion.enc",
+        )
+        with ThreadPoolExecutor(2) as workers:
+            deletion = workers.submit(request, base, route, token, method="DELETE")
+            duplicate = workers.submit(request, base, IMPORT, token, golden)
+            expect(deletion.result()[0] == 204, "deletion completes during a concurrent replay")
+            expect(
+                duplicate.result()[0] in {200, 409},
+                "concurrent replay observes a serialized outcome",
+            )
+        expect(request(base, route, token)[0] == 404, "deleted session is hidden")
+        expect(
+            request(base, IMPORT, token, golden)[1]["error"]["code"] == "capture_deleted",
+            "deleted capture cannot be re-uploaded",
+        )
+        log = subprocess.run(
+            ["docker", "compose", "--env-file", str(settings), "-p", project, "logs", "api", "web"],
+            cwd=ROOT,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+        expect(
+            "verification-canary" not in log and token not in log,
+            "API and web logs exclude payloads and token",
+        )
+        other = project + "-restore"
+        compose(restore_settings, other, "up", "-d", "--wait", "db")
+        source_objects = home / "active" / "objects"
+        originals = {path.name for path in source_objects.glob("*.fernet")}
+        wrong_db = compose(
+            restore_settings,
+            other,
+            "run",
+            "--rm",
+            "-v",
+            f"{source_objects.as_posix()}:/foreign",
+            "-e",
+            "PHI_OBJECT_DIR=/foreign",
+            "maintenance",
+            "python",
+            "-c",
+            "from api.storage import Storage; Storage.from_env().initialize()",
+            check=False,
+        ).returncode
+        expect(
+            wrong_db != 0 and originals == {p.name for p in source_objects.glob("*.fernet")},
+            "a wrong database cannot sweep source originals",
+        )
+        canonical = home / "ledger" / "deletions.fernet"
+        current = canonical.read_bytes()
+        try:
+            canonical.unlink()
+            status = compose(
+                restore_settings,
+                other,
+                "run",
+                "--rm",
+                "maintenance",
+                "python",
+                "-m",
+                "api.recovery",
+                "restore",
+                "/backups/before-deletion.enc",
+                "--isolated",
+                check=False,
+            ).returncode
+            expect(status != 0, "isolated restore refuses missing ledger state")
+            canonical.write_bytes(stale)
+            status = compose(
+                restore_settings,
+                other,
+                "run",
+                "--rm",
+                "maintenance",
+                "python",
+                "-m",
+                "api.recovery",
+                "restore",
+                "/backups/before-deletion.enc",
+                "--isolated",
+                check=False,
+            ).returncode
+            expect(status != 0, "isolated restore refuses stale ledger state")
+        finally:
+            canonical.write_bytes(current)
+        compose(
+            restore_settings,
+            other,
+            "run",
+            "--rm",
+            "maintenance",
+            "python",
+            "-m",
+            "api.recovery",
+            "restore",
+            "/backups/before-deletion.enc",
+            "--isolated",
+        )
+        late_route = f"/v1/sessions/{late['id']}"
+        expect(
+            request(base, late_route, token, method="DELETE")[0] == 204,
+            "source can delete a capture after restore and before cutover",
+        )
+        compose(settings, project, "down")
+        compose(restore_settings, other, "up", "-d", "--wait", "api", "web")
+        expect(
+            request(restore_base, late_route, token)[0] == 404,
+            "target reconciles a late source deletion before serving",
+        )
+        expect(
+            request(restore_base, route, token)[0] == 404,
+            "old backup cannot revive deleted session",
+        )
+        expect(
+            not (home / "restored" / "objects" / f"{session['id']}.fernet").exists(),
+            "old deleted original is absent after restore",
+        )
+        status, after, _ = request(restore_base, f"/v1/sessions/{control['id']}", token)
+        expect(
+            status == 200 and after["source_sha256"] == hashlib.sha256(retained).hexdigest(),
+            "retained original is restored with matching digest",
+        )
+        expect(
+            request(restore_base, IMPORT, token, golden)[1]["error"]["code"] == "capture_deleted",
+            "restored service continues to honor tombstone",
+        )
+    finally:
+        for env, name in ((restore_settings, project + "-restore"), (settings, project)):
+            compose(env, name, "down", "-v", "--remove-orphans", check=False)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--browser", action="store_true")
+    parser.add_argument("--no-build", action="store_true")
+    options = parser.parse_args()
+    with TemporaryDirectory(
+        prefix="personal-health-check-", ignore_cleanup_errors=True
+    ) as temporary:
+        try:
+            verify(Path(temporary), options.browser, build=not options.no_build)
+        except (AssertionError, OSError, subprocess.CalledProcessError) as error:
+            sys.exit(str(error))

@@ -1,0 +1,238 @@
+"""Local, authenticated endpoints for the synthetic insole slice."""
+
+import hashlib
+import hmac
+import json
+import logging
+import os
+import re
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Annotated
+from urllib.parse import urlsplit
+from uuid import UUID
+
+from fastapi import Depends, FastAPI, Query, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, Response, StreamingResponse
+from starlette.exceptions import HTTPException
+
+from .fixture import (
+    MAX_PAGE_SIZE,
+    MAX_UPLOAD_BYTES,
+    Fixture,
+    InvalidFixture,
+    Side,
+    frame_page,
+    parse_fixture,
+    session_summary,
+)
+from .storage import Storage, StorageConflict
+
+TOKEN_FORMAT = re.compile(rb"[A-Za-z0-9._~-]{32,256}")
+MUTATION_METHODS = {"DELETE", "PATCH", "POST", "PUT"}
+LOGGER = logging.getLogger(__name__)
+
+
+class ApiError(HTTPException):
+    def __init__(self, status: int, code: str, headers: dict[str, str] | None = None):
+        super().__init__(status, code, headers)
+
+
+def _read_token() -> bytes:
+    with Path(os.environ["PHI_TOKEN_FILE"]).open("rb") as token_file:
+        content = token_file.read(259)
+    token = content.rstrip(b"\r\n")
+    if len(content) > 258 or TOKEN_FORMAT.fullmatch(token) is None:
+        raise ValueError("invalid local token file")
+    return token
+
+
+def _read_origin() -> str:
+    origin = os.environ["PHI_ORIGIN"]
+    parsed = urlsplit(origin)
+    if parsed.scheme not in {"http", "https"} or origin != f"{parsed.scheme}://{parsed.netloc}":
+        raise ValueError("invalid local origin")
+    if parsed.hostname not in {"127.0.0.1", "localhost", "::1"} or parsed.username is not None:
+        raise ValueError("expected a loopback origin")
+    if parsed.port == 0:
+        raise ValueError("invalid local origin port")
+    return origin
+
+
+@asynccontextmanager
+async def _lifespan(application: FastAPI):
+    try:
+        application.state.token = _read_token()
+        application.state.origin = _read_origin()
+        storage = Storage.from_env()
+        await run_in_threadpool(storage.initialize)
+        application.state.storage = storage
+    except Exception:  # noqa: BLE001 - startup diagnostics can expose storage configuration.
+        raise RuntimeError("Local API initialization failed") from None
+    yield
+
+
+app = FastAPI(lifespan=_lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+
+def _error(status: int, code: str, headers: dict[str, str] | None = None) -> JSONResponse:
+    return JSONResponse({"error": {"code": code}}, status_code=status, headers=headers)
+
+
+@app.middleware("http")
+async def _apply_response_controls(request: Request, call_next):
+    try:
+        response = await call_next(request)
+    except Exception:  # noqa: BLE001 - log a stable message without private exception details.
+        LOGGER.error("Unhandled synthetic API request failure")
+        response = _error(500, "internal_error")
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@app.exception_handler(HTTPException)
+async def _handle_http_error(_: Request, error: HTTPException) -> JSONResponse:
+    code = (
+        error.detail
+        if isinstance(error, ApiError)
+        else {
+            404: "not_found",
+            405: "method_not_allowed",
+        }.get(error.status_code, "request_failed")
+    )
+    return _error(error.status_code, code, error.headers)
+
+
+@app.exception_handler(RequestValidationError)
+async def _handle_invalid_request(_: Request, error: RequestValidationError) -> JSONResponse:
+    if any(item["loc"][:1] == ("path",) for item in error.errors()):
+        return _error(404, "not_found")
+    return _error(422, "invalid_request")
+
+
+def _authorize(request: Request):
+    auth_headers = request.headers.getlist("authorization")
+    header = auth_headers[0] if len(auth_headers) == 1 else ""
+    scheme, separator, supplied = header.partition(" ")
+    token = supplied.encode("latin-1", errors="replace")
+    if (
+        not separator
+        or scheme.lower() != "bearer"
+        or TOKEN_FORMAT.fullmatch(token) is None
+        or not hmac.compare_digest(request.app.state.token, token)
+    ):
+        raise ApiError(401, "unauthorized", {"WWW-Authenticate": "Bearer"})
+
+    origins = request.headers.getlist("origin")
+    if request.method in MUTATION_METHODS and origins and origins != [request.app.state.origin]:
+        raise ApiError(403, "origin_denied")
+
+
+def _storage(request: Request) -> Storage:
+    return request.app.state.storage
+
+
+Authorized = Annotated[None, Depends(_authorize)]
+SessionStorage = Annotated[Storage, Depends(_storage)]
+
+
+def _load_fixture(storage: Storage, session_id: UUID) -> tuple[Fixture, str]:
+    saved = storage.get(str(session_id))
+    if saved is None:
+        raise ApiError(404, "not_found")
+    raw, digest = saved
+    return parse_fixture(raw), digest
+
+
+async def _bounded_body(request: Request) -> bytes:
+    declared = request.headers.get("content-length")
+    if declared is not None:
+        if re.fullmatch(r"[0-9]{1,20}", declared) is None:
+            raise ApiError(422, "invalid_request")
+        if int(declared) > MAX_UPLOAD_BYTES:
+            raise ApiError(413, "upload_too_large")
+
+    payload = bytearray()
+    async for chunk in request.stream():
+        if len(payload) + len(chunk) > MAX_UPLOAD_BYTES:
+            raise ApiError(413, "upload_too_large")
+        payload.extend(chunk)
+    return bytes(payload)
+
+
+@app.get("/healthz")
+def health():
+    return {"status": "ok"}
+
+
+@app.get("/v1/auth/check")
+def check_authentication(_: Authorized):
+    return Response(status_code=204)
+
+
+@app.post("/v1/imports/insole-sessions")
+async def import_session(request: Request, _: Authorized, storage: SessionStorage):
+    raw = await _bounded_body(request)
+    try:
+        fixture = await run_in_threadpool(parse_fixture, raw)
+    except InvalidFixture:
+        raise ApiError(422, "invalid_fixture") from None
+
+    try:
+        session_id, created = await run_in_threadpool(storage.create, fixture.capture_id, raw)
+    except StorageConflict as error:
+        raise ApiError(409, error.code) from None
+    return JSONResponse(
+        {"id": session_id, "source_sha256": hashlib.sha256(raw).hexdigest()},
+        status_code=201 if created else 200,
+    )
+
+
+@app.get("/v1/sessions/{session_id}")
+def get_session(session_id: UUID, _: Authorized, storage: SessionStorage):
+    fixture, digest = _load_fixture(storage, session_id)
+    return session_summary(str(session_id), digest, fixture)
+
+
+@app.get("/v1/sessions/{session_id}/frames")
+def get_frames(
+    session_id: UUID,
+    _: Authorized,
+    storage: SessionStorage,
+    side: Side,
+    start: Annotated[int, Query(alias="from", ge=0, le=2_147_483_647)] = 0,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 100,
+):
+    fixture, _digest = _load_fixture(storage, session_id)
+    return {
+        "id": str(session_id),
+        "side": side,
+        "from": start,
+        "limit": limit,
+        "frames": frame_page(fixture, side, start, limit),
+    }
+
+
+@app.get("/v1/sessions/{session_id}/export")
+def export_session(session_id: UUID, _: Authorized, storage: SessionStorage):
+    fixture, digest = _load_fixture(storage, session_id)
+    summary = session_summary(str(session_id), digest, fixture)
+    payload = json.dumps({"export_version": 1, **summary}, allow_nan=False).encode("utf-8")
+    return StreamingResponse(
+        iter((payload,)),
+        media_type="application/json",
+        headers={"Content-Disposition": 'attachment; filename="insole-summary.json"'},
+    )
+
+
+@app.delete("/v1/sessions/{session_id}")
+def delete_session(session_id: UUID, _: Authorized, storage: SessionStorage):
+    result = storage.delete(str(session_id))
+    if result == 404:
+        raise ApiError(404, "not_found")
+    if result == 202:
+        return JSONResponse({"status": "purge_pending"}, status_code=202)
+    return Response(status_code=204)

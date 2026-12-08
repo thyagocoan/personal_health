@@ -1,0 +1,40 @@
+const apiOrigin = new URL(process.env.PHI_API_URL ?? "http://api:8000")
+
+if (
+  !["http:", "https:"].includes(apiOrigin.protocol) ||
+  apiOrigin.username ||
+  apiOrigin.password ||
+  apiOrigin.pathname !== "/" ||
+  apiOrigin.search ||
+  apiOrigin.hash
+) {
+  throw new Error("PHI_API_URL must be an HTTP origin")
+}
+
+/** @type {import('next').NextConfig} */
+const config = {
+  poweredByHeader: false,
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "DENY" },
+        ],
+      },
+    ]
+  },
+  async rewrites() {
+    const paths = [
+      "/v1/auth/check",
+      "/v1/sessions/:id",
+      "/v1/sessions/:id/frames",
+      "/v1/sessions/:id/export",
+    ]
+    return paths.map((path) => ({ source: path, destination: `${apiOrigin.origin}${path}` }))
+  },
+}
+
+export default config

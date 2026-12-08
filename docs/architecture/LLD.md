@@ -1,6 +1,6 @@
 # Low-level design
 
-**Status** TASK-003 draft for G1. Applies only to the synthetic insole increment.
+**Status** Approved at G1. Applies only to the synthetic insole increment.
 
 [HLD](HLD.md) · [Requirements REQ-02, REQ-03, REQ-04, REQ-06 and REQ-07](../planning/requirements.md) · [Threat model](../security/THREAT_MODEL.md)
 
