@@ -69,6 +69,19 @@ def test_amendment_inventory_rejects_competing_revisions():
         audit_lab_lineage(rows)
 
 
+def test_same_report_id_requires_matching_original_digest():
+    def report(digest):
+        return {
+            "payload": {
+                "document": {"report_id": "one", "amends": None, "source": {"sha256": digest}}
+            }
+        }
+
+    assert not audit_lab_lineage([report("a" * 64), report("a" * 64)])
+    with pytest.raises(InvalidFhirExport, match="Competing"):
+        audit_lab_lineage([report("a" * 64), report("b" * 64)])
+
+
 def test_stored_amendment_prevents_original_only_trend_and_export(monkeypatch):
     record_id, amended_id = uuid4(), uuid4()
     first = {

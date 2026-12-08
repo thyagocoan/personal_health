@@ -14,9 +14,10 @@ def audit_lab_lineage(inventory: list[dict]) -> dict[str, str]:
     for item in inventory:
         document = item["payload"]["document"]
         child, parent = document["report_id"], document.get("amends")
-        if child in parents and parents[child] != parent:
+        identity = parent, document.get("source", {}).get("sha256")
+        if child in parents and parents[child] != identity:
             raise InvalidFhirExport("Competing versions of a laboratory report")
-        parents[child] = parent
+        parents[child] = identity
         if parent is not None:
             if parent in successors and successors[parent] != child:
                 raise InvalidFhirExport("Competing laboratory amendments")
