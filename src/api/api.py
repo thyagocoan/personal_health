@@ -19,6 +19,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from starlette.exceptions import HTTPException
 
+from .capture_records import capture_snapshot
 from .diary_records import diary_snapshot
 from .fixture import (
     MAX_PAGE_SIZE,
@@ -401,8 +402,11 @@ def list_records(
     storage: SessionStorage,
     after: UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    details: bool = False,
 ):
-    return _record_store(storage, family).list(family, after, limit)
+    if details and limit > 20:
+        raise ApiError(422, "invalid_record_page")
+    return _record_store(storage, family).list(family, after, limit, details=details)
 
 
 @app.get("/v1/records/{family}/{record_id}")
@@ -445,3 +449,15 @@ async def put_diary_record(
     except NutritionInputError:
         raise ApiError(422, "invalid_nutrition") from None
     return await _save_record(storage, "diary", record_id, payload.get("revision"), snapshot)
+
+
+@app.put("/v1/records/capture/{record_id}")
+async def put_capture_record(
+    record_id: UUID, request: Request, _: Authorized, storage: SessionStorage
+):
+    payload = await _synthetic_json(request)
+    try:
+        snapshot = await run_in_threadpool(capture_snapshot, payload)
+    except NutritionInputError:
+        raise ApiError(422, "invalid_nutrition_capture") from None
+    return await _save_record(storage, "capture", record_id, payload.get("revision"), snapshot)

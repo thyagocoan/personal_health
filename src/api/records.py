@@ -168,8 +168,11 @@ class WorkspaceRecords:
                 ).fetchone()
                 return _view(decode_manifest(self.storage, row)) if row else None
 
-    def list(self, family: str, after: UUID | None = None, limit: int = 20) -> dict:
-        if family not in RECORD_FAMILIES or not 1 <= limit <= MAX_RECORD_LIST:
+    def list(
+        self, family: str, after: UUID | None = None, limit: int = 20, *, details: bool = False
+    ) -> dict:
+        maximum = 20 if details else MAX_RECORD_LIST
+        if family not in RECORD_FAMILIES or not 1 <= limit <= maximum:
             raise ValueError("Invalid workspace record page")
         with self.storage.ledger.locked() as state:
             self.storage._check_quarantine()
@@ -177,15 +180,19 @@ class WorkspaceRecords:
                 self.storage._check_binding(conn)
                 rows = conn.execute(
                     """
-                    SELECT record_id, ledger_id, revision FROM public.workspace_records
+                    SELECT record_id, ledger_id, revision, family, source_sha256, source_size,
+                        CASE WHEN %s THEN sealed END AS sealed
+                    FROM public.workspace_records
                     WHERE family = %s AND (%s::uuid IS NULL OR record_id > %s::uuid)
                     ORDER BY record_id LIMIT %s
                     """,
-                    (family, after, after, limit + 1),
+                    (details, family, after, after, limit + 1),
                 ).fetchall()
             return {
                 "records": [
-                    {"id": str(row["record_id"]), "revision": row["revision"]}
+                    _view(decode_manifest(self.storage, row))
+                    if details
+                    else {"id": str(row["record_id"]), "revision": row["revision"]}
                     for row in rows[:limit]
                     if not state.entry_for_session(str(row["ledger_id"]), "record")
                 ],

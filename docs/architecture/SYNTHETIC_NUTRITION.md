@@ -14,5 +14,6 @@ clears unsaved inputs.
 **Capture** opens a separate review workflow. Barcode candidates come from the same
 synthetic catalog. Photo and voice fixtures use metadata IDs and require manual food
 selection. Confirmed foods can be added to the diary or marked as session favorites.
-Confirmed drinks stay in the session hydration log with the original quantity and
-normalized milliliters. Locking or reloading clears the session log and favorites.
+Explicit confirmation saves a dated revision with the original quantity and
+normalized milliliters. Open saved captures to retrieve previous entries and favorites.
+The ambiguous photo and voice fixtures return alternatives for manual review.
