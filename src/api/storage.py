@@ -25,6 +25,7 @@ from .wearables import WEARABLE_FORMATS
 
 MAX_ORIGINAL_BYTES = 8 * 1024 * 1024
 MAX_WEARABLE_NORMALIZED_BYTES = 16 * 1024 * 1024
+MAX_TIMELINE_MANIFEST_BYTES = 32 * 1024 * 1024
 WEARABLE_CAPTURE_NAMESPACE = UUID("431c9c84-0494-4af5-8890-0f416424093c")
 WEARABLE_BINDING_SUFFIX = ":wearable-v1"
 ResourceKind = Literal["insole", "wearable"]
@@ -583,6 +584,39 @@ class Storage:
                 self.read_original(import_id, row["source_size"], row["source_sha256"])
                 validate_wearable_manifest(row["source_format"], row["normalized"])
                 return {**row["normalized"], "id": import_id, "source_sha256": row["source_sha256"]}
+
+    def list_wearables(self) -> list[dict[str, Any]]:
+        with self.ledger.locked() as state:
+            self._check_quarantine()
+            with self.connect() as conn:
+                self._check_binding(conn)
+                manifests = conn.execute(
+                    """
+                    SELECT import_id, octet_length(normalized::text) AS size
+                    FROM public.wearable_imports ORDER BY import_id LIMIT 129
+                    """
+                ).fetchall()
+                if len(manifests) > 128:
+                    raise ValueError("The timeline supports up to 128 stored wearable imports")
+                visible = [
+                    row
+                    for row in manifests
+                    if not state.entry_for_session(str(row["import_id"]), "wearable")
+                ]
+                if sum(row["size"] for row in visible) > MAX_TIMELINE_MANIFEST_BYTES:
+                    raise ValueError("The timeline exceeds the total normalized data limit")
+                rows = conn.execute(
+                    """
+                    SELECT import_id, source_format, normalized
+                    FROM public.wearable_imports WHERE import_id = ANY(%s) ORDER BY import_id
+                    """,
+                    ([row["import_id"] for row in visible],),
+                ).fetchall()
+            imports = []
+            for row in rows:
+                validate_wearable_manifest(row["source_format"], row["normalized"])
+                imports.append({**row["normalized"], "id": str(row["import_id"])})
+            return imports
 
     def delete_wearable(self, import_id: str) -> int:
         return self._delete_resource(import_id, "wearable")

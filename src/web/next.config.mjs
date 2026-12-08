@@ -33,6 +33,7 @@ const config = {
       "/v1/sessions/:id/frames",
       "/v1/sessions/:id/export",
       "/v1/wearable-imports/:id",
+      "/v1/wearables/timeline",
     ]
     return paths.map((path) => ({ source: path, destination: `${apiOrigin.origin}${path}` }))
   },
