@@ -3,7 +3,7 @@
 |---|---|---|---|---|---|---|---|
 | R-001 | Concurrent edits may conflict in a shared workspace | Medium | High | High | Assign disjoint paths or worktrees; integrate sequentially | Lead | Open |
 | R-002 | Role prompts do not enforce permission boundaries | Medium | High | High | Separate permission-scoped sessions and external controls | Lead | Open |
-| R-003 | Stack-specific checks not configured in generic scaffold | High | High | High | Configure and verify CI before release | DevOps | Open |
+| R-003 | Hosted stack-specific checks are configured but have not executed | Medium | High | High | Local checks passed. Run the workflow when a remote is authorized before any hosted release. | DevOps | Open for hosted release |
 | R-004 | Missing original handoff broke requirements references | Low | High | High | Restore only a verified byte-for-byte copy and check links | Lead | Resolved. Restored file matches recorded SHA-256. |
 | R-005 | Workspace initially lacked Git metadata and a sibling checkout existed | High | High | High | Confirm target and base revision before assigning write scopes | Lead and owner | Resolved. Owner selected a new local repository, baseline `72bceb2`. |
 | R-006 | Generic project records may diverge from domain requirements | Medium | Medium | Medium | Project records own live status and approvals. Link existing requirement/work/risk IDs and keep one writer on shared records. | Lead and PM | Open |
