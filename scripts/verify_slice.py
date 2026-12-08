@@ -360,6 +360,31 @@ def verify(home: Path, browser: bool, *, build: bool = True):
             and drink["entry"]["volume_ml"] == "250",
             "only explicit hydration confirmation returns a normalized volume",
         )
+        lab_path = "/v1/labs/preview"
+        trends_path = "/v1/labs/trends"
+        report = {
+            "synthetic": True,
+            "report_id": "fixture-lab",
+            "collected_at": "2026-01-04T08:00:00+11:00",
+            "observations": [{"code": "fixture-marker", "value": "1500", "unit": "mg/L"}],
+        }
+        raw_report = json.dumps(report).encode()
+        status, preview, _ = request(base, lab_path, token, raw_report)
+        expect(
+            request(base, lab_path, None, raw_report)[0] == 401
+            and status == 200
+            and preview["observations"][0]["original_unit"] == "mg/L",
+            "owner lab preview retains original values and units",
+        )
+        review = {"synthetic": True, "reports": [report], "confirmed": []}
+        status, trends, _ = request(base, trends_path, token, json.dumps(review).encode())
+        expect(status == 200 and not trends["series"], "unreviewed lab results stay out of trends")
+        review["confirmed"] = [preview["observations"][0]["review_id"]]
+        status, trends, _ = request(base, trends_path, token, json.dumps(review).encode())
+        expect(
+            status == 200 and trends["series"][0]["unit"] == "g/L",
+            "verified observations enter a compatible unit series",
+        )
         if browser:
             subprocess.run(
                 ["node", "browser-smoke.mjs", base, str(home)],
