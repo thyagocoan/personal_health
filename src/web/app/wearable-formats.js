@@ -1,0 +1,5 @@
+export const wearableFormats = {
+  "apple-health": { label: "Apple Health (XML or ZIP)", accept: ".xml,.zip,application/xml,text/xml,application/zip" },
+  fit: { label: "FIT", accept: ".fit" },
+  tcx: { label: "TCX", accept: ".tcx,application/xml,text/xml" },
+}
