@@ -50,7 +50,7 @@ default_subagent_reasoning_effort = "medium"
 Each `.codex/agents/<role>.toml` defines `name`, `description`, `developer_instructions` and optionally `model_reasoning_effort`. The package leaves model IDs unset to use the session/default model resolution. Adjust effort for cost and complexity. Six is a chosen concurrency limit, not a required number; role count can exceed concurrency. Some older releases use `max_threads`; do not set both aliases, and consult your installed version's documentation if needed. Personal roles can also live in `~/.codex/agents/`, but project-scoped roles are better for versioned team standards.
 
 ## 5. Operating model and gates
-PLAN → DESIGN → G1 human design approval → BUILD → integrated revision → VERIFY (QA, security, code review) → G2 verified readiness → RELEASE preparation → G3 human release authorization.
+PLAN → DESIGN → G1 human design approval → BUILD → local verification → PR and hosted verification → G2 verified readiness → RELEASE preparation → G3 human release authorization.
 
 - PLAN: charter, requirements, acceptance criteria, task IDs and dependencies, risk register.
 - DESIGN: architecture, contracts, threat model, migration/recovery and test plan. Wait for explicit scope/design approval when required.
@@ -67,7 +67,7 @@ Act as Engineering Lead for this repository. Read AGENTS.md, the Codex configura
 ```
 ### Approve and implement a task
 ```text
-I approve the agreed design and local implementation for TASK-XXX only. Act as Engineering Lead. Select appropriate named specialists, give each a written handoff with acceptance criteria, base revision, dependencies and allowed paths, and parallelize only independent work. Preserve unrelated edits. Integrate the results, run the required checks, and delegate independent QA, security and code review against the integrated revision. Fix blockers within approved scope and repeat relevant checks. Update project records and give me a delivery report. Do not push, merge, deploy or apply infrastructure.
+I approve the agreed design and implementation for TASK-XXX. Act as Engineering Lead. Select appropriate named specialists, give each a written handoff with acceptance criteria, base revision, dependencies and allowed paths, and parallelize only independent work. Preserve unrelated edits. Integrate the results, run the required checks, and delegate independent QA, security and code review against the integrated revision. Fix blockers within approved scope and repeat relevant checks. Update project records, push the tested task branch and open or update its PR under the standing handoff. Track hosted checks and report the outcome. Stop before merge, release, deployment or infrastructure changes unless I authorize them separately.
 ```
 ### Audit existing repository
 ```text
