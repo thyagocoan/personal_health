@@ -190,6 +190,7 @@ def verify_wearable_imports(base: str, token: str):
             and request(base, f"/v1/sessions/{result['id']}", token)[0] == 404,
             f"{name} is authenticated and isolated from the insole namespace",
         )
+        entries[name] = (path, route, raw, result)
         if source == "gpx":
             expect(
                 any(record["metric"] == "latitude" for record in result["records"])
@@ -209,7 +210,6 @@ def verify_wearable_imports(base: str, token: str):
             and (heart["value"], heart["start_at"], heart.get("original_start_offset")) == expected,
             f"{name} retains heart-rate units and the recorded timestamp provenance",
         )
-        entries[name] = (path, route, raw, result)
 
     path, _, raw, _ = entries["wearable-apple.xml"]
     unmarked = raw.replace(b' synthetic="true"', b"", 1)
