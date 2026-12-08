@@ -7,6 +7,7 @@ import logging
 import os
 import re
 from contextlib import asynccontextmanager
+from datetime import date
 from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlsplit
@@ -28,12 +29,17 @@ from .fixture import (
     parse_fixture,
     session_summary,
 )
+from .labs import normalize_report, verified_trends
+from .nutrition import NutritionInputError, calculate_diary, synthetic_foods
+from .nutrition_capture import capture_draft, confirm_capture
 from .storage import Storage, StorageConflict
+from .timeline import daily_timeline
 from .wearables import InvalidWearable, NonSyntheticWearable, WearableFormat, parse_wearable
 
 TOKEN_FORMAT = re.compile(rb"[A-Za-z0-9._~-]{32,256}")
 MUTATION_METHODS = {"DELETE", "PATCH", "POST", "PUT"}
 LOGGER = logging.getLogger(__name__)
+MAX_SYNTHETIC_JSON_BYTES = 128 * 1024
 
 
 class ApiError(HTTPException):
@@ -148,20 +154,34 @@ def _load_fixture(storage: Storage, session_id: UUID) -> tuple[Fixture, str]:
     return parse_fixture(raw), digest
 
 
-async def _bounded_body(request: Request) -> bytes:
+async def _bounded_body(request: Request, max_bytes: int = MAX_UPLOAD_BYTES) -> bytes:
     declared = request.headers.get("content-length")
     if declared is not None:
         if re.fullmatch(r"[0-9]{1,20}", declared) is None:
             raise ApiError(422, "invalid_request")
-        if int(declared) > MAX_UPLOAD_BYTES:
+        if int(declared) > max_bytes:
             raise ApiError(413, "upload_too_large")
 
     payload = bytearray()
     async for chunk in request.stream():
-        if len(payload) + len(chunk) > MAX_UPLOAD_BYTES:
+        if len(payload) + len(chunk) > max_bytes:
             raise ApiError(413, "upload_too_large")
         payload.extend(chunk)
     return bytes(payload)
+
+
+async def _synthetic_json(request: Request) -> dict:
+    media_type = request.headers.get("content-type", "").partition(";")[0].strip().lower()
+    if media_type != "application/json":
+        raise ApiError(415, "json_required")
+    raw = await _bounded_body(request, MAX_SYNTHETIC_JSON_BYTES)
+    try:
+        payload = json.loads(raw)
+    except (ValueError, RecursionError):
+        raise ApiError(422, "invalid_json") from None
+    if not isinstance(payload, dict) or payload.get("synthetic") is not True:
+        raise ApiError(422, "synthetic_input_required")
+    return payload
 
 
 @app.get("/healthz")
@@ -282,6 +302,72 @@ def get_wearable(import_id: UUID, _: Authorized, storage: SessionStorage):
     return _load_wearable(storage, str(import_id))
 
 
+@app.get("/v1/wearables/timeline")
+def get_timeline(
+    _: Authorized,
+    storage: SessionStorage,
+    day: date,
+    timezone: Annotated[str, Query(min_length=1, max_length=100)],
+    preferred: WearableFormat | None = None,
+):
+    try:
+        return daily_timeline(storage.list_wearables(), day, timezone, preferred)
+    except ValueError:
+        raise ApiError(422, "invalid_timeline") from None
+
+
 @app.delete("/v1/wearable-imports/{import_id}")
 def delete_wearable(import_id: UUID, _: Authorized, storage: SessionStorage):
     return _delete_result(storage.delete_wearable(str(import_id)))
+
+
+@app.get("/v1/nutrition/catalog")
+def get_nutrition_catalog(_: Authorized):
+    return synthetic_foods()
+
+
+@app.post("/v1/nutrition/diary")
+async def post_nutrition_diary(request: Request, _: Authorized):
+    payload = await _synthetic_json(request)
+    try:
+        return await run_in_threadpool(calculate_diary, payload)
+    except NutritionInputError:
+        raise ApiError(422, "invalid_nutrition") from None
+
+
+@app.post("/v1/nutrition/drafts")
+async def post_nutrition_draft(request: Request, _: Authorized):
+    payload = await _synthetic_json(request)
+    try:
+        return await run_in_threadpool(capture_draft, payload)
+    except NutritionInputError:
+        raise ApiError(422, "invalid_nutrition_draft") from None
+
+
+@app.post("/v1/nutrition/confirm")
+async def post_nutrition_confirmation(request: Request, _: Authorized):
+    payload = await _synthetic_json(request)
+    try:
+        return await run_in_threadpool(confirm_capture, payload)
+    except NutritionInputError:
+        raise ApiError(422, "invalid_nutrition_confirmation") from None
+
+
+@app.post("/v1/labs/preview")
+async def post_lab_preview(request: Request, _: Authorized):
+    payload = await _synthetic_json(request)
+    try:
+        return await run_in_threadpool(normalize_report, payload)
+    except (ValueError, TypeError, OverflowError):
+        raise ApiError(422, "invalid_lab_report") from None
+
+
+@app.post("/v1/labs/trends")
+async def post_lab_trends(request: Request, _: Authorized):
+    payload = await _synthetic_json(request)
+    try:
+        return await run_in_threadpool(
+            verified_trends, payload.get("reports"), payload.get("confirmed")
+        )
+    except (ValueError, TypeError, OverflowError):
+        raise ApiError(422, "invalid_lab_review") from None

@@ -169,6 +169,8 @@ def verify_wearable_imports(base: str, token: str):
         ("wearable-apple.zip", "apple-health"),
         ("wearable-garmin.fit", "fit"),
         ("wearable-workout.tcx", "tcx"),
+        ("wearable-route.gpx", "gpx"),
+        ("wearable-samples.csv", "csv"),
     ):
         raw = (fixtures / name).read_bytes()
         path = f"{WEARABLE_IMPORT}?format={source}"
@@ -189,18 +191,27 @@ def verify_wearable_imports(base: str, token: str):
             and request(base, f"/v1/sessions/{result['id']}", token)[0] == 404,
             f"{name} is authenticated and isolated from the insole namespace",
         )
+        entries[name] = (path, route, raw, result)
+        if source == "gpx":
+            expect(
+                any(record["metric"] == "latitude" for record in result["records"])
+                and any("start_at" not in record for record in result["records"])
+                and not any(record["metric"] == "heart_rate" for record in result["records"]),
+                "GPX coordinates are retained while unavailable observations stay absent",
+            )
+            continue
         heart = next(record for record in result["records"] if record["metric"] == "heart_rate")
         expected = {
             "apple-health": (72, "2026-01-03T21:00:00Z", "+11:00"),
             "fit": (74, "2026-01-03T21:10:00Z", None),
             "tcx": (104, "2026-01-03T21:15:00Z", "+11:00"),
+            "csv": (75, "2026-01-03T21:30:00Z", "+11:00"),
         }[source]
         expect(
             heart["unit"] == "bpm"
             and (heart["value"], heart["start_at"], heart.get("original_start_offset")) == expected,
             f"{name} retains heart-rate units and the recorded timestamp provenance",
         )
-        entries[name] = (path, route, raw, result)
 
     path, _, raw, _ = entries["wearable-apple.xml"]
     unmarked = raw.replace(b' synthetic="true"', b"", 1)
@@ -297,6 +308,83 @@ def verify(home: Path, browser: bool, *, build: bool = True):
         status, late, _ = request(base, IMPORT, token, json.dumps(late_fixture).encode())
         expect(status == 201, "cutover recovery control is imported")
         wearables = verify_wearable_imports(base, token)
+        timeline = "/v1/wearables/timeline?day=2026-01-04&timezone=Australia%2FSydney"
+        status, day, _ = request(base, timeline, token)
+        expect(
+            request(base, timeline)[0] == 401
+            and status == 200
+            and {"fit", "tcx", "csv"} <= {event["format"] for event in day["events"]}
+            and day["untimed_records_excluded"] > 0
+            and bool(day["gaps_between_recorded_intervals"]),
+            "owner timeline reports stored observations, untimed records and interval gaps",
+        )
+        dst = "/v1/wearables/timeline?day=2026-03-08&timezone=America%2FNew_York"
+        status, day, _ = request(base, dst, token)
+        expect(status == 200 and day["day_seconds"] == 23 * 3600, "DST uses elapsed day length")
+        catalog_path = "/v1/nutrition/catalog"
+        status, catalog, _ = request(base, catalog_path, token)
+        expect(
+            request(base, catalog_path)[0] == 401
+            and status == 200
+            and any(food["id"] == "fixture-oats" for food in catalog),
+            "the synthetic food catalog requires owner authorization",
+        )
+        diary_path = "/v1/nutrition/diary"
+        portion = {"food_id": "fixture-oats", "amount": "40", "unit": "g"}
+        body = json.dumps({"synthetic": True, "entries": [portion]}).encode()
+        status, diary, _ = request(base, diary_path, token, body)
+        expect(
+            status == 200
+            and diary["totals"]["energy_kcal"]["amount"] == "150"
+            and diary["totals"]["calcium_mg"]["state"] == "missing"
+            and request(base, diary_path, token, b'{"entries":[]}')[0] == 422,
+            "diary totals preserve exact portions and missing nutrients",
+        )
+        draft_path = "/v1/nutrition/drafts"
+        confirm_path = "/v1/nutrition/confirm"
+        body = json.dumps({"synthetic": True, "method": "hydration", "fluid_type": "tea"}).encode()
+        status, draft, _ = request(base, draft_path, token, body)
+        expect(
+            request(base, draft_path, token, body, origin="https://example.invalid")[0] == 403
+            and status == 200
+            and draft["review_required"] is True,
+            "hydration drafts require local review",
+        )
+        confirmation = {"synthetic": True, "draft": draft, "amount": "0.25", "unit": "l"}
+        unconfirmed = json.dumps({**confirmation, "confirm": False}).encode()
+        confirmed = json.dumps({**confirmation, "confirm": True}).encode()
+        status, drink, _ = request(base, confirm_path, token, confirmed)
+        expect(
+            request(base, confirm_path, token, unconfirmed)[0] == 422
+            and status == 200
+            and drink["entry"]["volume_ml"] == "250",
+            "only explicit hydration confirmation returns a normalized volume",
+        )
+        lab_path = "/v1/labs/preview"
+        trends_path = "/v1/labs/trends"
+        report = {
+            "synthetic": True,
+            "report_id": "fixture-lab",
+            "collected_at": "2026-01-04T08:00:00+11:00",
+            "observations": [{"code": "fixture-marker", "value": "1500", "unit": "mg/L"}],
+        }
+        raw_report = json.dumps(report).encode()
+        status, preview, _ = request(base, lab_path, token, raw_report)
+        expect(
+            request(base, lab_path, None, raw_report)[0] == 401
+            and status == 200
+            and preview["observations"][0]["original_unit"] == "mg/L",
+            "owner lab preview retains original values and units",
+        )
+        review = {"synthetic": True, "reports": [report], "confirmed": []}
+        status, trends, _ = request(base, trends_path, token, json.dumps(review).encode())
+        expect(status == 200 and not trends["series"], "unreviewed lab results stay out of trends")
+        review["confirmed"] = [preview["observations"][0]["review_id"]]
+        status, trends, _ = request(base, trends_path, token, json.dumps(review).encode())
+        expect(
+            status == 200 and trends["series"][0]["unit"] == "g/L",
+            "verified observations enter a compatible unit series",
+        )
         if browser:
             subprocess.run(
                 ["node", "browser-smoke.mjs", base, str(home)],
@@ -466,7 +554,13 @@ def verify(home: Path, browser: bool, *, build: bool = True):
             and request(restore_base, deleted_upload, token, deleted_bytes)[0] == 409,
             "restore keeps the deleted wearable absent",
         )
-        for name in ("wearable-apple.zip", "wearable-garmin.fit", "wearable-workout.tcx"):
+        for name in (
+            "wearable-apple.zip",
+            "wearable-garmin.fit",
+            "wearable-workout.tcx",
+            "wearable-route.gpx",
+            "wearable-samples.csv",
+        ):
             _, retained_route, _, expected = wearables[name]
             status, restored, _ = request(restore_base, retained_route, token)
             expect(

@@ -2,6 +2,10 @@
 
 import { useEffect, useRef, useState } from "react"
 import WearablePanel from "./wearable-panel"
+import TimelinePanel from "./timeline-panel"
+import NutritionPanel from "./nutrition-panel"
+import NutritionCapturePanel from "./nutrition-capture-panel"
+import LabsPanel from "./labs-panel"
 
 const MAX_BYTES = 8 * 1024 * 1024
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -390,14 +394,25 @@ function InsoleWorkspace({ token }) {
   )
 }
 
+const workspaceViews = {
+  insole: { label: "Insole", title: "Insole replay", intro: "Inspect pressure frames, recording gaps and capture provenance." },
+  wearables: { label: "Wearables", title: "Wearable imports", intro: "Inspect observations and source details from synthetic wearable fixtures." },
+  timeline: { label: "Timeline", title: "Training timeline", intro: "Review recorded activities and observations by local calendar day." },
+  nutrition: { label: "Diary", title: "Food diary", intro: "Calculate portions and recipe yields using the synthetic food catalog." },
+  capture: { label: "Capture", title: "Food and hydration capture", intro: "Review each draft and confirm the food or fluid amount." },
+  labs: { label: "Labs", title: "Laboratory reports", intro: "Review synthetic observations before including them in trend series." },
+}
+
 export default function Home() {
   const [token, setToken] = useState("")
   const [view, setView] = useState("insole")
-  const viewingWearables = view === "wearables"
+  const [entries, setEntries] = useState([])
+  const activeView = workspaceViews[view]
 
   function lockWorkspace() {
     setToken("")
     setView("insole")
+    setEntries([])
   }
 
   return (
@@ -410,25 +425,31 @@ export default function Home() {
         </div>
       </header>
       <main id="main" className="shell main-content" tabIndex={-1}>
-        <h1>{viewingWearables ? "Wearable imports" : "Insole replay"}</h1>
-        <p className="intro">
-          {viewingWearables
-            ? "Inspect observations and source details from synthetic wearable fixtures."
-            : "Inspect pressure frames, recording gaps and capture provenance."}
-        </p>
+        <h1>{activeView.title}</h1>
+        <p className="intro">{activeView.intro}</p>
         {token ? (
           <div className="workspace">
             <div className="workspace-controls">
               <nav className="workspace-views" aria-label="Workspace views">
-                <button type="button" aria-pressed={!viewingWearables} onClick={() => setView("insole")}>Insole</button>
-                <button type="button" aria-pressed={viewingWearables} onClick={() => setView("wearables")}>Wearables</button>
+                {Object.entries(workspaceViews).map(([id, option]) => (
+                  <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}>{option.label}</button>
+                ))}
               </nav>
               <button type="button" className="quiet" onClick={lockWorkspace}>Lock workspace</button>
             </div>
-            <div hidden={viewingWearables}><InsoleWorkspace token={token} /></div>
-            <div hidden={!viewingWearables}>
+            <div hidden={view !== "insole"}><InsoleWorkspace token={token} /></div>
+            <div hidden={view !== "wearables"}>
               <WearablePanel token={token} request={request} maxBytes={MAX_BYTES} importIdPattern={SESSION_ID} />
             </div>
+            <div hidden={view !== "timeline"}><TimelinePanel token={token} request={request} /></div>
+            <div hidden={view !== "nutrition"}><NutritionPanel token={token} request={request} entries={entries} setEntries={setEntries} /></div>
+            <div hidden={view !== "capture"}>
+              <NutritionCapturePanel token={token} request={request} diaryFull={entries.length >= 100} onFood={(portion) => {
+                const key = crypto.randomUUID()
+                setEntries((previous) => [...previous, { key, portion }])
+              }} />
+            </div>
+            <div hidden={view !== "labs"}><LabsPanel token={token} request={request} /></div>
           </div>
         ) : <AccessForm onAccess={setToken} />}
       </main>

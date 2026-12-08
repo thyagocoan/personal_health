@@ -13,9 +13,9 @@ from xml.parsers import expat
 
 import fitdecode
 
-from . import wearable_tcx
+from . import wearable_csv, wearable_gpx, wearable_tcx
 
-WearableFormat = Literal["apple-health", "fit", "tcx"]
+WearableFormat = Literal["apple-health", "fit", "tcx", "gpx", "csv"]
 WEARABLE_FORMATS = frozenset(get_args(WearableFormat))
 from fitdecode.types import FieldData
 
@@ -518,6 +518,10 @@ def parse_wearable(raw: bytes, source_format: str) -> dict[str, Any]:
             records = _parse_fit(raw)
         elif source_format == "tcx":
             records = wearable_tcx.parse(raw)
+        elif source_format == "gpx":
+            records = wearable_gpx.parse(raw)
+        elif source_format == "csv":
+            records = wearable_csv.parse(raw)
         else:
             raise _invalid()
     except InvalidWearable:

@@ -32,3 +32,7 @@ exports/
 !/tests/fixtures/wearable-garmin.fit
 *.[Tt][Cc][Xx]
 !/tests/fixtures/wearable-workout.tcx
+*.[Gg][Pp][Xx]
+!/tests/fixtures/wearable-route.gpx
+*.[Cc][Ss][Vv]
+!/tests/fixtures/wearable-samples.csv

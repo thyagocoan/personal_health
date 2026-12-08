@@ -1,0 +1,7 @@
+# synthetic-wearables-v1
+metric,start_at,end_at,value,unit,source
+heart_rate,2026-01-04T08:30:00+11:00,2026-01-04T08:30:05+11:00,75,bpm,Synthetic CSV writer
+hrv_rmssd,2026-01-04T08:31:00+11:00,,45,ms,Synthetic CSV writer
+steps,2026-01-04T08:32:00+11:00,,0,count,Synthetic CSV writer
+resting_heart_rate,2026-01-04T08:32:00+11:00,,,bpm,Synthetic CSV writer
+sleep_stage,2026-04-05T02:45:00+11:00,2026-04-05T02:10:00+10:00,deep,,"Synthetic fixture, CSV"
