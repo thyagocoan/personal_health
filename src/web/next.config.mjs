@@ -44,6 +44,7 @@ const config = {
       "/v1/labs/document-trends",
       "/v1/records/:family",
       "/v1/records/:family/:id",
+      "/v1/workspace/dashboard",
     ]
     return paths.map((path) => ({ source: path, destination: `${apiOrigin.origin}${path}` }))
   },

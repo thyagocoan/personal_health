@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlsplit
 from uuid import UUID
+from zoneinfo import ZoneInfoNotFoundError
 
 from fastapi import Depends, FastAPI, Query, Request
 from fastapi.concurrency import run_in_threadpool
@@ -42,6 +43,7 @@ from .storage import Storage, StorageConflict
 from .timeline import daily_timeline
 from .training_records import training_snapshot
 from .wearables import InvalidWearable, NonSyntheticWearable, WearableFormat, parse_wearable
+from .workspace_dashboard import dashboard
 
 TOKEN_FORMAT = re.compile(rb"[A-Za-z0-9._~-]{32,256}")
 MUTATION_METHODS = {"DELETE", "PATCH", "POST", "PUT"}
@@ -586,3 +588,29 @@ async def put_rehab_record(
     except RehabInputError:
         raise ApiError(422, "invalid_rehab") from None
     return await _save_record(storage, "rehab", record_id, payload.get("revision"), snapshot)
+
+
+@app.get("/v1/workspace/dashboard")
+def get_workspace_dashboard(
+    _: Authorized,
+    storage: SessionStorage,
+    day: date,
+    timezone: Annotated[str, Query(min_length=1, max_length=100)],
+    days: Annotated[int, Query(ge=1, le=7)] = 1,
+):
+    repository = WorkspaceRecords(storage)
+    try:
+        if days not in {1, 7}:
+            raise ValueError("Unsupported dashboard period")
+        wearables = storage.list_wearables()
+        insoles, partial_insoles = storage.list_insole_starts()
+        pages = {
+            family: repository.list(family, details=True)
+            for family in ("diary", "training", "capture", "rehab")
+        }
+        result = dashboard(day, days, timezone, wearables, insoles, pages)
+        if partial_insoles:
+            result["incomplete_sources"].append("insole")
+        return result
+    except (ValueError, OverflowError, ZoneInfoNotFoundError):
+        raise ApiError(422, "invalid_dashboard") from None
