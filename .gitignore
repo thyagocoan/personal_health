@@ -30,3 +30,5 @@ exports/
 [Ee]xport.[Zz][Ii][Pp]
 *.[Ff][Ii][Tt]
 !/tests/fixtures/wearable-garmin.fit
+*.[Tt][Cc][Xx]
+!/tests/fixtures/wearable-workout.tcx

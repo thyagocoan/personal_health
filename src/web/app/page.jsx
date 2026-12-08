@@ -413,7 +413,7 @@ export default function Home() {
         <h1>{viewingWearables ? "Wearable imports" : "Insole replay"}</h1>
         <p className="intro">
           {viewingWearables
-            ? "Inspect observations from synthetic Apple Health and FIT fixtures."
+            ? "Inspect observations and source details from synthetic wearable fixtures."
             : "Inspect pressure frames, recording gaps and capture provenance."}
         </p>
         {token ? (

@@ -168,6 +168,7 @@ def verify_wearable_imports(base: str, token: str):
         ("wearable-apple.xml", "apple-health"),
         ("wearable-apple.zip", "apple-health"),
         ("wearable-garmin.fit", "fit"),
+        ("wearable-workout.tcx", "tcx"),
     ):
         raw = (fixtures / name).read_bytes()
         path = f"{WEARABLE_IMPORT}?format={source}"
@@ -189,11 +190,11 @@ def verify_wearable_imports(base: str, token: str):
             f"{name} is authenticated and isolated from the insole namespace",
         )
         heart = next(record for record in result["records"] if record["metric"] == "heart_rate")
-        expected = (
-            (72, "2026-01-03T21:00:00Z", "+11:00")
-            if source == "apple-health"
-            else (74, "2026-01-03T21:10:00Z", None)
-        )
+        expected = {
+            "apple-health": (72, "2026-01-03T21:00:00Z", "+11:00"),
+            "fit": (74, "2026-01-03T21:10:00Z", None),
+            "tcx": (104, "2026-01-03T21:15:00Z", "+11:00"),
+        }[source]
         expect(
             heart["unit"] == "bpm"
             and (heart["value"], heart["start_at"], heart.get("original_start_offset")) == expected,
@@ -465,7 +466,7 @@ def verify(home: Path, browser: bool, *, build: bool = True):
             and request(restore_base, deleted_upload, token, deleted_bytes)[0] == 409,
             "restore keeps the deleted wearable absent",
         )
-        for name in ("wearable-apple.zip", "wearable-garmin.fit"):
+        for name in ("wearable-apple.zip", "wearable-garmin.fit", "wearable-workout.tcx"):
             _, retained_route, _, expected = wearables[name]
             status, restored, _ = request(restore_base, retained_route, token)
             expect(

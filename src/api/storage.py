@@ -21,9 +21,10 @@ from psycopg import sql
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from .wearables import WEARABLE_FORMATS
+
 MAX_ORIGINAL_BYTES = 8 * 1024 * 1024
 MAX_WEARABLE_NORMALIZED_BYTES = 16 * 1024 * 1024
-WEARABLE_FORMATS = {"apple-health", "fit"}
 WEARABLE_CAPTURE_NAMESPACE = UUID("431c9c84-0494-4af5-8890-0f416424093c")
 WEARABLE_BINDING_SUFFIX = ":wearable-v1"
 ResourceKind = Literal["insole", "wearable"]

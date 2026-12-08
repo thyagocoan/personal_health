@@ -8,10 +8,15 @@ import struct
 import zipfile
 import zlib
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal, get_args
 from xml.parsers import expat
 
 import fitdecode
+
+from . import wearable_tcx
+
+WearableFormat = Literal["apple-health", "fit", "tcx"]
+WEARABLE_FORMATS = frozenset(get_args(WearableFormat))
 from fitdecode.types import FieldData
 
 MAX_WEARABLE_BYTES = 8 * 1024 * 1024
@@ -511,6 +516,8 @@ def parse_wearable(raw: bytes, source_format: str) -> dict[str, Any]:
             records = _parse_apple_xml(_apple_payload(raw))
         elif source_format == "fit":
             records = _parse_fit(raw)
+        elif source_format == "tcx":
+            records = wearable_tcx.parse(raw)
         else:
             raise _invalid()
     except InvalidWearable:

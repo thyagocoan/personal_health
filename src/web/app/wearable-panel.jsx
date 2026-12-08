@@ -1,9 +1,6 @@
 import { useRef, useState } from "react"
 
-const formats = {
-  "apple-health": { label: "Apple Health (XML or ZIP)", accept: ".xml,.zip,application/xml,text/xml,application/zip" },
-  fit: { label: "FIT", accept: ".fit" },
-}
+import { wearableFormats as formats } from "./wearable-formats"
 
 const pageSize = 20
 const statusMessages = {
@@ -36,7 +33,9 @@ function Observation({ record }) {
         <strong>{record.value ?? "Unavailable"}{record.unit ? ` ${record.unit}` : ""}</strong>
       </div>
       <dl className="wearable-record-details">
-        <div><dt>Recorded</dt><dd><time dateTime={record.start_at}>{record.start_at}</time></dd></div>
+        <div><dt>Recorded</dt><dd>{record.start_at
+          ? <time dateTime={record.start_at}>{record.start_at}</time>
+          : "Timestamp unavailable"}</dd></div>
         {record.end_at && record.end_at !== record.start_at && (
           <div><dt>Ended</dt><dd><time dateTime={record.end_at}>{record.end_at}</time></dd></div>
         )}

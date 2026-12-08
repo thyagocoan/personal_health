@@ -8,7 +8,7 @@ import os
 import re
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -29,7 +29,7 @@ from .fixture import (
     session_summary,
 )
 from .storage import Storage, StorageConflict
-from .wearables import InvalidWearable, NonSyntheticWearable, parse_wearable
+from .wearables import InvalidWearable, NonSyntheticWearable, WearableFormat, parse_wearable
 
 TOKEN_FORMAT = re.compile(rb"[A-Za-z0-9._~-]{32,256}")
 MUTATION_METHODS = {"DELETE", "PATCH", "POST", "PUT"}
@@ -247,7 +247,7 @@ async def import_wearable(
     request: Request,
     _: Authorized,
     storage: SessionStorage,
-    source_format: Annotated[Literal["apple-health", "fit"], Query(alias="format")],
+    source_format: Annotated[WearableFormat, Query(alias="format")],
 ):
     raw = await _bounded_body(request)
     try:
