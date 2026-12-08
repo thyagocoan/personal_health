@@ -21,7 +21,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from starlette.exceptions import HTTPException
 
 from .capture_records import capture_snapshot
-from .clinical_handoff import resolve_selections
+from .clinical_handoff import audit_lab_lineage, export_options, resolve_selections
 from .clinical_records import decode_clinical_source, imaging_snapshot, lab_example, lab_snapshot
 from .diary_records import diary_snapshot
 from .fhir_export import FHIR_VERSION, InvalidFhirExport, export_clinician_handoff
@@ -507,12 +507,21 @@ async def put_lab_document(
 
 def _reviewed_lab_series(storage: Storage, record_ids: list[UUID]) -> dict:
     repository = WorkspaceRecords(storage)
-    reports = []
-    for record_id in record_ids:
-        saved = repository.get("lab", record_id)
-        if saved is None:
-            raise ApiError(404, "not_found")
-        reports.append(saved["payload"])
+    keys = [("lab", record_id) for record_id in record_ids]
+    try:
+        selected, inventory = repository.snapshot(keys, audit_family="lab")
+    except StorageConflict as error:
+        raise ApiError(409, error.code) from None
+    if len(selected) != len(keys):
+        raise ApiError(404, "not_found")
+    reports = [selected[key]["payload"] for key in keys]
+    try:
+        successors = audit_lab_lineage(inventory)
+    except InvalidFhirExport:
+        raise ApiError(409, "invalid_lab_lineage") from None
+    report_ids = {row["document"]["report_id"] for row in reports}
+    if any(report in successors and successors[report] not in report_ids for report in report_ids):
+        raise ApiError(409, "report_superseded")
     try:
         return reviewed_lab_document_trends(
             [record["document"] for record in reports],
@@ -687,6 +696,11 @@ async def post_fhir_export(request: Request, _: Authorized, storage: SessionStor
         media_type=f"application/fhir+json; fhirVersion={FHIR_VERSION}",
         headers={"Content-Disposition": 'attachment; filename="synthetic-fhir-handoff.json"'},
     )
+
+
+@app.get("/v1/clinical/export-options")
+def get_clinical_export_options(_: Authorized, storage: SessionStorage):
+    return export_options(WorkspaceRecords(storage))
 
 
 @app.post("/v1/nutrition/meal-plan")

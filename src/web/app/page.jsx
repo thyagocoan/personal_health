@@ -12,6 +12,7 @@ import RehabPanel from "./rehab-panel"
 import DashboardPanel from "./dashboard-panel"
 import ImagingPanel from "./imaging-panel"
 import MealPlanPanel from "./meal-plan-panel"
+import ClinicalHandoffPanel from "./clinical-handoff-panel"
 
 const MAX_BYTES = 8 * 1024 * 1024
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -411,6 +412,7 @@ const workspaceViews = {
   dashboard: { label: "Dashboard", title: "Workspace dashboard", intro: "Inspect recorded observations and linked summaries by local date." },
   imaging: { label: "Imaging", title: "Imaging review", intro: "Open a synthetic DICOM preview and review its source metadata." },
   plans: { label: "Meal plans", title: "Nutrition planning", intro: "Check synthetic ingredients, allergens and budget." },
+  handoff: { label: "Handoff", title: "Clinical handoff", intro: "Download a synthetic FHIR bundle containing selected verified records." },
 }
 
 export default function Home() {
@@ -466,6 +468,7 @@ export default function Home() {
             <div hidden={view !== "dashboard"}><DashboardPanel token={token} request={request} /></div>
             <div hidden={view !== "imaging"}><ImagingPanel token={token} request={request} /></div>
             <div hidden={view !== "plans"}><MealPlanPanel token={token} request={request} /></div>
+            <div hidden={view !== "handoff"}><ClinicalHandoffPanel token={token} request={request} /></div>
           </div>
         ) : <AccessForm onAccess={setToken} />}
       </main>

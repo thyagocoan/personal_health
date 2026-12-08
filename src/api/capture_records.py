@@ -30,6 +30,7 @@ def capture_snapshot(payload: dict) -> dict:
         "type",
         "confirmation",
     }:
-        result = confirm_capture(payload["confirmation"])
-        return result | {"day": day, "type": kind}
+        confirmation = payload["confirmation"]
+        result = confirm_capture(confirmation)
+        return result | {"day": day, "type": kind, "reviewed_draft": confirmation["draft"]}
     raise NutritionInputError("Expected a valid favorite or reviewed capture")

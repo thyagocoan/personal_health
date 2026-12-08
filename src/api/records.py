@@ -201,3 +201,39 @@ class WorkspaceRecords:
 
     def delete(self, family: str, record_id: UUID) -> int:
         return self.storage._delete_resource(record_key(family, record_id), "record")
+
+    def snapshot(
+        self, keys: list[tuple[str, UUID]], *, audit_family: str | None = None
+    ) -> tuple[dict[tuple[str, UUID], dict], list[dict]]:
+        """Read exact selections and an optional family inventory under one ledger lock."""
+        if len(keys) > 20 or (audit_family and audit_family not in RECORD_FAMILIES):
+            raise ValueError("Workspace snapshot exceeds capacity")
+        by_key = {record_key(family, record_id): (family, record_id) for family, record_id in keys}
+        selected = {}
+        inventory = []
+        with self.storage.ledger.locked() as state:
+            self.storage._check_quarantine()
+            with self.storage.connect() as conn:
+                self.storage._check_binding(conn)
+                rows = conn.execute(
+                    """
+                    SELECT * FROM public.workspace_records
+                    WHERE family = %s OR ledger_id = ANY(%s)
+                    ORDER BY ledger_id LIMIT 41
+                    """,
+                    (audit_family, [UUID(key) for key in by_key]),
+                ).fetchall()
+            if len(rows) > 40:
+                raise StorageConflict("selection_capacity")
+            for row in rows:
+                key = str(row["ledger_id"])
+                if state.entry_for_session(key, "record"):
+                    continue
+                saved = _view(decode_manifest(self.storage, row))
+                if row["family"] == audit_family:
+                    inventory.append(saved)
+                if key in by_key:
+                    selected[by_key[key]] = saved
+            if len(inventory) > 20:
+                raise StorageConflict("selection_capacity")
+        return selected, inventory

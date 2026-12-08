@@ -113,7 +113,7 @@ def verify_interrupted_import(settings: Path, project: str):
     expect(True, "interrupted import rolls back manifest, cleans orphan and retries once")
 
 
-def request(base, path, token=None, body=None, *, method=None, origin=None):
+def request(base, path, token=None, body=None, *, method=None, origin=None, raw_response=False):
     headers = {}
     if token:
         headers["Authorization"] = "Bearer " + token
@@ -131,9 +131,15 @@ def request(base, path, token=None, body=None, *, method=None, origin=None):
     with response:
         raw = response.read()
         payload = (
-            json.loads(raw)
-            if raw and response.headers.get_content_type() == "application/json"
-            else None
+            raw
+            if raw_response
+            else (
+                json.loads(raw)
+                if raw
+                and response.headers.get_content_type()
+                in {"application/json", "application/fhir+json"}
+                else None
+            )
         )
         return response.status, payload, response.headers
 
@@ -233,6 +239,75 @@ def free_port():
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         return listener.getsockname()[1]
+
+
+def verify_workspace_exchange(base, token):
+    def put(route, fields):
+        return request(base, route, token, json.dumps(fields).encode(), method="PUT")
+
+    def example(path):
+        status, raw, _ = request(base, path, token, raw_response=True)
+        expect(status == 200, f"{path} returns authenticated fixture bytes")
+        return base64.b64encode(raw).decode()
+
+    lab_route = f"/v1/records/lab/{uuid4()}"
+    lab = {"synthetic": True, "revision": 0, "format": "pdf", "confirmed": []}
+    lab["data_base64"] = example("/v1/labs/example/pdf")
+    status, report, _ = put(lab_route, lab)
+    expect(status == 200, "synthetic PDF persists with source anchors")
+    row = report["payload"]["document"]["observations"][0]
+    expect(row["source_anchor"]["page"] == 1, "PDF source records page and region")
+    status, report, _ = put(lab_route, lab | {"revision": 1, "confirmed": [row["review_id"]]})
+    expect(status == 200 and report["revision"] == 2, "source-linked observation review persists")
+
+    study_id = str(uuid4())
+    study_route = f"/v1/records/imaging/{study_id}"
+    study = {"synthetic": True, "revision": 0, "data_base64": example("/v1/imaging/example")}
+    status, initial, _ = put(study_route, study)
+    expect(status == 200, "marked DICOM fixture creates an encrypted imaging record")
+    preview_route = f"/v1/imaging/{study_id}/preview"
+    status, preview, headers = request(base, preview_route, token, raw_response=True)
+    expect(
+        status == 200
+        and preview.startswith(b"\x89PNG")
+        and headers.get_content_type() == "image/png"
+        and request(base, preview_route)[0] == 401,
+        "synthetic DICOM preview is a static authenticated PNG",
+    )
+    review = {
+        "source_sha256": initial["payload"]["imported"]["source"]["sha256"],
+        "burned_in_review": "not_seen",
+        "calibration_review": "accepted",
+    }
+    status, reviewed, _ = put(study_route, study | {"revision": 1, "review": review})
+    expect(
+        status == 200 and reviewed["revision"] == 2, "imaging review persists with source digest"
+    )
+    status, metadata, _ = request(base, f"/v1/imaging/{study_id}/export", token)
+    expect(
+        status == 200 and "data_base64" not in metadata["payload"],
+        "imaging metadata export omits pixels",
+    )
+
+    selection = [
+        {"family": "lab", "id": report["id"], "revision": 2, "reviews": [row["review_id"]]},
+        {"family": "imaging", "id": study_id, "revision": 2},
+    ]
+    payload = json.dumps({"synthetic": True, "selections": selection}).encode()
+    path = "/v1/clinical/fhir"
+    status, bundle, _ = request(base, path, token, payload)
+    expect(
+        request(base, path, None, payload)[0] == 401
+        and status == 200
+        and sum(entry["resource"]["resourceType"] == "Observation" for entry in bundle["entry"])
+        == 1
+        and sum(entry["resource"]["resourceType"] == "ImagingStudy" for entry in bundle["entry"])
+        == 1
+        and study["data_base64"] not in json.dumps(bundle)
+        and lab["data_base64"] not in json.dumps(bundle),
+        "FHIR handoff contains only selected reviewed records and omits originals",
+    )
+    return lab_route, study_route, reviewed, payload
 
 
 def verify(home: Path, browser: bool, *, build: bool = True):
@@ -409,6 +484,9 @@ def verify(home: Path, browser: bool, *, build: bool = True):
                 cwd=ROOT / "src" / "web",
                 check=True,
             )
+        deleted_lab, kept_imaging, saved_imaging, clinical_exchange = verify_workspace_exchange(
+            base, token
+        )
         compose(
             settings,
             project,
@@ -444,6 +522,11 @@ def verify(home: Path, browser: bool, *, build: bool = True):
                 "concurrent replay observes a serialized outcome",
             )
         expect(request(base, route, token)[0] == 404, "deleted session is hidden")
+        expect(
+            request(base, deleted_lab, token, method="DELETE")[0] == 204
+            and request(base, "/v1/clinical/fhir", token, clinical_exchange)[0] == 409,
+            "deleted workspace lab records are excluded from credentialed exchange",
+        )
         expect(
             request(base, note_a, token, method="DELETE")[0] == 204
             and request(base, note_a, token)[0] == 404
@@ -582,6 +665,12 @@ def verify(home: Path, browser: bool, *, build: bool = True):
             request(restore_base, note_a, token)[0] == 404
             and request(restore_base, note_b, token)[1] == revised,
             "mixed encrypted restore retains reviewed record revisions and honors tombstones",
+        )
+        expect(
+            request(restore_base, deleted_lab, token)[0] == 404
+            and request(restore_base, kept_imaging, token)[1] == saved_imaging
+            and request(restore_base, "/v1/clinical/fhir", token, clinical_exchange)[0] == 409,
+            "restored verified imaging remains intact and deleted lab records stay outside exchange",
         )
         for name in (
             "wearable-apple.zip",

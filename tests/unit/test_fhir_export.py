@@ -3,6 +3,8 @@ from uuid import uuid4
 
 import pytest
 
+from api import api as owner_api
+from api.clinical_handoff import audit_lab_lineage, resolve_selections
 from api.clinical_records import lab_example
 from api.fhir_export import InvalidFhirExport, export_fhir_bundle, validate_fhir_bundle
 from api.imaging import build_synthetic_dicom, import_dicom, review_dicom
@@ -56,3 +58,44 @@ def test_mixed_fhir_round_trip_preserves_exact_verified_values_and_scope():
         validate_fhir_bundle(json.dumps(mutated).encode())
     with pytest.raises(InvalidFhirExport, match="persisted"):
         export_fhir_bundle([lab | {"confirmed": []}], [])
+
+
+def test_amendment_inventory_rejects_competing_revisions():
+    rows = [
+        {"payload": {"document": {"report_id": report, "amends": "original"}}}
+        for report in ("amend-a", "amend-b")
+    ]
+    with pytest.raises(InvalidFhirExport, match="Competing"):
+        audit_lab_lineage(rows)
+
+
+def test_stored_amendment_prevents_original_only_trend_and_export(monkeypatch):
+    record_id, amended_id = uuid4(), uuid4()
+    first = {
+        "id": str(record_id),
+        "revision": 2,
+        "saved_at": "2026-12-08T00:00:00+00:00",
+        "payload": {
+            "document": {"report_id": "original", "amends": None},
+            "confirmed": [],
+        },
+    }
+    amendment = {
+        "id": str(amended_id),
+        "payload": {"document": {"report_id": "latest", "amends": "original"}},
+    }
+
+    class Repository:
+        def snapshot(self, keys, *, audit_family):
+            assert keys == [("lab", record_id)] and audit_family == "lab"
+            return {("lab", record_id): first}, [first, amendment]
+
+    repository = Repository()
+    monkeypatch.setattr(owner_api, "WorkspaceRecords", lambda _storage: repository)
+    with pytest.raises(owner_api.ApiError) as caught:
+        owner_api._reviewed_lab_series(None, [record_id])
+    assert caught.value.status_code == 409 and caught.value.detail == "report_superseded"
+    with pytest.raises(InvalidFhirExport, match="superseded"):
+        resolve_selections(
+            repository, [{"family": "lab", "id": str(record_id), "revision": 2, "reviews": []}]
+        )

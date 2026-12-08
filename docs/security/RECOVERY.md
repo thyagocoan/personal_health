@@ -12,7 +12,11 @@ docker compose --env-file $insoleSettings -p personal-health run --rm maintenanc
 
 The command writes an encrypted logical archive under the settings home's `backups`. It preserves source UUIDs and hashes and carries a ledger checkpoint. The synthetic archive supports up to 1,000 captures and imports combined and 64 MiB of originals, with a separate bound on the encoded archive. Use a new filename for each backup.
 
-W1 reads v0.1.0 insole-only backups and writes v2 backups containing both insole and wearable imports. Use the W1 runtime to restore an older backup with the current deletion ledger. The v0.1.0 runtime refuses a directory that has started writing wearable originals and cannot interpret wearable tombstones. Preserve the newer store and the current ledger and head throughout recovery.
+The current runtime reads v1 insole-only and v2 mixed insole/wearable backups. It
+writes v3 when the archive contains encrypted workspace revision history. Use the
+current runtime and canonical ledger for a mixed restore. An older runtime refuses
+an active store with the new record marker and cannot interpret record tombstones.
+Preserve the newer store and the current ledger and head throughout recovery.
 
 ## Restore
 
@@ -28,4 +32,8 @@ docker compose --env-file $insoleRestore -p personal-health-restore run --rm mai
 docker compose --env-file $insoleRestore -p personal-health-restore up -d --wait api web
 ```
 
-Verify a retained session UUID and source digest and confirm a known deleted UUID remains absent. If restoration fails, keep the target offline and retain the original active storage. Missing or stale ledger controls require preservation of the target for diagnosis; avoid substituting a backup-era ledger. The runbook does not replace the separate authorization required for real records or release.
+Verify a retained session UUID, source digest, and retained workspace revision.
+Confirm each deleted UUID stays absent and its former revision cannot be exported.
+If restoration fails, keep the target offline and retain the original active
+storage. A missing or stale ledger requires investigation with the current ledger
+and head. Real records and release require separate authorization.

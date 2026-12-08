@@ -166,6 +166,47 @@ try {
   await expect(page.getByText("Observation review saved.", { exact: true })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
 
+  await page.getByRole("button", { name: "Timeline", exact: true }).click()
+  await page.getByRole("button", { name: "Save training annotation" }).click()
+  await expect(page.getByText("Training annotation saved.", { exact: true })).toBeVisible()
+
+  await page.getByRole("button", { name: "Rehab", exact: true }).click()
+  await page.getByRole("button", { name: "Save rehab record" }).click()
+  await expect(page.getByText("Synthetic rehab record saved.", { exact: true })).toBeVisible()
+
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click()
+  await page.locator("#dashboard-day").fill("2026-03-08")
+  await page.locator("#dashboard-zone").fill("America/New_York")
+  await page.locator("#dashboard-days").selectOption("7")
+  await page.getByRole("button", { name: "Show dashboard" }).click()
+  await expect(page.getByRole("heading", { name: "Recorded days in America/New_York" })).toBeVisible()
+  await expect(page.getByText(/23 hours ·/)).toBeVisible()
+
+  await page.getByRole("button", { name: "Imaging", exact: true }).click()
+  await page.getByRole("button", { name: "Import synthetic imaging example" }).click()
+  await expect(page.getByRole("img", { name: "Synthetic grayscale DICOM preview" })).toBeVisible()
+  await page.getByLabel("Burned-in text review").selectOption("not_seen")
+  await page.getByLabel("Calibration metadata review").selectOption("accepted")
+  await page.getByRole("button", { name: "Save imaging review" }).click()
+  await expect(page.getByText(/Revision 2 · 16 × 16 pixels/)).toBeVisible()
+
+  await page.getByRole("button", { name: "Meal plans", exact: true }).click()
+  await page.getByRole("button", { name: "Check plan constraints", exact: true }).click()
+  await expect(page.getByText("Meal plan ready", { exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Save supplement entry", exact: true }).click()
+  await expect(page.getByText(/Supplement revision 1/)).toBeVisible()
+
+  await page.getByRole("button", { name: "Handoff", exact: true }).click()
+  await page.getByRole("button", { name: "Load eligible records", exact: true }).click()
+  await page.getByRole("checkbox", { name: "Include reviewed imaging reference" }).check()
+  const [handoff] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Download selected FHIR bundle" }).click(),
+  ])
+  expect(handoff.suggestedFilename()).toBe("synthetic-fhir-handoff.json")
+  const bundle = JSON.parse(await readFile(await handoff.path(), "utf8"))
+  expect(bundle.entry.map(({ resource }) => resource.resourceType)).toEqual(["ImagingStudy", "Patient", "Provenance"])
+
   await page.getByRole("button", { name: "Insole", exact: true }).click()
   await expect(page.getByRole("heading", { name: "Pressure replay" })).toBeVisible()
   await page.getByRole("button", { name: "Lock workspace" }).click()
@@ -174,7 +215,7 @@ try {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
   expect(externalRequests.length).toBe(0)
   expect(pageErrors).toBe(0)
-  console.log("Browser smoke passed: owner access, imports, replay, export, timeline, diary, hydration, lab review and token cleanup")
+  console.log("Browser smoke passed: owner access, imports, replay, nutrition, training, lab review, rehab, dashboard, imaging, and scoped exchange")
 } finally {
   await browser.close()
 }
