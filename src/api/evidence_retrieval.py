@@ -11,7 +11,7 @@ from time import perf_counter
 from urllib.parse import urlsplit
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
-from .evidence import BENCHMARK_CASES, CHUNKS, CORPUS_ID, REGISTRY_VERSION, registry_manifest
+from .evidence import BENCHMARK_CASES, CHUNKS, CORPUS_ID, REGISTRY_VERSION, Chunk, registry_manifest
 
 RANKER_VERSION = "1.0.0"
 TOP_K = 3
@@ -95,8 +95,8 @@ def _terms(text: str, *, concepts: bool = False) -> Counter:
 class PublicCorpus:
     """Vectorize only the packaged public corpus, with a stable sorted vocabulary."""
 
-    def __init__(self):
-        self.chunks = {chunk.citation_id: chunk for chunk in CHUNKS}
+    def __init__(self, chunks: tuple[Chunk, ...] = CHUNKS):
+        self.chunks = {chunk.citation_id: chunk for chunk in chunks}
         texts = {cid: f"{chunk.title}\n{chunk.excerpt}" for cid, chunk in self.chunks.items()}
         sparse_bags = {cid: _terms(text) for cid, text in texts.items()}
         dense_bags = {cid: _terms(text, concepts=True) for cid, text in texts.items()}

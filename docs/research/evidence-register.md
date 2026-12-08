@@ -2,6 +2,8 @@
 
 **Verification snapshot** 8 December 2026. This is a scoped planning review. Source discovery, source identity, claim verification, applicability, rights clearance and physical validation are distinct states. Each claim used in a design, UI or report needs the relevant approvals.
 
+See [reviewed curation](reviewed-curation.md) for the versioned public export and source-specific rights decisions.
+
 ## Reproducible review
 
 1. Register the question, intended decision, scope and population. Use PICO for intervention evidence, and specify device, comparator, protocol, environment and outcomes for engineering. Define minimum relevant outcomes and eligibility before reviewing results.
