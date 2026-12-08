@@ -1,6 +1,6 @@
 # W1 synthetic wearable imports
 
-**Scope** REQ-18 · Synthetic Apple Health XML/ZIP, FIT, TCX and GPX files.
+**Scope** REQ-18 · Synthetic Apple Health XML/ZIP, FIT, TCX, GPX and scoped CSV.
 
 Use the existing authenticated, loopback-only application. The Wearables workspace posts the selected file as bytes to `POST /v1/imports/wearables?format=apple-health|fit|tcx`. An import returns `201` and a stable UUID on creation. An identical upload returns `200` and the same UUID. `GET /v1/wearable-imports/{id}` retrieves the normalized observations and provenance, and `DELETE` on that route applies the existing deletion procedure. A replay of deleted bytes returns `409`. Insole and wearable IDs are scoped to their own routes.
 
@@ -11,6 +11,7 @@ Use the existing authenticated, loopback-only application. The Wearables workspa
 - Backups retain both wearable and insole originals. Restore reads earlier insole-only backups and applies the existing tombstone ledger before serving restored data. The object directory binding blocks v0.1.0 from opening a store once wearable writes have started.
 - TCX uses a synthetic root marker. The supported profile preserves workout, lap and trackpoint observations and their source order. Missing timestamps stay absent.
 - GPX uses the synthetic root marker and preserves waypoints, routes and track segments. Coordinates retain source indices and unknown time or elevation stays absent. Choose `format=gpx` at the upload endpoint.
-- Apple HealthKit, Garmin Connect, real files, route processing beyond stored supported synthetic fields, and CSV are outside this increment.
+- CSV starts with `# synthetic-wearables-v1` and the header `metric,start_at,end_at,value,unit,source`. The parser requires approved metric/unit pairs and explicit time offsets. A blank measurement remains absent and a measured zero is retained. Choose `format=csv` at the upload endpoint.
+- Apple HealthKit, Garmin Connect, real files and route processing beyond stored supported synthetic fields are outside this increment.
 
 The Apple format boundary follows the [Apple Health export documentation](https://support.apple.com/guide/iphone/share-your-health-data-iph5ede58c3d/ios). The FIT importer uses the [FIT protocol](https://developer.garmin.com/fit/protocol/) and [fitdecode](https://pypi.org/project/fitdecode/0.11.0/).

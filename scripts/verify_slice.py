@@ -170,6 +170,7 @@ def verify_wearable_imports(base: str, token: str):
         ("wearable-garmin.fit", "fit"),
         ("wearable-workout.tcx", "tcx"),
         ("wearable-route.gpx", "gpx"),
+        ("wearable-samples.csv", "csv"),
     ):
         raw = (fixtures / name).read_bytes()
         path = f"{WEARABLE_IMPORT}?format={source}"
@@ -204,6 +205,7 @@ def verify_wearable_imports(base: str, token: str):
             "apple-health": (72, "2026-01-03T21:00:00Z", "+11:00"),
             "fit": (74, "2026-01-03T21:10:00Z", None),
             "tcx": (104, "2026-01-03T21:15:00Z", "+11:00"),
+            "csv": (75, "2026-01-03T21:30:00Z", "+11:00"),
         }[source]
         expect(
             heart["unit"] == "bpm"
@@ -480,6 +482,7 @@ def verify(home: Path, browser: bool, *, build: bool = True):
             "wearable-garmin.fit",
             "wearable-workout.tcx",
             "wearable-route.gpx",
+            "wearable-samples.csv",
         ):
             _, retained_route, _, expected = wearables[name]
             status, restored, _ = request(restore_base, retained_route, token)
