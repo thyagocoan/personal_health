@@ -6,7 +6,7 @@
 |---|---|---|---|---|
 | TASK-004–TASK-006 | Lead, backend, frontend and database specialists | Local feature branch. Specialists owned disjoint source paths. | Done | None in the synthetic scope |
 | TASK-007 | Engineering Lead and independent reviewers | Released v0.1.0 at `4414c4d` | Local and hosted verification passed | None in the released scope |
-| TASK-008 | Engineering Lead and independent reviewers | W1 feature branch with synthetic Apple Health and FIT imports | Local verification passed | G3 authorization for hosted publication |
+| TASK-008 | Engineering Lead and independent reviewers | W1 feature branch with synthetic Apple Health and FIT imports | Local verification passed | Required hosted verification on the release candidate |
 
 ## Completed and verified
 - TASK-001 read-only discovery completed with project_manager, solution_architect and security_engineer. Their role instructions were applied to named collaboration threads. Static framework validation checked ten TOML files. Native loading and product checks remain unverified.
@@ -18,7 +18,7 @@
 - W1 Apple Health XML/ZIP and FIT imports passed local unit, browser and mixed-backup checks. [W1 delivery report](WEARABLE_IMPORTS_DELIVERY.md)
 
 ## Pending decisions / gates
-W1 G1 approved for synthetic Apple Health and FIT formats. Local G2 evidence passed. W1 hosted verification and G3 remain pending. Purchasing, real data, online integrations and model activation have separate approval scopes.
+W1 G1 approved for synthetic Apple Health and FIT formats. Local G2 evidence passed. The owner authorized public publication as v0.2.0 after hosted checks pass. Hosted verification and published versions are tracked in the [GitHub repository](https://github.com/thyagocoan/personal_health). Purchasing, real data, online integrations and model activation have separate approval scopes.
 
 ## Next session
 Review the W1 increment before hosted publication. Require protected-branch checks before a merge. Deployment is outside this increment.

@@ -20,4 +20,4 @@
 
 Independent QA repeated unit and static checks. Security and code reviews drove the ZIP sidecar rejection, malformed-offset regression, concurrent-delete response and FIT end-offset display. The [design](../architecture/WEARABLE_IMPORTS.md) and [recovery runbook](../security/RECOVERY.md) describe the approved formats and compatibility limits.
 
-**G1** Owner approved synthetic Apple Health and FIT imports. **G2** Local acceptance passed. **G3** W1 remains on the local feature branch. Hosted CI, push, merge and a new public release are pending authorization. Real records, live connectors, overlap reconciliation and additional formats are outside this increment.
+**G1** Owner approved synthetic Apple Health and FIT imports. **G2** Local acceptance passed. **G3** Owner authorized public publication as v0.2.0 after hosted checks pass. The [GitHub Actions runs](https://github.com/thyagocoan/personal_health/actions) and [releases](https://github.com/thyagocoan/personal_health/releases) record the hosted outcome. Real records, live connectors, overlap reconciliation and additional formats are outside this increment.
