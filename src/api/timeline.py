@@ -72,9 +72,7 @@ def _gaps(events: list[dict], lower: datetime, upper: datetime) -> list[dict]:
     windows = sorted(
         (max(event["start"], lower), min(event["end"], upper))
         for event in events
-        if event["metric"] in INTERVAL_METRICS
-        and event["end"] > event["start"]
-        and "overlaps_with" not in event
+        if event["metric"] in INTERVAL_METRICS and event["end"] > event["start"]
     )
     cursor = lower
     gaps = []
@@ -87,6 +85,39 @@ def _gaps(events: list[dict], lower: datetime, upper: datetime) -> list[dict]:
     return gaps
 
 
+def _tcx_activity_ends(records: list[dict]) -> dict[int, datetime]:
+    laps = {}
+    durations = {}
+    for row in records:
+        metric = row["metric"]
+        if metric not in {"workout_lap", "lap_duration"}:
+            continue
+        source = row.get("source", {})
+        key = (source.get("activity_index"), source.get("lap_index"))
+        if None in key:
+            continue
+        if metric == "workout_lap":
+            laps[key] = _utc(row.get("start_at"))
+        else:
+            durations[key] = row["value"]
+
+    ends = {}
+    incomplete = set()
+    for key, start in laps.items():
+        activity, _ = key
+        duration = durations.get(key)
+        if start is None or duration is None or duration <= 0:
+            incomplete.add(activity)
+            continue
+        try:
+            end = start + timedelta(seconds=duration)
+        except (OverflowError, TypeError, ValueError):
+            incomplete.add(activity)
+            continue
+        ends[activity] = max(end, ends.get(activity, end))
+    return {activity: end for activity, end in ends.items() if activity not in incomplete}
+
+
 def daily_timeline(
     imports: list[dict], day: date, timezone: str, preferred: str | None = None
 ) -> dict:
@@ -94,12 +125,21 @@ def daily_timeline(
     events = []
     untimed = 0
     for item in imports:
+        tcx_ends = _tcx_activity_ends(item["records"]) if item["source_format"] == "tcx" else {}
         for index, observation in enumerate(item["records"]):
             start = _utc(observation.get("start_at"))
             if start is None:
                 untimed += 1
                 continue
-            end = _utc(observation.get("end_at")) or start
+            end = _utc(observation.get("end_at"))
+            derived = False
+            if end is None and observation["metric"] == "workout":
+                activity = observation.get("source", {}).get("activity_index")
+                lap_end = tcx_ends.get(activity)
+                if lap_end is not None and lap_end > start:
+                    end = lap_end
+                    derived = True
+            end = end or start
             if end < start:
                 raise ValueError("An observation ends before it starts")
             visible = lower <= start < upper if start == end else start < upper and end > lower
@@ -120,6 +160,8 @@ def daily_timeline(
                     "end": end,
                 }
             )
+            if derived:
+                events[-1]["end_provenance"] = "tcx-lap-start-and-duration"
     _workout_display(events, preferred)
     events.sort(key=lambda event: (event["start"], event["event_id"]))
     gaps = _gaps(events, lower, upper)

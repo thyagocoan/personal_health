@@ -38,3 +38,19 @@ def test_amendment_requires_new_review_and_incompatible_units_stay_separate():
         "g/L",
         "units/L",
     ]
+
+
+def test_trends_use_instant_order_with_mixed_timestamp_precision():
+    first = report("first") | {"collected_at": "2026-01-04T08:00:00Z"}
+    later = report("later") | {"collected_at": "2026-01-04T08:00:00.1Z"}
+    reports = [later, first]
+    reviewed = [normalize_report(raw)["observations"][0]["review_id"] for raw in reports]
+    series = verified_trends(reports, reviewed)["series"]
+    assert [point["report_id"] for point in series[0]["observations"]] == ["first", "later"]
+
+
+@pytest.mark.parametrize("offset", ["+12:60", "-24:00", "+11:00:30"])
+def test_lab_timestamp_rejects_nonstandard_offsets(offset):
+    raw = report() | {"collected_at": f"2026-01-04T08:00:00{offset}"}
+    with pytest.raises(ValueError, match="ISO timestamp"):
+        normalize_report(raw)
