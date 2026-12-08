@@ -28,7 +28,7 @@ export default function TimelinePanel({ token, request }) {
     if (preferred) query.set("preferred", preferred)
     try {
       const response = await request(token, `/v1/wearables/timeline?${query}`, {}, {
-        422: "Choose a valid date, time zone and preferred source.",
+        422: "Check the date, time zone, preferred source and timeline limits.",
       })
       setResult(await response.json())
       setLimit(50)
@@ -75,6 +75,7 @@ export default function TimelinePanel({ token, request }) {
                 </div>
                 <p><time dateTime={event.start_at}>{event.start_at}</time>{event.end_at && <> to <time dateTime={event.end_at}>{event.end_at}</time></>}</p>
                 <p className="muted">{sources[event.format] ?? event.format}{event.overlaps_with && " · Overlaps the preferred workout"}</p>
+                {event.end_provenance === "tcx-lap-start-and-duration" && <p className="muted">Workout end derived from recorded TCX lap timing.</p>}
               </li>
             ))}
           </ul>
