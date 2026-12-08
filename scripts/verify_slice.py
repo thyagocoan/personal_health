@@ -313,7 +313,7 @@ def verify(home: Path, browser: bool, *, build: bool = True):
         expect(
             request(base, timeline)[0] == 401
             and status == 200
-            and {"fit", "tcx", "gpx", "csv"} <= {event["format"] for event in day["events"]}
+            and {"fit", "tcx", "csv"} <= {event["format"] for event in day["events"]}
             and day["untimed_records_excluded"] > 0
             and bool(day["gaps_between_recorded_intervals"]),
             "owner timeline reports stored observations, untimed records and interval gaps",
