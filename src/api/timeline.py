@@ -72,9 +72,7 @@ def _gaps(events: list[dict], lower: datetime, upper: datetime) -> list[dict]:
     windows = sorted(
         (max(event["start"], lower), min(event["end"], upper))
         for event in events
-        if event["metric"] in INTERVAL_METRICS
-        and event["end"] > event["start"]
-        and "overlaps_with" not in event
+        if event["metric"] in INTERVAL_METRICS and event["end"] > event["start"]
     )
     cursor = lower
     gaps = []
