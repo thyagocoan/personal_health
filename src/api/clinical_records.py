@@ -4,6 +4,7 @@ import base64
 import binascii
 import json
 
+from .imaging import import_dicom, review_dicom
 from .lab_documents import build_synthetic_lab_pdf, import_lab_document
 
 MAX_CLINICAL_BYTES = 80 * 1024
@@ -65,4 +66,29 @@ def lab_snapshot(payload: dict) -> dict:
         "data_base64": payload["data_base64"],
         "document": document,
         "confirmed": sorted(confirmed),
+    }
+
+
+def imaging_snapshot(payload: dict) -> dict:
+    if set(payload) - {"synthetic", "revision", "data_base64", "review", "report"}:
+        raise ValueError("Invalid synthetic imaging record fields")
+    source = payload.get("data_base64")
+    imported = import_dicom(decode_clinical_source(source))
+    review = review_dicom(imported, payload["review"]) if payload.get("review") else None
+    report = payload.get("report")
+    if report is not None and (
+        not isinstance(report, dict)
+        or set(report) != {"synthetic", "title", "status"}
+        or report["synthetic"] is not True
+        or not isinstance(report["title"], str)
+        or not 1 <= len(report["title"]) <= 100
+        or report["status"] != "fixture"
+    ):
+        raise ValueError("Invalid associated synthetic report")
+    return {
+        "synthetic": True,
+        "data_base64": source,
+        "imported": imported,
+        "review": review,
+        "report": report,
     }
