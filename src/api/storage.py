@@ -12,15 +12,25 @@ from dataclasses import dataclass, field
 from itertools import combinations
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from typing import IO, Any
-from uuid import UUID, uuid4
+from typing import IO, Any, Literal
+from uuid import UUID, uuid4, uuid5
 
 import psycopg
 from cryptography.fernet import Fernet
+from psycopg import sql
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 MAX_ORIGINAL_BYTES = 8 * 1024 * 1024
+MAX_WEARABLE_NORMALIZED_BYTES = 16 * 1024 * 1024
+WEARABLE_FORMATS = {"apple-health", "fit"}
+WEARABLE_CAPTURE_NAMESPACE = UUID("431c9c84-0494-4af5-8890-0f416424093c")
+WEARABLE_BINDING_SUFFIX = ":wearable-v1"
+ResourceKind = Literal["insole", "wearable"]
+_MANIFESTS = {
+    "insole": (sql.Identifier("public", "insole_sessions"), sql.Identifier("session_id")),
+    "wearable": (sql.Identifier("public", "wearable_imports"), sql.Identifier("import_id")),
+}
 
 
 class StorageConflict(Exception):
@@ -113,17 +123,48 @@ def _uuid_text(value: str) -> str | None:
         return None
 
 
+def wearable_capture_id(source_format: str, digest: str) -> str:
+    if source_format not in WEARABLE_FORMATS:
+        raise StorageIntegrityError("Unsupported wearable source format")
+    return str(uuid5(WEARABLE_CAPTURE_NAMESPACE, f"{source_format}:{digest}"))
+
+
+def validate_wearable_manifest(source_format: str, normalized: Any) -> bytes:
+    if (
+        source_format not in WEARABLE_FORMATS
+        or not isinstance(normalized, dict)
+        or set(normalized) != {"schema_version", "source_format", "synthetic", "records"}
+        or type(normalized["schema_version"]) is not int
+        or normalized["schema_version"] != 1
+        or normalized["source_format"] != source_format
+        or normalized["synthetic"] is not True
+        or not isinstance(normalized["records"], list)
+        or any(not isinstance(record, dict) for record in normalized["records"])
+    ):
+        raise StorageIntegrityError("Invalid normalized wearable manifest")
+    encoded = _json_bytes(normalized)
+    if len(encoded) > MAX_WEARABLE_NORMALIZED_BYTES:
+        raise StorageIntegrityError("Normalized wearable data exceeds the synthetic limit")
+    return encoded
+
+
 @dataclass
 class _LedgerState:
     instance: str
     entries: list[dict[str, str]]
     _by_session: dict[str, dict[str, str]] = field(init=False, repr=False)
-    _by_capture: set[str] = field(init=False, repr=False)
+    _by_capture: set[tuple[str, str]] = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
         self._by_session = {entry["session_id"]: entry for entry in self.entries}
-        self._by_capture = {entry["capture_id"] for entry in self.entries}
-        if len(self._by_session) != len(self.entries) or len(self._by_capture) != len(self.entries):
+        self._by_capture = {
+            (entry.get("kind", "insole"), entry["capture_id"]) for entry in self.entries
+        }
+        if (
+            len(self._by_session) != len(self.entries)
+            or len(self._by_capture) != len(self.entries)
+            or any(kind not in _MANIFESTS for kind, _ in self._by_capture)
+        ):
             raise StorageIntegrityError("Invalid deletion ledger")
 
     def checkpoint(self, count: int | None = None) -> dict[str, Any]:
@@ -138,11 +179,14 @@ class _LedgerState:
         count = checkpoint["count"]
         return isinstance(count, int) and count >= 0 and self.checkpoint(count) == checkpoint
 
-    def contains_capture(self, capture_id: str) -> bool:
-        return capture_id in self._by_capture
+    def contains_capture(self, capture_id: str, kind: ResourceKind = "insole") -> bool:
+        return (kind, capture_id) in self._by_capture
 
-    def entry_for_session(self, session_id: str) -> dict[str, str] | None:
-        return self._by_session.get(session_id)
+    def entry_for_session(
+        self, session_id: str, kind: ResourceKind = "insole"
+    ) -> dict[str, str] | None:
+        entry = self._by_session.get(session_id)
+        return entry if entry and entry.get("kind", "insole") == kind else None
 
 
 class _Ledger:
@@ -193,8 +237,13 @@ class _Ledger:
         with _exclusive_file(self.lock_path):
             yield self._read()
 
-    def append(self, state: _LedgerState, session_id: str, capture_id: str) -> None:
-        entries = [*state.entries, {"session_id": session_id, "capture_id": capture_id}]
+    def append(
+        self, state: _LedgerState, session_id: str, capture_id: str, kind: ResourceKind = "insole"
+    ) -> None:
+        entry = {"session_id": session_id, "capture_id": capture_id}
+        if kind == "wearable":
+            entry["kind"] = kind
+        entries = [*state.entries, entry]
         self._write_state(_LedgerState(state.instance, entries))
 
 
@@ -284,12 +333,19 @@ class Storage:
     ) -> None:
         for entry in state.entries:
             self._capture_lock(conn, entry["capture_id"])
-            self.object_path(entry["session_id"]).unlink(missing_ok=True)
-            conn.execute(
-                "DELETE FROM public.insole_sessions WHERE session_id = %s",
-                (entry["session_id"],),
-            )
+            kind: ResourceKind = "wearable" if entry.get("kind") == "wearable" else "insole"
+            self._purge_original(conn, entry["session_id"], kind)
         _sync_directory(self.object_dir)
+
+    def _purge_original(
+        self, conn: psycopg.Connection[dict[str, Any]], session_id: str, kind: ResourceKind
+    ) -> None:
+        table, id_column = _MANIFESTS[kind]
+        self.object_path(session_id).unlink(missing_ok=True)
+        conn.execute(
+            sql.SQL("DELETE FROM {} WHERE {} = %s").format(table, id_column),
+            (session_id,),
+        )
 
     def prepare_schema(self, conn: psycopg.Connection[dict[str, Any]], ledger_id: str) -> str:
         conn.execute(Path(__file__).with_name("schema.sql").read_text(encoding="utf-8"))
@@ -314,18 +370,31 @@ class Storage:
             _atomic_write(
                 self.object_binding, self.object_cipher.encrypt(instance_id.encode()), replace=False
             )
-        if self.object_cipher.decrypt(self.object_binding.read_bytes()).decode() != instance_id:
-            raise StorageIntegrityError("Object directory and database identity mismatch")
+        self._verify_object_binding(instance_id)
 
-    def _check_binding(self, conn: psycopg.Connection[dict[str, Any]]) -> None:
-        identity = conn.execute("SELECT instance_id FROM public.storage_identity").fetchone()
-        if (
-            identity is None
-            or not self.object_binding.is_file()
-            or self.object_cipher.decrypt(self.object_binding.read_bytes()).decode()
-            != str(identity["instance_id"])
-        ):
+    def _verify_object_binding(self, instance_id: str) -> bool:
+        if not self.object_binding.is_file():
             raise StorageIntegrityError("Object directory and database identity mismatch")
+        value = self.object_cipher.decrypt(self.object_binding.read_bytes()).decode()
+        if value == instance_id + WEARABLE_BINDING_SUFFIX:
+            return True
+        if value != instance_id:
+            raise StorageIntegrityError("Object directory and database identity mismatch")
+        return False
+
+    def _check_binding(self, conn: psycopg.Connection[dict[str, Any]]) -> tuple[str, bool]:
+        identity = conn.execute("SELECT instance_id FROM public.storage_identity").fetchone()
+        if identity is None:
+            raise StorageIntegrityError("Object directory and database identity mismatch")
+        instance_id = str(identity["instance_id"])
+        return instance_id, self._verify_object_binding(instance_id)
+
+    def _mark_wearable_binding(self, conn: psycopg.Connection[dict[str, Any]]) -> None:
+        instance_id, wearable_enabled = self._check_binding(conn)
+        if not wearable_enabled:
+            # Older binaries compare the exact UUID and must refuse before orphan cleanup.
+            binding = (instance_id + WEARABLE_BINDING_SUFFIX).encode()
+            _atomic_write(self.object_binding, self.object_cipher.encrypt(binding))
 
     def initialize(self) -> None:
         self.object_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -339,7 +408,12 @@ class Storage:
                 self._reconcile_deletions(conn, state)
                 named = {
                     self.object_path(str(row["session_id"]))
-                    for row in conn.execute("SELECT session_id FROM public.insole_sessions")
+                    for row in conn.execute(
+                        """
+                        SELECT session_id FROM public.insole_sessions
+                        UNION ALL SELECT import_id AS session_id FROM public.wearable_imports
+                        """
+                    )
                 }
                 for candidate in self.object_dir.glob("*.fernet"):
                     if candidate not in named and _uuid_text(candidate.stem) is not None:
@@ -349,6 +423,10 @@ class Storage:
                     if candidate.is_file():
                         candidate.unlink()
                 _sync_directory(self.object_dir)
+
+    def _write_original(self, session_id: str, raw: bytes, digest: str) -> None:
+        _atomic_write(self.object_path(session_id), self.object_cipher.encrypt(raw), replace=False)
+        self.read_original(session_id, len(raw), digest)
 
     def _insert(
         self,
@@ -372,8 +450,7 @@ class Storage:
         }
         if data["capture_id"] != capture_id or data["synthetic"] is not True:
             raise StorageIntegrityError("Original capture metadata failed manifest verification")
-        _atomic_write(self.object_path(session_id), self.object_cipher.encrypt(raw), replace=False)
-        self.read_original(session_id, len(raw), digest)
+        self._write_original(session_id, raw, digest)
         conn.execute(
             """
             INSERT INTO public.insole_sessions
@@ -429,7 +506,90 @@ class Storage:
                 digest = row["source_sha256"]
                 return self.read_original(session_id, row["source_size"], digest), digest
 
+    def _insert_wearable(
+        self,
+        conn: psycopg.Connection[dict[str, Any]],
+        import_id: str,
+        capture_id: str,
+        source_format: str,
+        raw: bytes,
+        digest: str,
+        normalized: dict[str, Any],
+    ) -> None:
+        self._mark_wearable_binding(conn)
+        self._write_original(import_id, raw, digest)
+        conn.execute(
+            """
+            INSERT INTO public.wearable_imports
+            (import_id, capture_id, source_format, source_sha256, source_size, normalized)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            """,
+            (import_id, capture_id, source_format, digest, len(raw), Jsonb(normalized)),
+        )
+
+    def create_wearable(
+        self, source_format: str, raw: bytes, normalized: dict[str, Any]
+    ) -> tuple[str, bool]:
+        if not 0 < len(raw) <= MAX_ORIGINAL_BYTES:
+            raise StorageIntegrityError("Original violates storage invariants")
+        validate_wearable_manifest(source_format, normalized)
+        digest = _digest(raw)
+        capture_id = wearable_capture_id(source_format, digest)
+        with self.ledger.locked() as state:
+            self._check_quarantine()
+            with self.connect() as conn:
+                self._check_binding(conn)
+                self._capture_lock(conn, capture_id)
+                if state.contains_capture(capture_id, "wearable"):
+                    raise StorageConflict("capture_deleted")
+                match = conn.execute(
+                    """
+                    SELECT import_id, source_sha256, source_format
+                    FROM public.wearable_imports WHERE capture_id = %s
+                    """,
+                    (capture_id,),
+                ).fetchone()
+                if match:
+                    if match["source_sha256"] != digest or match["source_format"] != source_format:
+                        raise StorageConflict("capture_conflict")
+                    self.read_original(str(match["import_id"]), len(raw), digest)
+                    return str(match["import_id"]), False
+                import_id = str(uuid4())
+                self._insert_wearable(
+                    conn, import_id, capture_id, source_format, raw, digest, normalized
+                )
+                return import_id, True
+
+    def get_wearable(self, import_id: str) -> dict[str, Any] | None:
+        import_id = _uuid_text(import_id)
+        if import_id is None:
+            return None
+        with self.ledger.locked() as state:
+            self._check_quarantine()
+            if state.entry_for_session(import_id, "wearable"):
+                return None
+            with self.connect() as conn:
+                self._check_binding(conn)
+                row = conn.execute(
+                    """
+                    SELECT source_format, source_sha256, source_size, normalized
+                    FROM public.wearable_imports WHERE import_id = %s
+                    """,
+                    (import_id,),
+                ).fetchone()
+                if row is None:
+                    return None
+                self.read_original(import_id, row["source_size"], row["source_sha256"])
+                validate_wearable_manifest(row["source_format"], row["normalized"])
+                return {**row["normalized"], "id": import_id, "source_sha256": row["source_sha256"]}
+
+    def delete_wearable(self, import_id: str) -> int:
+        return self._delete_resource(import_id, "wearable")
+
     def delete(self, session_id: str) -> int:
+        return self._delete_resource(session_id, "insole")
+
+    def _delete_resource(self, session_id: str, kind: ResourceKind) -> int:
         session_id = _uuid_text(session_id)
         if session_id is None:
             return 404
@@ -439,26 +599,25 @@ class Storage:
             try:
                 with self.connect() as conn:
                     self._check_binding(conn)
-                    entry = state.entry_for_session(session_id)
+                    entry = state.entry_for_session(session_id, kind)
                     if entry is None:
+                        table, id_column = _MANIFESTS[kind]
                         row = conn.execute(
-                            "SELECT capture_id FROM public.insole_sessions WHERE session_id = %s",
+                            sql.SQL("SELECT capture_id FROM {} WHERE {} = %s").format(
+                                table, id_column
+                            ),
                             (session_id,),
                         ).fetchone()
                         if row is None:
                             return 404
                         capture_id = str(row["capture_id"])
                         self._capture_lock(conn, capture_id)
-                        self.ledger.append(state, session_id, capture_id)
+                        self.ledger.append(state, session_id, capture_id, kind)
                     else:
                         self._capture_lock(conn, entry["capture_id"])
                     marked = True
-                    self.object_path(session_id).unlink(missing_ok=True)
+                    self._purge_original(conn, session_id, kind)
                     _sync_directory(self.object_dir)
-                    conn.execute(
-                        "DELETE FROM public.insole_sessions WHERE session_id = %s",
-                        (session_id,),
-                    )
                 return 204
             except (OSError, psycopg.Error):
                 if marked:

@@ -19,6 +19,7 @@ from create_local_settings import create_settings
 
 ROOT = Path(__file__).resolve().parents[1]
 IMPORT = "/v1/imports/insole-sessions"
+WEARABLE_IMPORT = "/v1/imports/wearables"
 
 
 def expect(condition: bool, description: str) -> None:
@@ -152,6 +153,70 @@ def oversize_status(port: int, token: str) -> int:
         connection.close()
 
 
+def verify_wearable_imports(base: str, token: str):
+    fixtures = ROOT / "tests" / "fixtures"
+    entries = {}
+    apple_path = f"{WEARABLE_IMPORT}?format=apple-health"
+    apple_export = (fixtures / "wearable-apple.xml").read_bytes()
+    expect(
+        request(base, apple_path, body=apple_export)[0] == 401
+        and request(base, apple_path, token, apple_export, origin="https://example.invalid")[0]
+        == 403,
+        "wearable upload requires owner authorization and an allowed origin",
+    )
+    for name, source in (
+        ("wearable-apple.xml", "apple-health"),
+        ("wearable-apple.zip", "apple-health"),
+        ("wearable-garmin.fit", "fit"),
+    ):
+        raw = (fixtures / name).read_bytes()
+        path = f"{WEARABLE_IMPORT}?format={source}"
+        status, result, _ = request(base, path, token, raw)
+        expect(
+            status == 201
+            and result["synthetic"] is True
+            and result["source_format"] == source
+            and result["source_sha256"] == hashlib.sha256(raw).hexdigest()
+            and bool(result["records"]),
+            f"{name} imports with exact original provenance and normalized records",
+        )
+        route = f"/v1/wearable-imports/{result['id']}"
+        status, replay, _ = request(base, path, token, raw)
+        expect(status == 200 and replay == result, f"{name} replay returns the saved import")
+        expect(
+            request(base, route)[0] == 401
+            and request(base, f"/v1/sessions/{result['id']}", token)[0] == 404,
+            f"{name} is authenticated and isolated from the insole namespace",
+        )
+        heart = next(record for record in result["records"] if record["metric"] == "heart_rate")
+        expected = (
+            (72, "2026-01-03T21:00:00Z", "+11:00")
+            if source == "apple-health"
+            else (74, "2026-01-03T21:10:00Z", None)
+        )
+        expect(
+            heart["unit"] == "bpm"
+            and (heart["value"], heart["start_at"], heart.get("original_start_offset")) == expected,
+            f"{name} retains heart-rate units and the recorded timestamp provenance",
+        )
+        entries[name] = (path, route, raw, result)
+
+    path, _, raw, _ = entries["wearable-apple.xml"]
+    unmarked = raw.replace(b' synthetic="true"', b"", 1)
+    expect(unmarked != raw, "Apple fixture carries the synthetic marker")
+    status, result, _ = request(base, path, token, unmarked)
+    expect(
+        status == 422 and result["error"]["code"] == "synthetic_wearable_required",
+        "unmarked Apple Health exports are refused",
+    )
+    path, _, raw, _ = entries["wearable-garmin.fit"]
+    expect(
+        request(base, path, token, raw[:-1] + bytes([raw[-1] ^ 1]))[0] == 422,
+        "FIT files with damaged CRC are refused",
+    )
+    return entries
+
+
 def free_port():
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
@@ -230,6 +295,7 @@ def verify(home: Path, browser: bool, *, build: bool = True):
         late_fixture["capture_id"] = str(uuid4())
         status, late, _ = request(base, IMPORT, token, json.dumps(late_fixture).encode())
         expect(status == 201, "cutover recovery control is imported")
+        wearables = verify_wearable_imports(base, token)
         if browser:
             subprocess.run(
                 ["node", "browser-smoke.mjs", base, str(home)],
@@ -271,6 +337,13 @@ def verify(home: Path, browser: bool, *, build: bool = True):
                 "concurrent replay observes a serialized outcome",
             )
         expect(request(base, route, token)[0] == 404, "deleted session is hidden")
+        deleted_upload, deleted_wearable, deleted_bytes, _ = wearables["wearable-apple.xml"]
+        expect(
+            request(base, deleted_wearable, token, method="DELETE")[0] == 204
+            and request(base, deleted_wearable, token)[0] == 404
+            and request(base, deleted_upload, token, deleted_bytes)[0] == 409,
+            "wearable deletion hides the import and blocks duplicate uploads",
+        )
         expect(
             request(base, IMPORT, token, golden)[1]["error"]["code"] == "capture_deleted",
             "deleted capture cannot be re-uploaded",
@@ -387,6 +460,18 @@ def verify(home: Path, browser: bool, *, build: bool = True):
             request(restore_base, IMPORT, token, golden)[1]["error"]["code"] == "capture_deleted",
             "restored service continues to honor tombstone",
         )
+        expect(
+            request(restore_base, deleted_wearable, token)[0] == 404
+            and request(restore_base, deleted_upload, token, deleted_bytes)[0] == 409,
+            "restore keeps the deleted wearable absent",
+        )
+        for name in ("wearable-apple.zip", "wearable-garmin.fit"):
+            _, retained_route, _, expected = wearables[name]
+            status, restored, _ = request(restore_base, retained_route, token)
+            expect(
+                status == 200 and restored == expected,
+                f"restore preserves {name} provenance and normalized observations",
+            )
     finally:
         for env, name in ((restore_settings, project + "-restore"), (settings, project)):
             compose(env, name, "down", "-v", "--remove-orphans", check=False)

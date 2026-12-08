@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<HealthData synthetic="true" locale="en_AU">
+  <ExportDate value="2026-01-04 09:00:00 +1100"/>
+  <Record type="HKQuantityTypeIdentifierHeartRate" sourceName="Synthetic Watch" sourceVersion="1.0" device="Synthetic wrist sensor" unit="count/min" startDate="2026-01-04 08:00:00 +1100" endDate="2026-01-04 08:00:05 +1100" value="72"/>
+  <Record type="HKQuantityTypeIdentifierHeartRateVariabilitySDNN" sourceName="Synthetic Watch" unit="s" startDate="2026-01-04 08:00:00 +1100" value="0.05"/>
+  <Record type="HKQuantityTypeIdentifierOxygenSaturation" sourceName="Synthetic Watch" unit="fraction" startDate="2026-01-04 08:01:00 +1100" value="0.97"/>
+  <Record type="HKQuantityTypeIdentifierDistanceWalkingRunning" sourceName="Synthetic Watch" unit="km" startDate="2026-01-04 08:02:00 +1100" endDate="2026-01-04 08:05:00 +1100" value="0.12"/>
+  <Record type="HKCategoryTypeIdentifierSleepAnalysis" sourceName="Synthetic Watch" startDate="2026-04-05 02:45:00 +1100" endDate="2026-04-05 02:10:00 +1000" value="HKCategoryValueSleepAnalysisAsleepREM"/>
+  <Record type="HKQuantityTypeIdentifierRestingHeartRate" sourceName="Synthetic Watch" unit="count/min" startDate="2026-01-04 08:00:00 +1100"/>
+  <Workout workoutActivityType="HKWorkoutActivityTypeRunning" sourceName="Synthetic Watch" startDate="2026-01-04 08:05:00 +1100" endDate="2026-01-04 08:10:00 +1100"/>
+</HealthData>

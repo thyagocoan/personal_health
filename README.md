@@ -1,6 +1,6 @@
 # Personal Health Intelligence Platform
 
-The initial local slice imports a synthetic insole capture, displays pressure frames and missing samples, and exports or deletes a session. Use only the supplied synthetic fixtures. Read the [project charter](docs/project/PROJECT_CHARTER.md) and [status](docs/project/STATUS.md) for the wider scope and approval gates.
+The local workspace imports synthetic insole captures, shows pressure frames and gaps, and exports or deletes sessions. It also imports synthetic Apple Health XML/ZIP and FIT files for inspection. Use only synthetic fixtures. Read the [project charter](docs/project/PROJECT_CHARTER.md) and [status](docs/project/STATUS.md) for the wider scope and approval gates.
 
 ## Run locally on Windows
 
@@ -17,6 +17,10 @@ docker compose --env-file $insoleSettings -p personal-health up -d --wait api we
 ```
 
 Open [http://127.0.0.1:3000](http://127.0.0.1:3000), unlock with the contents of `secrets/owner-token` under the settings home, and import [the golden capture](tests/fixtures/golden-insole.json). Left frame 2 should be marked missing. Keep the session UUID to reopen it later. The token stays in UI memory until lock or reload.
+
+Select **Wearables** and choose the format before importing a [synthetic Apple Health XML export](tests/fixtures/wearable-apple.xml), its [ZIP variant](tests/fixtures/wearable-apple.zip), or a [synthetic FIT file](tests/fixtures/wearable-garmin.fit). The import shows the observations it could read and provenance for their original timestamps and units. Save its import UUID to reopen it.
+
+Before upgrading a v0.1.0 workspace, make a backup using that version. W1 can restore it with the current deletion ledger. The old runtime refuses to open a mixed store. See the [recovery runbook](docs/security/RECOVERY.md) for recovery limits.
 
 Stop the stack with `docker compose --env-file $insoleSettings -p personal-health down`. This preserves active data. Reuse the settings file and start with `up -d --wait` on later sessions. Real health data, external connectors and AI remain out of scope for this slice.
 

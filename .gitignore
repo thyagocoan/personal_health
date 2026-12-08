@@ -24,3 +24,9 @@ exports/
 *.fastq.gz
 *.bam
 *.cram
+[Aa]pple_[Hh]ealth_[Ee]xport/
+[Aa]pple_[Hh]ealth_[Ee]xport.[Zz][Ii][Pp]
+[Ee]xport.[Xx][Mm][Ll]
+[Ee]xport.[Zz][Ii][Pp]
+*.[Ff][Ii][Tt]
+!/tests/fixtures/wearable-garmin.fit

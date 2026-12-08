@@ -10,7 +10,9 @@ From the repository root, with the active database running:
 docker compose --env-file $insoleSettings -p personal-health run --rm maintenance python -m api.recovery backup /backups/insole.enc
 ```
 
-The command writes an encrypted logical archive under the settings home's `backups`. It preserves source UUIDs and hashes and carries a ledger checkpoint. The synthetic archive supports up to 1,000 captures and 64 MiB of originals. Use a new filename for each backup.
+The command writes an encrypted logical archive under the settings home's `backups`. It preserves source UUIDs and hashes and carries a ledger checkpoint. The synthetic archive supports up to 1,000 captures and imports combined and 64 MiB of originals, with a separate bound on the encoded archive. Use a new filename for each backup.
+
+W1 reads v0.1.0 insole-only backups and writes v2 backups containing both insole and wearable imports. Use the W1 runtime to restore an older backup with the current deletion ledger. The v0.1.0 runtime refuses a directory that has started writing wearable originals and cannot interpret wearable tombstones. Preserve the newer store and the current ledger and head throughout recovery.
 
 ## Restore
 
