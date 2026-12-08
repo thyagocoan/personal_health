@@ -39,7 +39,7 @@ h2 {
   line-height: 1.3;
 }
 
-button, input {
+button, input, select {
   font: inherit;
 }
 
@@ -64,7 +64,7 @@ button:disabled {
   cursor: default;
 }
 
-input:not([type="range"], [type="radio"]) {
+input:not([type="range"], [type="radio"]), select {
   display: block;
   width: 100%;
   min-height: 2.65rem;
@@ -244,8 +244,33 @@ form label {
   justify-content: flex-end;
 }
 
-.workspace > .section-actions:first-child {
+.workspace-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .55rem;
   margin-top: -.5rem;
+}
+
+.workspace-views {
+  display: flex;
+  gap: .2rem;
+  padding: .18rem;
+  border: 1px solid var(--line);
+  border-radius: .55rem;
+  background: var(--surface);
+}
+
+.workspace-views button {
+  min-height: 2.3rem;
+  border-color: transparent;
+  padding-block: .3rem;
+}
+
+.workspace-views button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
 }
 
 .quiet {
@@ -470,6 +495,88 @@ form label {
   font-size: .89rem;
 }
 
+.wearable-provenance {
+  margin-top: 1rem;
+  border-block: 1px solid var(--line);
+  padding-block: .55rem;
+}
+
+.wearable-provenance summary {
+  cursor: pointer;
+  color: var(--accent-strong);
+  font-weight: 620;
+}
+
+.wearable-provenance .details-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.wearable-record-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .7rem;
+  margin-block: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wearable-record {
+  min-width: 0;
+  padding: .65rem .8rem .8rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: #f8fafc;
+}
+
+.wearable-record-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .2rem .65rem;
+  margin-bottom: .4rem;
+  overflow-wrap: anywhere;
+}
+
+.wearable-record-heading h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.wearable-record-heading strong {
+  color: var(--accent-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.wearable-record-details div {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  gap: .45rem;
+  margin-top: .25rem;
+  font-size: .86rem;
+  overflow-wrap: anywhere;
+}
+
+.wearable-record-details dt {
+  color: var(--muted);
+}
+
+.wearable-record-details dd {
+  margin: 0;
+}
+
+.wearable-empty, .wearable-pagination {
+  margin-top: 1rem;
+}
+
+.wearable-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .45rem;
+}
+
 dialog {
   width: min(calc(100% - 2rem), 27rem);
   padding: 1.25rem;
@@ -497,7 +604,7 @@ dialog p {
 }
 
 @media (max-width: 35rem) {
-  .capture-forms {
+  .capture-forms, .wearable-provenance .details-list, .wearable-record-list {
     grid-template-columns: minmax(0, 1fr);
   }
 }

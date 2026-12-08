@@ -1,10 +1,10 @@
 # Synthetic insole slice release
 
-**Version** v0.1.0 proposed · **Implementation verified** `c1bb048` · **Candidate** `feat/synthetic-insole-slice` · **Destination** public `thyagocoan/personal_health`
+**Version** [v0.1.0](https://github.com/thyagocoan/personal_health/releases/tag/v0.1.0) · **Released commit** `4414c4d` · **Destination** public `thyagocoan/personal_health`
 
 ## Change and impact
 
-Release the synthetic insole slice. The application runs locally on loopback and handles synthetic captures for import, replay, export, deletion and recovery. Hosted CI, if selected, uses generated fixtures. No service deployment, real-data import or transfer of recovery material is part of this change.
+The release runs locally on loopback and handles synthetic captures for import, replay, export, deletion and recovery. Hosted CI used generated fixtures. Runtime deployment and real-data transfer were outside the release scope.
 
 ## Prechecks
 
@@ -20,4 +20,4 @@ If verification fails, withhold the release and retain the feature branch and ev
 
 ## Validation and approvals
 
-The owner approved public publication at [thyagocoan/personal_health](https://github.com/thyagocoan/personal_health). GitHub workflow authorization is complete and `main` requires hosted checks. The [release pull request](https://github.com/thyagocoan/personal_health/pull/1) is the record for hosted CI and merge. Published versions are listed on the [releases page](https://github.com/thyagocoan/personal_health/releases).
+The owner approved public publication at [thyagocoan/personal_health](https://github.com/thyagocoan/personal_health). [PR #1](https://github.com/thyagocoan/personal_health/pull/1) merged into protected `main` after its required checks passed. [Hosted verification](https://github.com/thyagocoan/personal_health/actions/runs/48022979761) passed on the merged commit before tagging.

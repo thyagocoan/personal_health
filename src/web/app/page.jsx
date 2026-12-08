@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import WearablePanel from "./wearable-panel"
 
 const MAX_BYTES = 8 * 1024 * 1024
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -16,7 +17,7 @@ const messagesByStatus = {
   422: "The file is not a valid synthetic insole capture.",
 }
 
-async function request(token, path, options = {}) {
+async function request(token, path, options = {}, statusMessages = {}) {
   const headers = new Headers(options.headers)
   headers.set("Authorization", `Bearer ${token}`)
   let response
@@ -33,12 +34,12 @@ async function request(token, path, options = {}) {
   }
   if (response.ok) return response
 
-  let message = messagesByStatus[response.status] ?? "The local service could not complete this request."
-  if (response.status === 409) {
+  let message = statusMessages[response.status] ?? messagesByStatus[response.status] ?? "The local service could not complete this request."
+  if ([409, 422].includes(response.status)) {
     const error = await response.json().catch(() => null)
-    if (error?.error?.code === "capture_deleted") {
-      message = "This capture was deleted and cannot be imported again."
-    }
+    const code = error?.error?.code
+    const fallback = code === "capture_deleted" ? "This capture was deleted and cannot be imported again." : message
+    message = Object.hasOwn(statusMessages, code) ? statusMessages[code] : fallback
   }
   throw new Error(message)
 }
@@ -251,7 +252,7 @@ function SessionDetails({ summary }) {
   )
 }
 
-function Workspace({ token, onLock }) {
+function InsoleWorkspace({ token }) {
   const [file, setFile] = useState(null)
   const [lookup, setLookup] = useState("")
   const [summary, setSummary] = useState(null)
@@ -342,7 +343,6 @@ function Workspace({ token, onLock }) {
 
   return (
     <div className="workspace">
-      <div className="section-actions"><button type="button" className="quiet" onClick={onLock}>Lock workspace</button></div>
       <section className="panel capture-panel" aria-labelledby="capture-title">
         <h2 id="capture-title">Open a capture</h2>
         <div className="capture-forms">
@@ -392,6 +392,13 @@ function Workspace({ token, onLock }) {
 
 export default function Home() {
   const [token, setToken] = useState("")
+  const [view, setView] = useState("insole")
+  const viewingWearables = view === "wearables"
+
+  function lockWorkspace() {
+    setToken("")
+    setView("insole")
+  }
 
   return (
     <>
@@ -403,9 +410,27 @@ export default function Home() {
         </div>
       </header>
       <main id="main" className="shell main-content" tabIndex={-1}>
-        <h1>Insole replay</h1>
-        <p className="intro">Inspect pressure frames, recording gaps and capture provenance.</p>
-        {token ? <Workspace token={token} onLock={() => setToken("")} /> : <AccessForm onAccess={setToken} />}
+        <h1>{viewingWearables ? "Wearable imports" : "Insole replay"}</h1>
+        <p className="intro">
+          {viewingWearables
+            ? "Inspect observations from synthetic Apple Health and FIT fixtures."
+            : "Inspect pressure frames, recording gaps and capture provenance."}
+        </p>
+        {token ? (
+          <div className="workspace">
+            <div className="workspace-controls">
+              <nav className="workspace-views" aria-label="Workspace views">
+                <button type="button" aria-pressed={!viewingWearables} onClick={() => setView("insole")}>Insole</button>
+                <button type="button" aria-pressed={viewingWearables} onClick={() => setView("wearables")}>Wearables</button>
+              </nav>
+              <button type="button" className="quiet" onClick={lockWorkspace}>Lock workspace</button>
+            </div>
+            <div hidden={viewingWearables}><InsoleWorkspace token={token} /></div>
+            <div hidden={!viewingWearables}>
+              <WearablePanel token={token} request={request} maxBytes={MAX_BYTES} importIdPattern={SESSION_ID} />
+            </div>
+          </div>
+        ) : <AccessForm onAccess={setToken} />}
       </main>
     </>
   )

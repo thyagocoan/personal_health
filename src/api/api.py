@@ -1,4 +1,4 @@
-"""Local, authenticated endpoints for the synthetic insole slice."""
+"""Local, authenticated endpoints for synthetic health imports."""
 
 import hashlib
 import hmac
@@ -8,7 +8,7 @@ import os
 import re
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -29,6 +29,7 @@ from .fixture import (
     session_summary,
 )
 from .storage import Storage, StorageConflict
+from .wearables import InvalidWearable, NonSyntheticWearable, parse_wearable
 
 TOKEN_FORMAT = re.compile(rb"[A-Za-z0-9._~-]{32,256}")
 MUTATION_METHODS = {"DELETE", "PATCH", "POST", "PUT"}
@@ -230,9 +231,57 @@ def export_session(session_id: UUID, _: Authorized, storage: SessionStorage):
 
 @app.delete("/v1/sessions/{session_id}")
 def delete_session(session_id: UUID, _: Authorized, storage: SessionStorage):
-    result = storage.delete(str(session_id))
+    return _delete_result(storage.delete(str(session_id)))
+
+
+def _delete_result(result: int) -> Response:
     if result == 404:
         raise ApiError(404, "not_found")
     if result == 202:
         return JSONResponse({"status": "purge_pending"}, status_code=202)
     return Response(status_code=204)
+
+
+@app.post("/v1/imports/wearables")
+async def import_wearable(
+    request: Request,
+    _: Authorized,
+    storage: SessionStorage,
+    source_format: Annotated[Literal["apple-health", "fit"], Query(alias="format")],
+):
+    raw = await _bounded_body(request)
+    try:
+        normalized = await run_in_threadpool(parse_wearable, raw, source_format)
+    except NonSyntheticWearable:
+        raise ApiError(422, "synthetic_wearable_required") from None
+    except InvalidWearable:
+        raise ApiError(422, "invalid_wearable") from None
+
+    try:
+        import_id, created = await run_in_threadpool(
+            storage.create_wearable, source_format, raw, normalized
+        )
+    except StorageConflict as error:
+        raise ApiError(409, error.code) from None
+    result = await run_in_threadpool(storage.get_wearable, import_id)
+    if result is None:
+        # A deletion can commit between saving the import and reading its response.
+        raise ApiError(409, "capture_deleted")
+    return JSONResponse(result, status_code=201 if created else 200)
+
+
+def _load_wearable(storage: Storage, import_id: str) -> dict:
+    saved = storage.get_wearable(import_id)
+    if saved is None:
+        raise ApiError(404, "not_found")
+    return saved
+
+
+@app.get("/v1/wearable-imports/{import_id}")
+def get_wearable(import_id: UUID, _: Authorized, storage: SessionStorage):
+    return _load_wearable(storage, str(import_id))
+
+
+@app.delete("/v1/wearable-imports/{import_id}")
+def delete_wearable(import_id: UUID, _: Authorized, storage: SessionStorage):
+    return _delete_result(storage.delete_wearable(str(import_id)))
