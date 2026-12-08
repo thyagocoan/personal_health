@@ -20,4 +20,4 @@ If verification fails, withhold the release and retain the feature branch and ev
 
 ## Validation and approvals
 
-The owner approved public publication at [thyagocoan/personal_health](https://github.com/thyagocoan/personal_health). The GitHub repository exists with public visibility. At preparation time, the account's Git credential lacked the workflow permission required to upload workflow files. Hosted CI, merge, tag and release remain pending.
+The owner approved public publication at [thyagocoan/personal_health](https://github.com/thyagocoan/personal_health). GitHub workflow authorization is complete and `main` requires hosted checks. The [release pull request](https://github.com/thyagocoan/personal_health/pull/1) is the record for hosted CI and merge. Published versions are listed on the [releases page](https://github.com/thyagocoan/personal_health/releases).

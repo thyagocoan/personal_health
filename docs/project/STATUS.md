@@ -15,7 +15,7 @@
 - Local Docker and Chromium verification passed, including rollback, export, deletion and isolated backup recovery. [Delivery report](SYNTHETIC_SLICE_DELIVERY.md)
 
 ## Pending decisions / gates
-G1 approved. Local G2 evidence passed. The owner approved the [v0.1.0 public release](SYNTHETIC_SLICE_RELEASE.md) to `thyagocoan/personal_health`. The public repository exists. GitHub workflow permission and hosted CI remain pending before merge and release. Purchasing, real data, online integrations and model activation have separate approval scopes.
+G1 approved. Local G2 evidence passed. The owner approved the [v0.1.0 public release](SYNTHETIC_SLICE_RELEASE.md) to `thyagocoan/personal_health`. Hosted check and merge status are tracked in the [release pull request](https://github.com/thyagocoan/personal_health/pull/1). Purchasing, real data, online integrations and model activation have separate approval scopes.
 
 ## Next session
-Complete GitHub workflow authorization and publish the verified feature branch. Require hosted checks and repository policy before merging. Deployment is outside this change.
+Follow the release pull request through the required hosted checks and branch policy. Deployment is outside this change.
