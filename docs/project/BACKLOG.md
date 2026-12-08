@@ -15,4 +15,6 @@ States: Proposed, Ready, In Progress, Blocked, Review, Done. Ready requires appr
 TASK-008 shipped in v0.2.0. [TASK-009 through TASK-018](NEXT_TEN_TASKS.md) are staged
 for review in task order. Live MedGemma evaluation remains pending gated checkpoint
 access and a configured local runtime. The [domain work packages](../planning/backlog.md)
-retain module sequencing and specialist dependencies.
+retain module sequencing and specialist dependencies. The first stack merged through
+PR #13. [TASK-019 through TASK-033](NEXT_FIFTEEN_TASKS.md) tracks the durable synthetic
+workspace, including the merged record foundation and gated MedGemma evaluation.
