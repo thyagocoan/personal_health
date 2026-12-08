@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import WearablePanel from "./wearable-panel"
 import TimelinePanel from "./timeline-panel"
+import NutritionPanel from "./nutrition-panel"
 
 const MAX_BYTES = 8 * 1024 * 1024
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -395,6 +396,7 @@ const workspaceViews = {
   insole: { label: "Insole", title: "Insole replay", intro: "Inspect pressure frames, recording gaps and capture provenance." },
   wearables: { label: "Wearables", title: "Wearable imports", intro: "Inspect observations and source details from synthetic wearable fixtures." },
   timeline: { label: "Timeline", title: "Training timeline", intro: "Review recorded activities and observations by local calendar day." },
+  nutrition: { label: "Diary", title: "Food diary", intro: "Calculate portions and recipe yields using the synthetic food catalog." },
 }
 
 export default function Home() {
@@ -434,6 +436,7 @@ export default function Home() {
               <WearablePanel token={token} request={request} maxBytes={MAX_BYTES} importIdPattern={SESSION_ID} />
             </div>
             <div hidden={view !== "timeline"}><TimelinePanel token={token} request={request} /></div>
+            <div hidden={view !== "nutrition"}><NutritionPanel token={token} request={request} /></div>
           </div>
         ) : <AccessForm onAccess={setToken} />}
       </main>
