@@ -340,6 +340,26 @@ def verify(home: Path, browser: bool, *, build: bool = True):
             and request(base, diary_path, token, b'{"entries":[]}')[0] == 422,
             "diary totals preserve exact portions and missing nutrients",
         )
+        draft_path = "/v1/nutrition/drafts"
+        confirm_path = "/v1/nutrition/confirm"
+        body = json.dumps({"synthetic": True, "method": "hydration", "fluid_type": "tea"}).encode()
+        status, draft, _ = request(base, draft_path, token, body)
+        expect(
+            request(base, draft_path, token, body, origin="https://example.invalid")[0] == 403
+            and status == 200
+            and draft["review_required"] is True,
+            "hydration drafts require local review",
+        )
+        confirmation = {"synthetic": True, "draft": draft, "amount": "0.25", "unit": "l"}
+        unconfirmed = json.dumps({**confirmation, "confirm": False}).encode()
+        confirmed = json.dumps({**confirmation, "confirm": True}).encode()
+        status, drink, _ = request(base, confirm_path, token, confirmed)
+        expect(
+            request(base, confirm_path, token, unconfirmed)[0] == 422
+            and status == 200
+            and drink["entry"]["volume_ml"] == "250",
+            "only explicit hydration confirmation returns a normalized volume",
+        )
         if browser:
             subprocess.run(
                 ["node", "browser-smoke.mjs", base, str(home)],
