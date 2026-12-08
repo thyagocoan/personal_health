@@ -9,6 +9,10 @@ from typing import Any
 
 IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 NUMBER = re.compile(r"-?[0-9]{1,9}(?:\.[0-9]{1,6})?")
+TIMESTAMP = re.compile(
+    r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?"
+    r"(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])"
+)
 UNITS = {"g/L": ("g/L", Decimal(1)), "mg/L": ("g/L", Decimal("0.001"))}
 MAX_REPORTS = 50
 MAX_OBSERVATIONS = 100
@@ -30,7 +34,7 @@ def _decimal(value: Any) -> Decimal:
 
 
 def _timestamp(value: Any) -> str:
-    if not isinstance(value, str) or len(value) > 35:
+    if not isinstance(value, str) or TIMESTAMP.fullmatch(value) is None:
         raise ValueError("Enter an ISO timestamp with a UTC offset")
     instant = datetime.fromisoformat(value)
     if instant.tzinfo is None or instant.utcoffset() is None:
@@ -138,7 +142,8 @@ def verified_trends(raw_reports: list[dict], confirmed: list[str]) -> dict:
                 "code": code,
                 "unit": unit,
                 "observations": sorted(
-                    rows, key=lambda row: (row["collected_at"], row["report_id"])
+                    rows,
+                    key=lambda row: (datetime.fromisoformat(row["collected_at"]), row["report_id"]),
                 ),
             }
             for (code, unit), rows in sorted(grouped.items())
