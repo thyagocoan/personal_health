@@ -34,3 +34,5 @@ exports/
 !/tests/fixtures/wearable-workout.tcx
 *.[Gg][Pp][Xx]
 !/tests/fixtures/wearable-route.gpx
+*.[Cc][Ss][Vv]
+!/tests/fixtures/wearable-samples.csv

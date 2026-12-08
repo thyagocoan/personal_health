@@ -21,7 +21,7 @@ jobs:
           if git ls-files | grep -Ei '(^|/)(secrets|data|backups|exports)/|\.(pem|key|dcm|bam|cram|vcf|fastq)(\.gz)?$'; then
             exit 1
           fi
-          if git ls-files | grep -Ei '(^|/)apple_health_export/|(^|/)(apple_health_export\.zip|export\.(xml|zip))$|\.(fit|tcx|gpx)$' | grep -vFx -e 'tests/fixtures/wearable-garmin.fit' -e 'tests/fixtures/wearable-workout.tcx' -e 'tests/fixtures/wearable-route.gpx'; then
+          if git ls-files | grep -Ei '(^|/)apple_health_export/|(^|/)(apple_health_export\.zip|export\.(xml|zip))$|\.(fit|tcx|gpx|csv)$' | grep -vFx -e 'tests/fixtures/wearable-garmin.fit' -e 'tests/fixtures/wearable-workout.tcx' -e 'tests/fixtures/wearable-route.gpx' -e 'tests/fixtures/wearable-samples.csv'; then
             exit 1
           fi
           if git grep -Il -E -e 'BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{30,}|AKIA[A-Z0-9]{16}' -- . ':!.github/workflows/synthetic-slice.yml'; then
