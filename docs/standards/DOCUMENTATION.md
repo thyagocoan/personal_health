@@ -1,0 +1,2 @@
+# Documentation standard
+Use Markdown with clear title, status, owner, revision and purpose where useful. Keep architecture, decisions, security, project records and runbooks in their respective directories. Record source links and distinguish facts, assumptions, plans and unknowns. Explain commands, prerequisites and expected outcomes. Never publish sensitive evidence. Keep documentation aligned with implementation; mark stale material and record unresolved gaps.

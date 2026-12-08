@@ -1,0 +1,2 @@
+# Testing standard
+Define acceptance criteria before code. Use unit tests for logic, integration tests for boundaries and end-to-end tests for critical journeys; add regression tests for defects. Include negative, authorization, boundary and recovery cases. Use deterministic fixtures and isolated test environments. Do not target production by default. Report command, exit status, revision, pass/fail/skipped counts and coverage only when measured. Configure project-specific thresholds and tools with owner approval; never invent coverage or skip mandatory checks.

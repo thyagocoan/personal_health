@@ -1,0 +1,2 @@
+# SDLC standard
+Use the phase gates in AGENTS.md. Track requirement → task → change → test → review → approval. Material scope changes return to planning. Record decisions in ADRs, status in project records, and release evidence against the exact integrated revision. Use a fresh independent review after material fixes. A human owns exceptions; no exception can bypass security policy or mandatory platform protections.

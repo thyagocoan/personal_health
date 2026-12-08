@@ -1,0 +1,6 @@
+# Project configuration. Merge with existing settings; do not overwrite credentials or MCP configuration.
+[agents]
+enabled = true
+max_concurrent_threads_per_session = 6
+default_subagent_reasoning_effort = "medium"
+# Model intentionally inherited from existing session settings.

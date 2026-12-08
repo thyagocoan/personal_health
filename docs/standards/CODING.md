@@ -1,0 +1,2 @@
+# Coding standard
+Follow existing language conventions and configured formatter, linter and type checker. Prefer small, readable changes with explicit interfaces, typed/validated boundary inputs and consistent error handling. Avoid speculative abstractions, hardcoded configuration, unnecessary dependencies and unrelated refactors. Use structured logs without secrets or sensitive payloads. Document non-obvious behavior, compatibility implications and public interfaces. Test new behavior and failure paths. Record new dependencies and licensing implications.

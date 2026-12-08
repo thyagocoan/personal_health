@@ -1,0 +1,2 @@
+# Release and change management
+Require verified G1/G2 evidence, approved change scope, version and target, impact analysis, prechecks, rollout, rollback, health checks, ownership and explicit human G3 authorization. Validate backups and migration recovery where relevant. Never deploy or apply IaC based only on agent approval. Record release revision, actual outcome and post-deployment evidence. If health or acceptance checks fail, follow approved recovery procedure and notify owner.
