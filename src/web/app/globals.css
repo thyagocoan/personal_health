@@ -255,6 +255,8 @@ form label {
 
 .workspace-views {
   display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   gap: .2rem;
   padding: .18rem;
   border: 1px solid var(--line);

@@ -2,7 +2,7 @@
 
 **Scope** REQ-18 · Synthetic Apple Health XML/ZIP, FIT, TCX, GPX and scoped CSV.
 
-Use the existing authenticated, loopback-only application. The Wearables workspace posts the selected file as bytes to `POST /v1/imports/wearables?format=apple-health|fit|tcx`. An import returns `201` and a stable UUID on creation. An identical upload returns `200` and the same UUID. `GET /v1/wearable-imports/{id}` retrieves the normalized observations and provenance, and `DELETE` on that route applies the existing deletion procedure. A replay of deleted bytes returns `409`. Insole and wearable IDs are scoped to their own routes.
+Use the existing authenticated, loopback-only application. The Wearables workspace posts the selected file as bytes to `POST /v1/imports/wearables`, with `format` set to `apple-health`, `fit`, `tcx`, `gpx` or `csv`. An import returns `201` and a stable UUID on creation. An identical upload returns `200` and the same UUID. `GET /v1/wearable-imports/{id}` retrieves the normalized observations and provenance, and `DELETE` on that route applies the existing deletion procedure. A replay of deleted bytes returns `409`. Insole and wearable IDs are scoped to their own routes.
 
 ## Boundaries and provenance
 
