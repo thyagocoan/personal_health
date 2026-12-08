@@ -38,6 +38,7 @@ from .fixture import (
 from .imaging import build_synthetic_dicom, dicom_preview
 from .lab_documents import reviewed_lab_document_trends
 from .labs import normalize_report, verified_trends
+from .meal_planning import calculate_meal_plan, supplement_review
 from .nutrition import NutritionInputError, calculate_diary, synthetic_foods
 from .nutrition_capture import capture_draft, confirm_capture
 from .records import RECORD_FAMILIES, WorkspaceRecords
@@ -685,4 +686,30 @@ async def post_fhir_export(request: Request, _: Authorized, storage: SessionStor
         raw,
         media_type=f"application/fhir+json; fhirVersion={FHIR_VERSION}",
         headers={"Content-Disposition": 'attachment; filename="synthetic-fhir-handoff.json"'},
+    )
+
+
+@app.post("/v1/nutrition/meal-plan")
+async def post_meal_plan(request: Request, _: Authorized):
+    payload = await _synthetic_json(request)
+    try:
+        return await run_in_threadpool(calculate_meal_plan, payload)
+    except NutritionInputError:
+        raise ApiError(422, "invalid_meal_plan") from None
+
+
+@app.put("/v1/records/supplement/{record_id}")
+async def put_supplement(record_id: UUID, request: Request, _: Authorized, storage: SessionStorage):
+    payload = await _synthetic_json(request)
+    inputs = {key: value for key, value in payload.items() if key != "revision"}
+    try:
+        result = await run_in_threadpool(supplement_review, inputs)
+    except NutritionInputError:
+        raise ApiError(422, "invalid_supplement") from None
+    return await _save_record(
+        storage,
+        "supplement",
+        record_id,
+        payload.get("revision"),
+        {"synthetic": True, "input": inputs, "result": result},
     )

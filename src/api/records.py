@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 RECORD_NAMESPACE = UUID("325e17b7-4dad-4788-8c63-c97f983ca1d1")
 RECORD_FAMILIES = frozenset(
-    {"fixture-note", "diary", "capture", "lab", "training", "rehab", "imaging"}
+    {"fixture-note", "diary", "capture", "lab", "training", "rehab", "imaging", "supplement"}
 )
 MAX_RECORD_BYTES = 512 * 1024
 MAX_REVISIONS = 20
