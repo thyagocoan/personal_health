@@ -53,12 +53,12 @@ function PortionList({ portions, foodNames, onRemove, pending }) {
   )
 }
 
-export default function NutritionPanel({ token, request }) {
+export default function NutritionPanel({ token, request, entries, setEntries }) {
   const [catalog, setCatalog] = useState(null)
-  const [entries, setEntries] = useState([])
   const [ingredients, setIngredients] = useState([])
   const [recipes, setRecipes] = useState([])
   const [result, setResult] = useState(null)
+  const [calculatedEntries, setCalculatedEntries] = useState(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState("")
   const nextKey = useRef(0)
@@ -114,6 +114,7 @@ export default function NutritionPanel({ token, request }) {
         body: JSON.stringify({ synthetic: true, entries: entries.map(({ portion }) => portion), recipes }),
       }, errors)
       setResult(await response.json())
+      setCalculatedEntries(entries)
     } catch (failure) {
       setError(failure.message)
     } finally {
@@ -166,7 +167,7 @@ export default function NutritionPanel({ token, request }) {
           </section>
         </>
       ) : !error && <p role="status">Loading the synthetic food catalog…</p>}
-      {result && (
+      {result && calculatedEntries === entries && (
         <section className="panel" aria-labelledby="nutrition-totals-title">
           <h2 id="nutrition-totals-title">Nutrition totals</h2>
           <dl className="details-list">

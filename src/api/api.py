@@ -30,6 +30,7 @@ from .fixture import (
     session_summary,
 )
 from .nutrition import NutritionInputError, calculate_diary, synthetic_foods
+from .nutrition_capture import capture_draft, confirm_capture
 from .storage import Storage, StorageConflict
 from .timeline import daily_timeline
 from .wearables import InvalidWearable, NonSyntheticWearable, WearableFormat, parse_wearable
@@ -331,3 +332,21 @@ async def post_nutrition_diary(request: Request, _: Authorized):
         return await run_in_threadpool(calculate_diary, payload)
     except NutritionInputError:
         raise ApiError(422, "invalid_nutrition") from None
+
+
+@app.post("/v1/nutrition/drafts")
+async def post_nutrition_draft(request: Request, _: Authorized):
+    payload = await _synthetic_json(request)
+    try:
+        return await run_in_threadpool(capture_draft, payload)
+    except NutritionInputError:
+        raise ApiError(422, "invalid_nutrition_draft") from None
+
+
+@app.post("/v1/nutrition/confirm")
+async def post_nutrition_confirmation(request: Request, _: Authorized):
+    payload = await _synthetic_json(request)
+    try:
+        return await run_in_threadpool(confirm_capture, payload)
+    except NutritionInputError:
+        raise ApiError(422, "invalid_nutrition_confirmation") from None

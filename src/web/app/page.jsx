@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import WearablePanel from "./wearable-panel"
 import TimelinePanel from "./timeline-panel"
 import NutritionPanel from "./nutrition-panel"
+import NutritionCapturePanel from "./nutrition-capture-panel"
 
 const MAX_BYTES = 8 * 1024 * 1024
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -397,16 +398,19 @@ const workspaceViews = {
   wearables: { label: "Wearables", title: "Wearable imports", intro: "Inspect observations and source details from synthetic wearable fixtures." },
   timeline: { label: "Timeline", title: "Training timeline", intro: "Review recorded activities and observations by local calendar day." },
   nutrition: { label: "Diary", title: "Food diary", intro: "Calculate portions and recipe yields using the synthetic food catalog." },
+  capture: { label: "Capture", title: "Food and hydration capture", intro: "Review each draft and confirm the food or fluid amount." },
 }
 
 export default function Home() {
   const [token, setToken] = useState("")
   const [view, setView] = useState("insole")
+  const [entries, setEntries] = useState([])
   const activeView = workspaceViews[view]
 
   function lockWorkspace() {
     setToken("")
     setView("insole")
+    setEntries([])
   }
 
   return (
@@ -436,7 +440,13 @@ export default function Home() {
               <WearablePanel token={token} request={request} maxBytes={MAX_BYTES} importIdPattern={SESSION_ID} />
             </div>
             <div hidden={view !== "timeline"}><TimelinePanel token={token} request={request} /></div>
-            <div hidden={view !== "nutrition"}><NutritionPanel token={token} request={request} /></div>
+            <div hidden={view !== "nutrition"}><NutritionPanel token={token} request={request} entries={entries} setEntries={setEntries} /></div>
+            <div hidden={view !== "capture"}>
+              <NutritionCapturePanel token={token} request={request} diaryFull={entries.length >= 100} onFood={(portion) => {
+                const key = crypto.randomUUID()
+                setEntries((previous) => [...previous, { key, portion }])
+              }} />
+            </div>
           </div>
         ) : <AccessForm onAccess={setToken} />}
       </main>

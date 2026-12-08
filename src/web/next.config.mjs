@@ -36,6 +36,8 @@ const config = {
       "/v1/wearables/timeline",
       "/v1/nutrition/catalog",
       "/v1/nutrition/diary",
+      "/v1/nutrition/drafts",
+      "/v1/nutrition/confirm",
     ]
     return paths.map((path) => ({ source: path, destination: `${apiOrigin.origin}${path}` }))
   },
