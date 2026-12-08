@@ -5,6 +5,7 @@ import WearablePanel from "./wearable-panel"
 import TimelinePanel from "./timeline-panel"
 import NutritionPanel from "./nutrition-panel"
 import NutritionCapturePanel from "./nutrition-capture-panel"
+import LabsPanel from "./labs-panel"
 
 const MAX_BYTES = 8 * 1024 * 1024
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -399,6 +400,7 @@ const workspaceViews = {
   timeline: { label: "Timeline", title: "Training timeline", intro: "Review recorded activities and observations by local calendar day." },
   nutrition: { label: "Diary", title: "Food diary", intro: "Calculate portions and recipe yields using the synthetic food catalog." },
   capture: { label: "Capture", title: "Food and hydration capture", intro: "Review each draft and confirm the food or fluid amount." },
+  labs: { label: "Labs", title: "Laboratory reports", intro: "Review synthetic observations before including them in trend series." },
 }
 
 export default function Home() {
@@ -447,6 +449,7 @@ export default function Home() {
                 setEntries((previous) => [...previous, { key, portion }])
               }} />
             </div>
+            <div hidden={view !== "labs"}><LabsPanel token={token} request={request} /></div>
           </div>
         ) : <AccessForm onAccess={setToken} />}
       </main>

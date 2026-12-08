@@ -29,6 +29,7 @@ from .fixture import (
     parse_fixture,
     session_summary,
 )
+from .labs import normalize_report, verified_trends
 from .nutrition import NutritionInputError, calculate_diary, synthetic_foods
 from .nutrition_capture import capture_draft, confirm_capture
 from .storage import Storage, StorageConflict
@@ -350,3 +351,23 @@ async def post_nutrition_confirmation(request: Request, _: Authorized):
         return await run_in_threadpool(confirm_capture, payload)
     except NutritionInputError:
         raise ApiError(422, "invalid_nutrition_confirmation") from None
+
+
+@app.post("/v1/labs/preview")
+async def post_lab_preview(request: Request, _: Authorized):
+    payload = await _synthetic_json(request)
+    try:
+        return await run_in_threadpool(normalize_report, payload)
+    except (ValueError, TypeError, OverflowError):
+        raise ApiError(422, "invalid_lab_report") from None
+
+
+@app.post("/v1/labs/trends")
+async def post_lab_trends(request: Request, _: Authorized):
+    payload = await _synthetic_json(request)
+    try:
+        return await run_in_threadpool(
+            verified_trends, payload.get("reports"), payload.get("confirmed")
+        )
+    except (ValueError, TypeError, OverflowError):
+        raise ApiError(422, "invalid_lab_review") from None
