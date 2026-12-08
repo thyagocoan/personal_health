@@ -308,6 +308,19 @@ def verify(home: Path, browser: bool, *, build: bool = True):
         status, late, _ = request(base, IMPORT, token, json.dumps(late_fixture).encode())
         expect(status == 201, "cutover recovery control is imported")
         wearables = verify_wearable_imports(base, token)
+        timeline = "/v1/wearables/timeline?day=2026-01-04&timezone=Australia%2FSydney"
+        status, day, _ = request(base, timeline, token)
+        expect(
+            request(base, timeline)[0] == 401
+            and status == 200
+            and {"fit", "tcx", "gpx", "csv"} <= {event["format"] for event in day["events"]}
+            and day["untimed_records_excluded"] > 0
+            and bool(day["gaps_between_recorded_intervals"]),
+            "owner timeline reports stored observations, untimed records and interval gaps",
+        )
+        dst = "/v1/wearables/timeline?day=2026-03-08&timezone=America%2FNew_York"
+        status, day, _ = request(base, dst, token)
+        expect(status == 200 and day["day_seconds"] == 23 * 3600, "DST uses elapsed day length")
         if browser:
             subprocess.run(
                 ["node", "browser-smoke.mjs", base, str(home)],

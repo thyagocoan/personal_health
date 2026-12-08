@@ -7,6 +7,7 @@ import logging
 import os
 import re
 from contextlib import asynccontextmanager
+from datetime import date
 from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlsplit
@@ -29,6 +30,7 @@ from .fixture import (
     session_summary,
 )
 from .storage import Storage, StorageConflict
+from .timeline import daily_timeline
 from .wearables import InvalidWearable, NonSyntheticWearable, WearableFormat, parse_wearable
 
 TOKEN_FORMAT = re.compile(rb"[A-Za-z0-9._~-]{32,256}")
@@ -280,6 +282,20 @@ def _load_wearable(storage: Storage, import_id: str) -> dict:
 @app.get("/v1/wearable-imports/{import_id}")
 def get_wearable(import_id: UUID, _: Authorized, storage: SessionStorage):
     return _load_wearable(storage, str(import_id))
+
+
+@app.get("/v1/wearables/timeline")
+def get_timeline(
+    _: Authorized,
+    storage: SessionStorage,
+    day: date,
+    timezone: Annotated[str, Query(min_length=1, max_length=100)],
+    preferred: WearableFormat | None = None,
+):
+    try:
+        return daily_timeline(storage.list_wearables(), day, timezone, preferred)
+    except ValueError:
+        raise ApiError(422, "invalid_timeline") from None
 
 
 @app.delete("/v1/wearable-imports/{import_id}")

@@ -584,6 +584,28 @@ class Storage:
                 validate_wearable_manifest(row["source_format"], row["normalized"])
                 return {**row["normalized"], "id": import_id, "source_sha256": row["source_sha256"]}
 
+    def list_wearables(self) -> list[dict[str, Any]]:
+        with self.ledger.locked() as state:
+            self._check_quarantine()
+            with self.connect() as conn:
+                self._check_binding(conn)
+                rows = conn.execute(
+                    """
+                    SELECT import_id, source_format, normalized
+                    FROM public.wearable_imports ORDER BY import_id LIMIT 129
+                    """
+                ).fetchall()
+            if len(rows) > 128:
+                raise ValueError("The timeline supports up to 128 stored wearable imports")
+            imports = []
+            for row in rows:
+                import_id = str(row["import_id"])
+                if state.entry_for_session(import_id, "wearable"):
+                    continue
+                validate_wearable_manifest(row["source_format"], row["normalized"])
+                imports.append({**row["normalized"], "id": import_id})
+            return imports
+
     def delete_wearable(self, import_id: str) -> int:
         return self._delete_resource(import_id, "wearable")
 

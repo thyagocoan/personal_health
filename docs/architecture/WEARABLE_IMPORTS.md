@@ -6,6 +6,12 @@ Use the existing authenticated, loopback-only application. The Wearables workspa
 
 ## Boundaries and provenance
 
+The workspace timeline reads normalized observations for one calendar date in a selected
+IANA timezone. It shows untimed observation counts, retains overlapping workouts and
+marks duplicates by preferred source. The listed gaps describe coverage by recorded
+workout and sleep intervals. A DST transition can change the elapsed length of a
+calendar day. The timeline supports 128 stored imports and 5,000 events per day.
+
 - The Apple Health root must carry `synthetic="true"`. A ZIP may contain only one recognized export XML file and an optional empty directory entry. The importer reads the XML within byte and parser limits without extracting files. FIT files must carry development manufacturer 255 and synthetic product 65000 and pass framing and CRC checks. Use the supplied synthetic fixtures and keep actual exports outside Git.
 - Store original bytes in the encrypted object directory. PostgreSQL holds the source format, SHA-256, size and normalized observations. Return UTC timestamps, source offsets, units and source/device metadata when recorded. Unsupported fields stay absent. Exact replay is deduplicated per format and source hash. Overlap reconciliation across devices or semantically equivalent files remains later work.
 - Backups retain both wearable and insole originals. Restore reads earlier insole-only backups and applies the existing tombstone ledger before serving restored data. The object directory binding blocks v0.1.0 from opening a store once wearable writes have started.
