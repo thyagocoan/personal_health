@@ -385,6 +385,24 @@ def verify(home: Path, browser: bool, *, build: bool = True):
             status == 200 and trends["series"][0]["unit"] == "g/L",
             "verified observations enter a compatible unit series",
         )
+        note_a = f"/v1/records/fixture-note/{uuid4()}"
+        note_b = f"/v1/records/fixture-note/{uuid4()}"
+        initial_note = b'{"synthetic":true,"revision":0,"state":"new"}'
+        reviewed_note = b'{"synthetic":true,"revision":1,"state":"reviewed"}'
+        for note in (note_a, note_b):
+            status, saved, _ = request(base, note, token, initial_note, method="PUT")
+            expect(
+                status == 200 and saved["revision"] == 1 and request(base, note)[0] == 401,
+                "synthetic records require bearer access and start at revision one",
+            )
+        status, revised, _ = request(base, note_b, token, reviewed_note, method="PUT")
+        expect(
+            status == 200
+            and revised["revision"] == 2
+            and request(base, note_b, token, reviewed_note, method="PUT")[1] == revised
+            and request(base, note_b, token, initial_note, method="PUT")[0] == 409,
+            "record replay is idempotent and stale updates conflict",
+        )
         if browser:
             subprocess.run(
                 ["node", "browser-smoke.mjs", base, str(home)],
@@ -426,6 +444,12 @@ def verify(home: Path, browser: bool, *, build: bool = True):
                 "concurrent replay observes a serialized outcome",
             )
         expect(request(base, route, token)[0] == 404, "deleted session is hidden")
+        expect(
+            request(base, note_a, token, method="DELETE")[0] == 204
+            and request(base, note_a, token)[0] == 404
+            and request(base, note_a, token, initial_note, method="PUT")[0] == 409,
+            "record deletion hides the record and prevents replay",
+        )
         deleted_upload, deleted_wearable, deleted_bytes, _ = wearables["wearable-apple.xml"]
         expect(
             request(base, deleted_wearable, token, method="DELETE")[0] == 204
@@ -553,6 +577,11 @@ def verify(home: Path, browser: bool, *, build: bool = True):
             request(restore_base, deleted_wearable, token)[0] == 404
             and request(restore_base, deleted_upload, token, deleted_bytes)[0] == 409,
             "restore keeps the deleted wearable absent",
+        )
+        expect(
+            request(restore_base, note_a, token)[0] == 404
+            and request(restore_base, note_b, token)[1] == revised,
+            "mixed encrypted restore retains reviewed record revisions and honors tombstones",
         )
         for name in (
             "wearable-apple.zip",

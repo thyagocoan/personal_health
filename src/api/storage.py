@@ -28,10 +28,12 @@ MAX_WEARABLE_NORMALIZED_BYTES = 16 * 1024 * 1024
 MAX_TIMELINE_MANIFEST_BYTES = 32 * 1024 * 1024
 WEARABLE_CAPTURE_NAMESPACE = UUID("431c9c84-0494-4af5-8890-0f416424093c")
 WEARABLE_BINDING_SUFFIX = ":wearable-v1"
-ResourceKind = Literal["insole", "wearable"]
+RECORD_BINDING_SUFFIX = ":workspace-record-v1"
+ResourceKind = Literal["insole", "wearable", "record"]
 _MANIFESTS = {
     "insole": (sql.Identifier("public", "insole_sessions"), sql.Identifier("session_id")),
     "wearable": (sql.Identifier("public", "wearable_imports"), sql.Identifier("import_id")),
+    "record": (sql.Identifier("public", "workspace_records"), sql.Identifier("ledger_id")),
 }
 
 
@@ -243,7 +245,7 @@ class _Ledger:
         self, state: _LedgerState, session_id: str, capture_id: str, kind: ResourceKind = "insole"
     ) -> None:
         entry = {"session_id": session_id, "capture_id": capture_id}
-        if kind == "wearable":
+        if kind != "insole":
             entry["kind"] = kind
         entries = [*state.entries, entry]
         self._write_state(_LedgerState(state.instance, entries))
@@ -335,7 +337,7 @@ class Storage:
     ) -> None:
         for entry in state.entries:
             self._capture_lock(conn, entry["capture_id"])
-            kind: ResourceKind = "wearable" if entry.get("kind") == "wearable" else "insole"
+            kind = entry.get("kind", "insole")
             self._purge_original(conn, entry["session_id"], kind)
         _sync_directory(self.object_dir)
 
@@ -343,7 +345,8 @@ class Storage:
         self, conn: psycopg.Connection[dict[str, Any]], session_id: str, kind: ResourceKind
     ) -> None:
         table, id_column = _MANIFESTS[kind]
-        self.object_path(session_id).unlink(missing_ok=True)
+        if kind != "record":
+            self.object_path(session_id).unlink(missing_ok=True)
         conn.execute(
             sql.SQL("DELETE FROM {} WHERE {} = %s").format(table, id_column),
             (session_id,),
@@ -378,7 +381,7 @@ class Storage:
         if not self.object_binding.is_file():
             raise StorageIntegrityError("Object directory and database identity mismatch")
         value = self.object_cipher.decrypt(self.object_binding.read_bytes()).decode()
-        if value == instance_id + WEARABLE_BINDING_SUFFIX:
+        if value in {instance_id + WEARABLE_BINDING_SUFFIX, instance_id + RECORD_BINDING_SUFFIX}:
             return True
         if value != instance_id:
             raise StorageIntegrityError("Object directory and database identity mismatch")
@@ -397,6 +400,13 @@ class Storage:
             # Older binaries compare the exact UUID and must refuse before orphan cleanup.
             binding = (instance_id + WEARABLE_BINDING_SUFFIX).encode()
             _atomic_write(self.object_binding, self.object_cipher.encrypt(binding))
+
+    def _mark_record_binding(self, conn: psycopg.Connection[dict[str, Any]]) -> None:
+        instance_id, _ = self._check_binding(conn)
+        current = self.object_cipher.decrypt(self.object_binding.read_bytes()).decode()
+        marker = instance_id + RECORD_BINDING_SUFFIX
+        if current != marker:
+            _atomic_write(self.object_binding, self.object_cipher.encrypt(marker.encode()))
 
     def initialize(self) -> None:
         self.object_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -637,9 +647,12 @@ class Storage:
                     entry = state.entry_for_session(session_id, kind)
                     if entry is None:
                         table, id_column = _MANIFESTS[kind]
+                        capture_column = sql.Identifier(
+                            "ledger_id" if kind == "record" else "capture_id"
+                        )
                         row = conn.execute(
-                            sql.SQL("SELECT capture_id FROM {} WHERE {} = %s").format(
-                                table, id_column
+                            sql.SQL("SELECT {} AS capture_id FROM {} WHERE {} = %s").format(
+                                capture_column, table, id_column
                             ),
                             (session_id,),
                         ).fetchone()

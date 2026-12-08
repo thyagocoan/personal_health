@@ -13,6 +13,7 @@ from typing import Any
 import psycopg
 from cryptography.fernet import Fernet, InvalidToken
 
+from .records import decode_manifest, decode_record, write_record
 from .storage import (
     MAX_ORIGINAL_BYTES,
     Storage,
@@ -90,8 +91,30 @@ def save_backup(storage: Storage, destination: Path, cipher: Fernet) -> int:
                     if serialized_bytes > MAX_BACKUP_PLAINTEXT_BYTES:
                         raise StorageIntegrityError("Synthetic backup capacity exceeded")
                     originals.append(original)
+            with conn.cursor("backup_workspace_records") as cursor:
+                cursor.execute("SELECT * FROM public.workspace_records ORDER BY ledger_id")
+                for row in cursor:
+                    key = str(row["ledger_id"])
+                    if ledger.entry_for_session(key, "record"):
+                        continue
+                    raw = _json_bytes(decode_manifest(storage, row))
+                    total_bytes += len(raw)
+                    if total_bytes > MAX_BACKUP_RAW_BYTES or len(originals) >= MAX_BACKUP_SESSIONS:
+                        raise StorageIntegrityError("Synthetic backup capacity exceeded")
+                    record = {
+                        "kind": "record",
+                        "session_id": key,
+                        "capture_id": key,
+                        "size": len(raw),
+                        "sha256": _digest(raw),
+                        "data": base64.b64encode(raw).decode("ascii"),
+                    }
+                    serialized_bytes += len(_json_bytes(record)) + 1
+                    if serialized_bytes > MAX_BACKUP_PLAINTEXT_BYTES:
+                        raise StorageIntegrityError("Synthetic backup capacity exceeded")
+                    originals.append(record)
             payload = {
-                "version": 2,
+                "version": 3 if any(row["kind"] == "record" for row in originals) else 2,
                 "source_instance": source,
                 "ledger_checkpoint": ledger.checkpoint(),
                 "originals": originals,
@@ -112,7 +135,7 @@ def _load_backup(source: Path, cipher: Fernet) -> dict[str, Any]:
     if (
         not isinstance(payload, dict)
         or type(payload["version"]) is not int
-        or payload["version"] not in {1, 2}
+        or payload["version"] not in {1, 2, 3}
         or not isinstance(payload["source_instance"], str)
         or _uuid_text(payload["source_instance"]) != payload["source_instance"]
     ):
@@ -129,7 +152,10 @@ def _load_backup(source: Path, cipher: Fernet) -> dict[str, Any]:
         if not isinstance(row, dict):
             raise StorageIntegrityError("Invalid backup original manifest")
         kind = "insole" if payload["version"] == 1 else row["kind"]
-        if kind not in {"insole", "wearable"}:
+        allowed_kinds = (
+            {"insole", "wearable", "record"} if payload["version"] == 3 else {"insole", "wearable"}
+        )
+        if kind not in allowed_kinds:
             raise StorageIntegrityError("Unknown backup resource kind")
         session_id = row["session_id"]
         capture_id = row["capture_id"]
@@ -151,6 +177,10 @@ def _load_backup(source: Path, cipher: Fernet) -> dict[str, Any]:
             raise StorageIntegrityError("Backup original failed manifest verification")
         if kind == "wearable":
             _verify_wearable_original(row, raw, capture_id)
+        if kind == "record":
+            if capture_id != session_id:
+                raise StorageIntegrityError("Workspace backup identity mismatch")
+            decode_record(raw, session_id)
         sessions.add(session_id)
         captures.add((kind, capture_id))
         row["kind"] = kind
@@ -200,7 +230,8 @@ def restore_backup(storage: Storage, source: Path, cipher: Fernet) -> tuple[int,
             target_state = conn.execute(
                 """
                 SELECT EXISTS (SELECT 1 FROM public.insole_sessions)
-                    OR EXISTS (SELECT 1 FROM public.wearable_imports) AS occupied
+                    OR EXISTS (SELECT 1 FROM public.wearable_imports)
+                    OR EXISTS (SELECT 1 FROM public.workspace_records) AS occupied
                 """
             ).fetchone()
             if (
@@ -230,6 +261,9 @@ def restore_backup(storage: Storage, source: Path, cipher: Fernet) -> tuple[int,
                         row["sha256"],
                         row["normalized"],
                     )
+                elif kind == "record":
+                    key = row["session_id"]
+                    write_record(storage, conn, key, decode_record(row["raw"], key))
                 else:
                     storage._insert(
                         conn, row["session_id"], row["capture_id"], row["raw"], row["sha256"]

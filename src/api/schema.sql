@@ -36,3 +36,14 @@ BEGIN
     END IF;
 END
 $migration$;
+
+CREATE TABLE IF NOT EXISTS public.workspace_records (
+    ledger_id uuid PRIMARY KEY,
+    record_id uuid NOT NULL,
+    family text NOT NULL,
+    revision integer NOT NULL CHECK (revision BETWEEN 1 AND 20),
+    source_sha256 text NOT NULL CHECK (source_sha256 ~ '^[0-9a-f]{64}$'),
+    source_size integer NOT NULL CHECK (source_size BETWEEN 1 AND 524288),
+    sealed bytea NOT NULL CHECK (octet_length(sealed) <= 1048832),
+    UNIQUE (family, record_id)
+);

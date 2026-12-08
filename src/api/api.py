@@ -32,6 +32,7 @@ from .fixture import (
 from .labs import normalize_report, verified_trends
 from .nutrition import NutritionInputError, calculate_diary, synthetic_foods
 from .nutrition_capture import capture_draft, confirm_capture
+from .records import RECORD_FAMILIES, WorkspaceRecords
 from .storage import Storage, StorageConflict
 from .timeline import daily_timeline
 from .wearables import InvalidWearable, NonSyntheticWearable, WearableFormat, parse_wearable
@@ -371,3 +372,63 @@ async def post_lab_trends(request: Request, _: Authorized):
         )
     except (ValueError, TypeError, OverflowError):
         raise ApiError(422, "invalid_lab_review") from None
+
+
+def _record_store(storage: Storage, family: str) -> WorkspaceRecords:
+    if family not in RECORD_FAMILIES:
+        raise ApiError(404, "not_found")
+    return WorkspaceRecords(storage)
+
+
+async def _save_record(
+    storage: Storage, family: str, record_id: UUID, revision: int, payload: dict
+) -> dict:
+    try:
+        return await run_in_threadpool(
+            _record_store(storage, family).save, family, record_id, revision, payload
+        )
+    except StorageConflict as error:
+        raise ApiError(409, error.code) from None
+    except (ValueError, RecursionError):
+        raise ApiError(422, "invalid_record") from None
+
+
+@app.get("/v1/records/{family}")
+def list_records(
+    family: str,
+    _: Authorized,
+    storage: SessionStorage,
+    after: UUID | None = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+):
+    return _record_store(storage, family).list(family, after, limit)
+
+
+@app.get("/v1/records/{family}/{record_id}")
+def get_record(family: str, record_id: UUID, _: Authorized, storage: SessionStorage):
+    record = _record_store(storage, family).get(family, record_id)
+    if record is None:
+        raise ApiError(404, "not_found")
+    return record
+
+
+@app.delete("/v1/records/{family}/{record_id}")
+def delete_record(family: str, record_id: UUID, _: Authorized, storage: SessionStorage):
+    return _delete_result(_record_store(storage, family).delete(family, record_id))
+
+
+@app.put("/v1/records/fixture-note/{record_id}")
+async def put_fixture_note(
+    record_id: UUID, request: Request, _: Authorized, storage: SessionStorage
+):
+    payload = await _synthetic_json(request)
+    state = payload.get("state")
+    if not isinstance(state, str) or state not in {"new", "reviewed"}:
+        raise ApiError(422, "invalid_record")
+    return await _save_record(
+        storage,
+        "fixture-note",
+        record_id,
+        payload.get("revision"),
+        {"synthetic": True, "state": state},
+    )
