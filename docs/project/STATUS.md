@@ -15,7 +15,7 @@
 - Local Docker and Chromium verification passed, including rollback, export, deletion and isolated backup recovery. [Delivery report](SYNTHETIC_SLICE_DELIVERY.md)
 
 ## Pending decisions / gates
-G1 approved. Local G2 evidence passed. Hosted CI remains unverified. G3 release authorization is pending. Purchasing, real data, online integrations and model activation have separate approval scopes.
+G1 approved. Local G2 evidence passed. The owner authorized proceeding with release preparation. The [v0.1.0 release change](SYNTHETIC_SLICE_RELEASE.md) awaits confirmation of its destination. Hosted CI remains unverified. Purchasing, real data, online integrations and model activation have separate approval scopes.
 
 ## Next session
-Continue from the verified feature branch. Merge, deployment and remote publication require G3.
+Continue from the verified feature branch after confirming the release target. Require hosted checks and repository policy before any hosted merge. Deployment is outside this change.
