@@ -28,4 +28,6 @@ def test_ambiguous_capture_requires_explicit_selection(method, fixture_id):
     with pytest.raises(NutritionInputError):
         capture_snapshot(payload)
     confirmation["food_id"] = draft["candidates"][1]["id"]
-    assert capture_snapshot(payload)["entry"]["food_id"] == confirmation["food_id"]
+    saved = capture_snapshot(payload)
+    assert saved["entry"]["food_id"] == confirmation["food_id"]
+    assert saved["reviewed_draft"] == draft
