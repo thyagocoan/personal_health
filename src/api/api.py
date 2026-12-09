@@ -19,6 +19,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from starlette.exceptions import HTTPException
 
+from .diary_records import diary_snapshot
 from .fixture import (
     MAX_PAGE_SIZE,
     MAX_UPLOAD_BYTES,
@@ -432,3 +433,15 @@ async def put_fixture_note(
         payload.get("revision"),
         {"synthetic": True, "state": state},
     )
+
+
+@app.put("/v1/records/diary/{record_id}")
+async def put_diary_record(
+    record_id: UUID, request: Request, _: Authorized, storage: SessionStorage
+):
+    payload = await _synthetic_json(request)
+    try:
+        snapshot = await run_in_threadpool(diary_snapshot, payload)
+    except NutritionInputError:
+        raise ApiError(422, "invalid_nutrition") from None
+    return await _save_record(storage, "diary", record_id, payload.get("revision"), snapshot)
