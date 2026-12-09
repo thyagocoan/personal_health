@@ -48,6 +48,7 @@ const config = {
       "/v1/imaging/example",
       "/v1/imaging/:id/preview",
       "/v1/imaging/:id/export",
+      "/v1/clinical/fhir",
     ]
     return paths.map((path) => ({ source: path, destination: `${apiOrigin.origin}${path}` }))
   },

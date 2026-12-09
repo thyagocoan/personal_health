@@ -21,8 +21,10 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from starlette.exceptions import HTTPException
 
 from .capture_records import capture_snapshot
+from .clinical_handoff import resolve_selections
 from .clinical_records import decode_clinical_source, imaging_snapshot, lab_example, lab_snapshot
 from .diary_records import diary_snapshot
+from .fhir_export import FHIR_VERSION, InvalidFhirExport, export_clinician_handoff
 from .fixture import (
     MAX_PAGE_SIZE,
     MAX_UPLOAD_BYTES,
@@ -659,4 +661,28 @@ def get_imaging_export(record_id: UUID, _: Authorized, storage: SessionStorage):
     return JSONResponse(
         saved | {"payload": payload},
         headers={"Content-Disposition": 'attachment; filename="synthetic-imaging-review.json"'},
+    )
+
+
+def _clinical_export(storage: Storage, payload: dict) -> bytes:
+    if set(payload) != {"synthetic", "selections"}:
+        raise InvalidFhirExport("Invalid synthetic handoff fields")
+    return export_clinician_handoff(
+        resolve_selections(WorkspaceRecords(storage), payload["selections"])
+    )
+
+
+@app.post("/v1/clinical/fhir")
+async def post_fhir_export(request: Request, _: Authorized, storage: SessionStorage):
+    payload = await _synthetic_json(request)
+    try:
+        raw = await run_in_threadpool(_clinical_export, storage, payload)
+    except StorageConflict as error:
+        raise ApiError(409, error.code) from None
+    except InvalidFhirExport:
+        raise ApiError(422, "invalid_clinical_selection") from None
+    return Response(
+        raw,
+        media_type=f"application/fhir+json; fhirVersion={FHIR_VERSION}",
+        headers={"Content-Disposition": 'attachment; filename="synthetic-fhir-handoff.json"'},
     )
