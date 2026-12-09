@@ -10,6 +10,7 @@ import LabDocumentsPanel from "./lab-documents-panel"
 import TrainingRecordsPanel from "./training-records-panel"
 import RehabPanel from "./rehab-panel"
 import DashboardPanel from "./dashboard-panel"
+import ImagingPanel from "./imaging-panel"
 
 const MAX_BYTES = 8 * 1024 * 1024
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -407,6 +408,7 @@ const workspaceViews = {
   labs: { label: "Labs", title: "Laboratory reports", intro: "Review synthetic observations before including them in trend series." },
   rehab: { label: "Rehab", title: "Rehabilitation diary", intro: "Track dated observations and review the exact synthetic plan revision." },
   dashboard: { label: "Dashboard", title: "Workspace dashboard", intro: "Inspect recorded observations and linked summaries by local date." },
+  imaging: { label: "Imaging", title: "Imaging review", intro: "Open a synthetic DICOM preview and review its source metadata." },
 }
 
 export default function Home() {
@@ -460,6 +462,7 @@ export default function Home() {
             <div hidden={view !== "labs"}><LabDocumentsPanel token={token} request={request} /></div>
             <div hidden={view !== "rehab"}><RehabPanel token={token} request={request} /></div>
             <div hidden={view !== "dashboard"}><DashboardPanel token={token} request={request} /></div>
+            <div hidden={view !== "imaging"}><ImagingPanel token={token} request={request} /></div>
           </div>
         ) : <AccessForm onAccess={setToken} />}
       </main>

@@ -21,7 +21,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from starlette.exceptions import HTTPException
 
 from .capture_records import capture_snapshot
-from .clinical_records import lab_example, lab_snapshot
+from .clinical_records import decode_clinical_source, imaging_snapshot, lab_example, lab_snapshot
 from .diary_records import diary_snapshot
 from .fixture import (
     MAX_PAGE_SIZE,
@@ -33,6 +33,7 @@ from .fixture import (
     parse_fixture,
     session_summary,
 )
+from .imaging import build_synthetic_dicom, dicom_preview
 from .lab_documents import reviewed_lab_document_trends
 from .labs import normalize_report, verified_trends
 from .nutrition import NutritionInputError, calculate_diary, synthetic_foods
@@ -614,3 +615,48 @@ def get_workspace_dashboard(
         return result
     except (ValueError, OverflowError, ZoneInfoNotFoundError):
         raise ApiError(422, "invalid_dashboard") from None
+
+
+@app.get("/v1/imaging/example")
+def synthetic_dicom_example(_: Authorized):
+    return Response(
+        build_synthetic_dicom(
+            rows=16,
+            columns=16,
+            pixels=bytes(range(256)),
+            pixel_spacing=("1", "1"),
+            burned_in_annotation="NO",
+        ),
+        media_type="application/dicom",
+    )
+
+
+@app.put("/v1/records/imaging/{record_id}")
+async def put_imaging_record(
+    record_id: UUID, request: Request, _: Authorized, storage: SessionStorage
+):
+    payload = await _synthetic_json(request)
+    try:
+        snapshot = await run_in_threadpool(imaging_snapshot, payload)
+    except (ValueError, TypeError):
+        raise ApiError(422, "invalid_synthetic_dicom") from None
+    return await _save_record(storage, "imaging", record_id, payload.get("revision"), snapshot)
+
+
+@app.get("/v1/imaging/{record_id}/preview")
+def get_imaging_preview(record_id: UUID, _: Authorized, storage: SessionStorage):
+    saved = get_record("imaging", record_id, None, storage)
+    return Response(
+        dicom_preview(decode_clinical_source(saved["payload"]["data_base64"])),
+        media_type="image/png",
+    )
+
+
+@app.get("/v1/imaging/{record_id}/export")
+def get_imaging_export(record_id: UUID, _: Authorized, storage: SessionStorage):
+    saved = get_record("imaging", record_id, None, storage)
+    payload = {key: value for key, value in saved["payload"].items() if key != "data_base64"}
+    return JSONResponse(
+        saved | {"payload": payload},
+        headers={"Content-Disposition": 'attachment; filename="synthetic-imaging-review.json"'},
+    )
