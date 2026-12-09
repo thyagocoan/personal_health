@@ -158,6 +158,12 @@ try {
   await page.getByRole("checkbox", { name: "Verified fixture-protein from fixture-lab-first" }).check()
   await page.getByRole("button", { name: "Show verified trends" }).click()
   await expect(page.getByRole("heading", { name: "fixture-protein (g/L)" })).toBeVisible()
+  await page.getByLabel("Document format").selectOption("pdf")
+  await page.getByRole("button", { name: "Import synthetic example" }).click()
+  const documentReview = page.getByRole("region", { name: "Review lab document" })
+  await documentReview.getByRole("checkbox").check()
+  await documentReview.getByRole("button", { name: "Save lab review" }).click()
+  await expect(page.getByText("Observation review saved.", { exact: true })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
 
   await page.getByRole("button", { name: "Insole", exact: true }).click()

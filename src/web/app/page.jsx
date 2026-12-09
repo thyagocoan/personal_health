@@ -6,6 +6,7 @@ import TimelinePanel from "./timeline-panel"
 import NutritionPanel from "./nutrition-panel"
 import NutritionCapturePanel from "./nutrition-capture-panel"
 import LabsPanel from "./labs-panel"
+import LabDocumentsPanel from "./lab-documents-panel"
 
 const MAX_BYTES = 8 * 1024 * 1024
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -450,6 +451,7 @@ export default function Home() {
               }} />
             </div>
             <div hidden={view !== "labs"}><LabsPanel token={token} request={request} /></div>
+            <div hidden={view !== "labs"}><LabDocumentsPanel token={token} request={request} /></div>
           </div>
         ) : <AccessForm onAccess={setToken} />}
       </main>

@@ -20,6 +20,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from starlette.exceptions import HTTPException
 
 from .capture_records import capture_snapshot
+from .clinical_records import lab_example, lab_snapshot
 from .diary_records import diary_snapshot
 from .fixture import (
     MAX_PAGE_SIZE,
@@ -31,6 +32,7 @@ from .fixture import (
     parse_fixture,
     session_summary,
 )
+from .lab_documents import reviewed_lab_document_trends
 from .labs import normalize_report, verified_trends
 from .nutrition import NutritionInputError, calculate_diary, synthetic_foods
 from .nutrition_capture import capture_draft, confirm_capture
@@ -461,3 +463,57 @@ async def put_capture_record(
     except NutritionInputError:
         raise ApiError(422, "invalid_nutrition_capture") from None
     return await _save_record(storage, "capture", record_id, payload.get("revision"), snapshot)
+
+
+@app.get("/v1/labs/example/{source_format}")
+def get_lab_example(source_format: str, _: Authorized):
+    try:
+        raw = lab_example(source_format)
+    except ValueError:
+        raise ApiError(404, "not_found") from None
+    media_type = "application/pdf" if source_format == "pdf" else "application/json"
+    return Response(raw, media_type=media_type)
+
+
+@app.put("/v1/records/lab/{record_id}")
+async def put_lab_document(
+    record_id: UUID, request: Request, _: Authorized, storage: SessionStorage
+):
+    payload = await _synthetic_json(request)
+    try:
+        snapshot = await run_in_threadpool(lab_snapshot, payload)
+    except (ValueError, TypeError, OverflowError):
+        raise ApiError(422, "invalid_lab_document") from None
+    return await _save_record(storage, "lab", record_id, payload.get("revision"), snapshot)
+
+
+def _reviewed_lab_series(storage: Storage, record_ids: list[UUID]) -> dict:
+    repository = WorkspaceRecords(storage)
+    reports = []
+    for record_id in record_ids:
+        saved = repository.get("lab", record_id)
+        if saved is None:
+            raise ApiError(404, "not_found")
+        reports.append(saved["payload"])
+    try:
+        return reviewed_lab_document_trends(
+            [record["document"] for record in reports],
+            [review for record in reports for review in record["confirmed"]],
+        )
+    except ValueError:
+        raise ApiError(422, "invalid_lab_review") from None
+
+
+@app.post("/v1/labs/document-trends")
+async def post_lab_document_trends(request: Request, _: Authorized, storage: SessionStorage):
+    payload = await _synthetic_json(request)
+    ids = payload.get("record_ids")
+    if not isinstance(ids, list) or not 1 <= len(ids) <= 20:
+        raise ApiError(422, "invalid_record_selection")
+    try:
+        selected = [UUID(value) for value in ids]
+    except (ValueError, TypeError, AttributeError):
+        raise ApiError(422, "invalid_record_selection") from None
+    if len(set(selected)) != len(selected):
+        raise ApiError(422, "invalid_record_selection")
+    return await run_in_threadpool(_reviewed_lab_series, storage, selected)
