@@ -31,6 +31,7 @@ _METHOD_FIELDS = {
 _FLUID_TYPES = {"water", "coffee", "tea", "milk", "sports_drink", "other"}
 _VOLUME_FACTORS = {"ml": Decimal(1), "l": Decimal(1000)}
 _MAX_VOLUME_ML = Decimal(20_000)
+_AMBIGUOUS_FIXTURES = {"photo": "photo-blurry", "voice": "voice-ambiguous"}
 
 
 class NutritionCaptureError(NutritionInputError):
@@ -68,6 +69,8 @@ def capture_draft(payload: Any) -> dict[str, Any]:
     elif method in {"photo", "voice"}:
         if not isinstance(value, str) or not _FIXTURE_ID.fullmatch(value):
             raise NutritionCaptureError("expected a local synthetic fixture ID")
+        if value == _AMBIGUOUS_FIXTURES[method]:
+            matches = [{"id": food["id"], "name": food["name"]} for food in synthetic_foods()[:2]]
     elif method == "barcode":
         barcode = _validate_barcode(value).zfill(14)
         matches = [
