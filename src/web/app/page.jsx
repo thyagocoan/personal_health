@@ -7,6 +7,7 @@ import NutritionPanel from "./nutrition-panel"
 import NutritionCapturePanel from "./nutrition-capture-panel"
 import LabsPanel from "./labs-panel"
 import LabDocumentsPanel from "./lab-documents-panel"
+import TrainingRecordsPanel from "./training-records-panel"
 
 const MAX_BYTES = 8 * 1024 * 1024
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -443,6 +444,7 @@ export default function Home() {
               <WearablePanel token={token} request={request} maxBytes={MAX_BYTES} importIdPattern={SESSION_ID} />
             </div>
             <div hidden={view !== "timeline"}><TimelinePanel token={token} request={request} /></div>
+            <div hidden={view !== "timeline"}><TrainingRecordsPanel token={token} request={request} /></div>
             <div hidden={view !== "nutrition"}><NutritionPanel token={token} request={request} entries={entries} setEntries={setEntries} /></div>
             <div hidden={view !== "capture"}>
               <NutritionCapturePanel token={token} request={request} diaryFull={entries.length >= 100} onFood={(portion) => {

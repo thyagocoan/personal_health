@@ -39,6 +39,7 @@ from .nutrition_capture import capture_draft, confirm_capture
 from .records import RECORD_FAMILIES, WorkspaceRecords
 from .storage import Storage, StorageConflict
 from .timeline import daily_timeline
+from .training_records import training_snapshot
 from .wearables import InvalidWearable, NonSyntheticWearable, WearableFormat, parse_wearable
 
 TOKEN_FORMAT = re.compile(rb"[A-Za-z0-9._~-]{32,256}")
@@ -314,9 +315,19 @@ def get_timeline(
     day: date,
     timezone: Annotated[str, Query(min_length=1, max_length=100)],
     preferred: WearableFormat | None = None,
+    annotation_id: UUID | None = None,
 ):
     try:
-        return daily_timeline(storage.list_wearables(), day, timezone, preferred)
+        annotation = None
+        if annotation_id is not None:
+            annotation = WorkspaceRecords(storage).get("training", annotation_id)
+            if annotation is None or annotation["payload"]["day"] != day.isoformat():
+                raise ApiError(404, "not_found")
+            preferred = preferred or annotation["payload"].get("preferred_source")
+        result = daily_timeline(storage.list_wearables(), day, timezone, preferred)
+        if annotation is not None:
+            result["annotation"] = _attach_training_source(storage, annotation)
+        return result
     except ValueError:
         raise ApiError(422, "invalid_timeline") from None
 
@@ -416,7 +427,7 @@ def get_record(family: str, record_id: UUID, _: Authorized, storage: SessionStor
     record = _record_store(storage, family).get(family, record_id)
     if record is None:
         raise ApiError(404, "not_found")
-    return record
+    return _attach_training_source(storage, record) if family == "training" else record
 
 
 @app.delete("/v1/records/{family}/{record_id}")
@@ -517,3 +528,38 @@ async def post_lab_document_trends(request: Request, _: Authorized, storage: Ses
     if len(set(selected)) != len(selected):
         raise ApiError(422, "invalid_record_selection")
     return await run_in_threadpool(_reviewed_lab_series, storage, selected)
+
+
+def _attach_training_source(storage: Storage, record: dict) -> dict:
+    payload = record["payload"]
+    link = payload.get("workout")
+    if link is None:
+        return record
+    source = storage.get_wearable(link["import_id"])
+    if source is None or source["source_sha256"] != link["source_sha256"]:
+        fields = {"source_unavailable": True}
+    else:
+        fields = {"original": source["records"][link["index"]]}
+    return record | {"payload": payload | {"workout": link | fields}}
+
+
+def _checked_annotation(storage: Storage, payload: dict) -> dict:
+    link = payload.get("workout")
+    source = None
+    if link is not None:
+        source_id = UUID(link["import_id"])
+        source = storage.get_wearable(str(source_id))
+    return training_snapshot(payload, source)
+
+
+@app.put("/v1/records/training/{record_id}")
+async def put_training_record(
+    record_id: UUID, request: Request, _: Authorized, storage: SessionStorage
+):
+    payload = await _synthetic_json(request)
+    try:
+        snapshot = await run_in_threadpool(_checked_annotation, storage, payload)
+    except (ValueError, TypeError, AttributeError, KeyError):
+        raise ApiError(422, "invalid_training") from None
+    saved = await _save_record(storage, "training", record_id, payload.get("revision"), snapshot)
+    return await run_in_threadpool(_attach_training_source, storage, saved)
