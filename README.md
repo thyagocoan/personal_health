@@ -1,6 +1,10 @@
 # Personal Health Intelligence Platform
 
-The local workspace imports synthetic insole captures, shows pressure frames and gaps, and exports or deletes sessions. It also imports synthetic Apple Health XML/ZIP and FIT files for inspection. Use only synthetic fixtures. Read the [project charter](docs/project/PROJECT_CHARTER.md) and [status](docs/project/STATUS.md) for the wider scope and approval gates.
+The owner workspace imports synthetic insole and wearable captures. It also keeps
+revisioned synthetic diaries, training annotations, lab documents, rehab entries and
+imaging records, with daily and weekly summaries. Verified synthetic lab observations
+and imaging references can be selected for a local FHIR export. Use only synthetic
+fixtures. [Candidate scope and recovery](docs/project/SYNTHETIC_WORKSPACE_CANDIDATE.md)
 
 ## Run locally on Windows
 
@@ -18,9 +22,16 @@ docker compose --env-file $insoleSettings -p personal-health up -d --wait api we
 
 Open [http://127.0.0.1:3000](http://127.0.0.1:3000), unlock with the contents of `secrets/owner-token` under the settings home, and import [the golden capture](tests/fixtures/golden-insole.json). Left frame 2 should be marked missing. Keep the session UUID to reopen it later. The token stays in UI memory until lock or reload.
 
-Select **Wearables** and choose the format before importing a [synthetic Apple Health XML export](tests/fixtures/wearable-apple.xml), its [ZIP variant](tests/fixtures/wearable-apple.zip), or a [synthetic FIT file](tests/fixtures/wearable-garmin.fit). The import shows the observations it could read and provenance for their original timestamps and units. Save its import UUID to reopen it.
+Select **Wearables** to import a synthetic [Apple Health XML](tests/fixtures/wearable-apple.xml),
+[ZIP](tests/fixtures/wearable-apple.zip), [FIT](tests/fixtures/wearable-garmin.fit),
+[TCX](tests/fixtures/wearable-workout.tcx), [GPX](tests/fixtures/wearable-route.gpx)
+or [scoped CSV](tests/fixtures/wearable-samples.csv). The workspace shows the
+available observations and their timestamp and unit provenance. Use the UUID to
+reopen an import. **Labs** and **Imaging** provide authenticated example imports.
 
-Before upgrading a v0.1.0 workspace, make a backup using that version. W1 can restore it with the current deletion ledger. The old runtime refuses to open a mixed store. See the [recovery runbook](docs/security/RECOVERY.md) for recovery limits.
+Before upgrading a workspace, take an encrypted backup and retain the current
+deletion ledger and head. The current runtime reads compatible earlier backups
+and writes v3 archives when workspace record history is present. [Recovery runbook](docs/security/RECOVERY.md)
 
 Stop the stack with `docker compose --env-file $insoleSettings -p personal-health down`. This preserves active data. Reuse the settings file and start with `up -d --wait` on later sessions. Real health data, external connectors and AI remain out of scope for this slice.
 
