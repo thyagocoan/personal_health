@@ -37,6 +37,7 @@ from .labs import normalize_report, verified_trends
 from .nutrition import NutritionInputError, calculate_diary, synthetic_foods
 from .nutrition_capture import capture_draft, confirm_capture
 from .records import RECORD_FAMILIES, WorkspaceRecords
+from .rehab import RehabInputError, rehab_diary, review_rehab_plan
 from .storage import Storage, StorageConflict
 from .timeline import daily_timeline
 from .training_records import training_snapshot
@@ -563,3 +564,25 @@ async def put_training_record(
         raise ApiError(422, "invalid_training") from None
     saved = await _save_record(storage, "training", record_id, payload.get("revision"), snapshot)
     return await run_in_threadpool(_attach_training_source, storage, saved)
+
+
+def _rehab_snapshot(payload: dict) -> dict:
+    if set(payload) != {"synthetic", "revision", "diary", "plan_review"}:
+        raise RehabInputError("Invalid synthetic rehabilitation record")
+    return {
+        "synthetic": True,
+        "diary": rehab_diary(payload["diary"]),
+        "plan_review": review_rehab_plan(payload["plan_review"]),
+    }
+
+
+@app.put("/v1/records/rehab/{record_id}")
+async def put_rehab_record(
+    record_id: UUID, request: Request, _: Authorized, storage: SessionStorage
+):
+    payload = await _synthetic_json(request)
+    try:
+        snapshot = await run_in_threadpool(_rehab_snapshot, payload)
+    except RehabInputError:
+        raise ApiError(422, "invalid_rehab") from None
+    return await _save_record(storage, "rehab", record_id, payload.get("revision"), snapshot)
