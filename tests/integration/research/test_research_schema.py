@@ -109,7 +109,7 @@ def test_real_directory_is_contiguous_transactional_and_named():
     loaded = migrate.load_migrations(MIGRATIONS)
     assert [m.label for m in loaded] == [
         "0001_foundation", "0002_corpus", "0003_runs", "0004_ai", "0005_retention", "0006_chat",
-        "0007_exam_intervals", "0008_askme",
+        "0007_exam_intervals", "0008_askme", "0009_item_details",
     ]
     assert all(m.transactional for m in loaded)
     assert migrate.SCHEMAS["research"].migrations_dir == MIGRATIONS
@@ -399,7 +399,7 @@ def test_each_file_applies_in_turn_and_rerunning_is_a_no_op(empty_research_db, t
         "status", "--schema", "research", "--expect-class", "test",
         "--database-url-file", str(db.url_file(tmp_path)),
     )
-    assert code == migrate.EXIT_OK and "schema current at 0008" in out, err
+    assert code == migrate.EXIT_OK and "schema current at 0009" in out, err
 
 
 # --------------------------------------------------------------------------- privileges
@@ -773,6 +773,12 @@ def C(table, constraint, changes, sqlstate=CHECK, **kwargs):
 
 
 SAME_ID = uuid.UUID("11111111-1111-4111-8111-111111111111")
+# 0009 (RESEARCH-LIBRARY-DETAILS): failing updates in test_item_details.py.
+CHECKED_IN_ITEM_DETAILS = frozenset({
+    "item_authors_check", "item_sponsor_check", "item_licence_checked_by_check",
+    "item_licence_checked_at_check", "chunk_vector_origin_check", "item_details_state_check",
+    "item_details_tries_check", "item_details_at_check",
+})  # fmt: skip
 CASES = [
     C("store_identity", "store_identity_pkey", {}, UNIQUE),
     C("store_identity", "store_identity_singleton_check", {"singleton": False}),
@@ -1069,9 +1075,11 @@ def test_every_constraint_has_a_failing_insert_test(shared):
         " AND c.contype IN ('p', 'u', 'x'))"
     ).fetchall()
     shared.conn.rollback()
-    # 0007's two tables have their failing-insert cases in test_interval_schema.py.
+    # 0007's two tables have their failing-insert cases in test_interval_schema.py, and 0009's
+    # checks theirs in test_item_details.py.
     present = {row[0] for row in rows
-               if not row[0].startswith(("interval_extraction_", "interval_mention_"))}
+               if not row[0].startswith(("interval_extraction_", "interval_mention_"))
+               and row[0] not in CHECKED_IN_ITEM_DETAILS}
     covered = {case.constraint for case in CASES}
     assert present - covered == set(), "constraints without a failing-insert case"
     assert covered - present == set(), "cases name constraints that do not exist"
@@ -1088,7 +1096,7 @@ def test_index_set_is_as_designed(shared):
     assert secondary == {
         "item_published_date", "item_study_type", "item_doi", "item_topic_topic",
         "item_link_target", "outbound_request_at", "chunk_body_tsv", "chunk_unindexed",
-        "model_request_at", "interval_mention_topic",
+        "model_request_at", "interval_mention_topic", "chunk_version_item",  # 0009
     }
     definitions = dict(rows)
     assert "WHERE (doi IS NOT NULL)" in definitions["item_doi"]
@@ -1573,10 +1581,13 @@ def test_0008_keeps_old_rows_and_grants_and_changes_only_the_checks(empty_resear
         before = research_catalogue(conn)
         out = io.StringIO()
         assert migrate.apply(conn, MIGRATIONS, schema="research", expect_class="test",
-                             no_backup=True, out=out) == migrate.EXIT_OK, out.getvalue()
+                             target=8, no_backup=True, out=out) == migrate.EXIT_OK, out.getvalue()
         assert "applied 0008_askme" in out.getvalue()
         assert conn.execute(listing).fetchall() == rows_before
         after = research_catalogue(conn)
+        # Later files (0009+) are checked in their own tests.
+        assert migrate.apply(conn, MIGRATIONS, schema="research", expect_class="test",
+                             no_backup=True, out=io.StringIO()) == migrate.EXIT_OK
         assert migrate.status(conn, MIGRATIONS, schema="research",
                               expect_class="test") == migrate.EXIT_OK
     changed = {name for name, definition in before["constraints"].items()
@@ -1711,7 +1722,7 @@ def test_init_then_migrate_end_to_end_through_docker_exec(
         assert code == migrate.EXIT_OK, err
         code, out, err = run_migrate("status", "--schema", "research", "--database-url-file",
                                      url_file, "--expect-class", "test")
-        assert code == migrate.EXIT_OK and "schema current at 0008" in out, err
+        assert code == migrate.EXIT_OK and "schema current at 0009" in out, err
         db = research_kit.ResearchDb(database.name, database.conninfo, settings.passwords)
         with db.connect(JOB) as conn:
             assert migrate.verify(conn, schema="research", expect_class="test") == 0

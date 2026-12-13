@@ -702,7 +702,8 @@ def test_backup_carries_both_tables_and_restores_them_with_their_grants(
     result = maintenance.backup_database(source, backup_key=BACKUP_KEY, root=tmp_path,
                                          kind="manual", stamp=T0)
     assert result.manifest["tables"] == before
-    assert maintenance.verify_backup(result.path, BACKUP_KEY)["schema_version"] == 8
+    # The newest research migration (0009_item_details since RESEARCH-LIBRARY-DETAILS).
+    assert maintenance.verify_backup(result.path, BACKUP_KEY)["schema_version"] == 9
     target = research_kit.new_research_db(postgres_server, research_roles, health_standin, None)
     try:
         maintenance.restore_backup(result.path, BACKUP_KEY, exec_prefix=prefix,

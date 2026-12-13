@@ -79,8 +79,27 @@ def test_stages_and_counts_follow_the_job():
         assert f"\n    {key}: [" in glyphs, key
 
 
+CSS_START = "/* ----- Research pipeline picture (PIPELINE-VIEW)"
+CSS_END = "/* ----- End of the research pipeline picture ----- */\n"
+# Feature blocks whose static tests read from their marker to the end of the file
+# (test_vitals_browser.py, test_plan_comparison_browser.py): the picture sits before them.
+APPENDED_BLOCKS = ("/* Apple Health vitals on Overview (EXT-09",
+                   "/* Planned and recorded training, by week (EXT-22")  # fmt: skip
+
+
+def test_the_styles_are_one_closed_block_before_the_appended_feature_blocks():
+    assert CSS.count(CSS_START) == 1 and CSS.count(CSS_END) == 1
+    end = CSS.index(CSS_END)
+    assert CSS.index(CSS_START) < end
+    for marker in APPENDED_BLOCKS:
+        assert end < CSS.index(marker), marker
+    # Every pipeline rule is inside the block.
+    outside = CSS[: CSS.index(CSS_START)] + CSS[end:]
+    assert not re.search(r"\.rp[-\s{\[:]", outside)
+
+
 def test_the_styles_have_a_still_state_and_animate_only_transform_and_opacity():
-    css = CSS[CSS.index("/* ----- Research pipeline picture (PIPELINE-VIEW)") :]
+    css = CSS[CSS.index(CSS_START) : CSS.index(CSS_END)]
     reduced = css[css.index("@media (prefers-reduced-motion: reduce)") :]
     assert ".rp *, .rp *::before, .rp *::after { animation: none !important;" in reduced
     assert ".rp-packet { display: none; }" in reduced

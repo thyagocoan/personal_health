@@ -24,6 +24,7 @@ from ..normalise import (
     InvalidItem,
     Item,
     Link,
+    clean_authors,
     clean_text,
     make_texts,
     normalise_doi,
@@ -187,6 +188,25 @@ def _date(node: Element | None) -> date | None:
         return None
 
 
+def _authors(article: Element) -> tuple[str, ...]:
+    """`AuthorList` in order as display names: "LastName Initials" (or ForeName), or the
+    group's CollectiveName. Entries marked `ValidYN="N"` are left out."""
+    names: list[str] = []
+    for author in article.findall("AuthorList/Author"):
+        if author.get("ValidYN", "Y") == "N":
+            continue
+        collective = (_text(author.find("CollectiveName")) or "").strip()
+        if collective:
+            names.append(collective)
+            continue
+        last = (_text(author.find("LastName")) or "").strip()
+        initials = (_text(author.find("Initials")) or _text(author.find("ForeName")) or "").strip()
+        name = " ".join(part for part in (last, initials) if part)
+        if name:
+            names.append(name)
+    return clean_authors(names)
+
+
 def _status(current: str, candidate: str) -> str:
     return current if _SEVERITY.index(current) >= _SEVERITY.index(candidate) else candidate
 
@@ -323,6 +343,7 @@ def _article(node: Element, topics: frozenset[str]) -> Item:
         population_tag=population,
         status=status,
         status_sources=("pubmed",) if status != "active" else (),
+        authors=_authors(article),
         texts=make_texts(parts),
         links=tuple(links),
         topics=topics,

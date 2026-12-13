@@ -30,6 +30,8 @@ const animalLabel = "Animal study"
 const journalFlagLabel = "Journal flagged as possibly hijacked (OpenAlex)"
 // The same hints as ask.LABEL_HINTS (review RESEARCH-18a F13 and F14): every label has one.
 const labelHints = new Map([
+  ["Retracted", "The journal or authors have retracted this paper. Its text and AI summary have been removed, and it is not used in search or answers."],
+  ["Withdrawn", "This record has been withdrawn by its source. Its text and AI summary have been removed, and it is not used in search or answers."],
   [preprintLabel, "Shared before journal review. Its findings may change."],
   [trialLabel, "A study's registered plan and status. It may not include results."],
   [correctedLabel, "The journal has published a correction to this paper. The abstract shown may not include it."],
@@ -161,6 +163,8 @@ let recentToken = 0
 let itemToken = 0
 let itemOrigin = null
 let openItemId = null
+// The panel the item view stands in for while open: the results or the library list.
+let itemHost = null
 const marks = new Map()
 const pendingMarks = new Set()
 const itemTitles = new Map()
@@ -593,6 +597,7 @@ function usableItems(value) {
 function showSetup(reason, moveFocus) {
   const [title, body] = setupViews[reason] ?? setupViews.not_configured
   byId("research-layout").hidden = true
+  showTabs(false)
   byId("setup-panel").hidden = false
   byId("setup-panel").dataset.reason = reason
   setText(byId("setup-title"), title)
@@ -620,6 +625,7 @@ async function loadPage(moveFocus = false) {
       ? "The research index is unavailable right now. The local database or search index may not be running. Search, topics and the research chat will work again once it is."
       : problemText[kind])
     byId("research-layout").hidden = true
+    showTabs(false)
     byId("page-retry").hidden = false
     if (moveFocus) byId("page-retry").focus()
     return
@@ -631,6 +637,7 @@ async function loadPage(moveFocus = false) {
   status = data
   byId("setup-panel").hidden = true
   byId("research-layout").hidden = false
+  showTabs(true)
   setText(byId("page-status"), "")
   renderStatus()
   notifyChat("chatStatusChanged")
@@ -817,10 +824,10 @@ const researchPipeline = (() => {
   ]
   const countKeys = ["fetched", "new_items", "chunks_written", "vectors_upserted", "vectors_queue", "vectorise_cap", "summaries_written", "summaries_queue", "windows_done", "windows_total", "enrich_done", "enrich_total", "ms_per_new_item", "ms_per_vector", "ms_per_summary"]
   // The step each run stage feeds (api.research.run_progress.STAGES); "starting" feeds none yet.
-  const stageSteps = { starting: -1, sources: 0, enrich: 0, chunks: 1, vectors: 2, summaries: 3, intervals: 4, finishing: 4 }
+  const stageSteps = { starting: -1, sources: 0, enrich: 0, details: 0, chunks: 1, vectors: 2, summaries: 3, intervals: 4, finishing: 4 }
   // research.daily progress codes and the stage after each (run_progress._STAGE_OF), and the
   // stage after each number of finished platform steps (research_jobs.DAILY_STEP).
-  const phaseStages = { "run.start": "sources", "sources.batch": "sources", "sources.enrich": "enrich", "run.sources": "chunks", "chunks.batch": "chunks", "index.batch": "vectors", "run.index": "summaries", "summaries.item": "summaries", "run.summaries": "intervals", "run.done": "finishing" }
+  const phaseStages = { "run.start": "sources", "sources.batch": "sources", "sources.enrich": "enrich", "sources.details": "details", "run.sources": "chunks", "chunks.batch": "chunks", "index.batch": "vectors", "run.index": "summaries", "summaries.item": "summaries", "run.summaries": "intervals", "run.done": "finishing" }
   const finishedStages = ["sources", "chunks", "summaries", "intervals", "finishing"]
   // Seconds a packet takes along a connector: counts not rising for a while, then faster rises.
   const paces = [3.6, 2.4, 1.6, 1]
@@ -1069,6 +1076,7 @@ const libraryStageWords = {
   starting: "Starting",
   sources: "Downloading from the public databases",
   enrich: "Checking licences and open access",
+  details: "Filling in authors and sponsors",
   chunks: "Splitting new papers into text chunks",
   vectors: "Vectorising text chunks for meaning search",
   summaries: "Writing AI summaries",
@@ -1093,6 +1101,7 @@ const libraryRunCounts = [
   ["AI summaries written", "summaries_written", "summaries_queue"],
   ["AI summaries refused by the checks", "summaries_rejected"],
   ["AI summaries skipped, no key", "summaries_skipped_no_key"],
+  ["Authors and sponsors filled in for older papers", "details_backfilled"],
   ["Problems recorded", "failures"],
 ]
 const libraryModeWords = {
@@ -1134,7 +1143,7 @@ function libraryCount(value, total) {
 function libraryUnknown(reason) {
   const node = element("span")
   node.append(element("span", "badge-inline", "Unknown"))
-  if (reason) node.append(" " + reason)
+  if (reason) node.append(": " + reason)
   return node
 }
 
@@ -1361,7 +1370,7 @@ function renderLibrary() {
 function scheduleLibrary() {
   clearTimeout(libraryTimer)
   libraryTimer = 0
-  if (document.hidden || byId("research-layout").hidden || byId("library-panel").hidden) return
+  if (document.hidden || byId("research-layout").hidden || byId("library-panel").hidden || byId("panel-search").hidden) return
   const wait = libraryRunning() ? libraryLivePoll : libraryIdlePoll
   libraryTimer = setTimeout(() => loadLibrary(false), Math.max(0, libraryLastAt + wait - Date.now()))
 }
@@ -1715,7 +1724,7 @@ function showResults(items, emptyText) {
 async function runSearch() {
   if (!lastSearch) return
   const token = ++searchToken
-  if (!byId("item-view").hidden) closeItem(false)
+  if (!byId("item-view").hidden && itemHost !== byId("catalogue-panel")) closeItem(false)
   const results = byId("results")
   byId("results-retry").hidden = true
   byId("results-empty").hidden = true
@@ -1770,9 +1779,10 @@ async function openItem(id, origin) {
   if (!validId(id)) return
   const token = ++itemToken
   // Moving between versions inside the item view keeps the original place to return to.
-  if (!origin?.closest("#item-view")) itemOrigin = origin ?? null
+  const fromView = Boolean(origin?.closest("#item-view"))
+  if (!fromView) itemOrigin = origin ?? null
   openItemId = id
-  byId("results-panel").hidden = true
+  placeItemView(fromView || (!origin && itemHost) ? itemHost : itemHostFor(origin))
   const view = byId("item-view")
   view.hidden = false
   byId("item-body").replaceChildren()
@@ -1802,17 +1812,35 @@ async function openItem(id, origin) {
   renderItem(item)
 }
 
+// The item view opens in place of the list it was opened from: the search results (and the
+// research chat's citations) or the library list.
+function itemHostFor(origin) {
+  return origin?.closest?.("#panel-library") ? byId("catalogue-panel") : byId("results-panel")
+}
+
+function placeItemView(host) {
+  const target = host ?? byId("results-panel")
+  if (itemHost && itemHost !== target) itemHost.hidden = false
+  itemHost = target
+  const view = byId("item-view")
+  if (view.previousElementSibling !== target) target.after(view)
+  target.hidden = true
+  setText(byId("item-back"), target.id === "catalogue-panel" ? "Back to the library list" : "Back to results")
+}
+
 function closeItem(restoreFocus = true) {
   itemToken++
   openItemId = null
   byId("item-view").hidden = true
-  byId("results-panel").hidden = false
+  const host = itemHost ?? byId("results-panel")
+  host.hidden = false
+  itemHost = null
   if (!restoreFocus) {
     itemOrigin = null
     return
   }
   if (itemOrigin?.isConnected && !itemOrigin.closest("[hidden]")) itemOrigin.focus()
-  else byId("results-title").focus()
+  else byId(host.id === "catalogue-panel" ? "catalogue-title" : "results-title").focus()
   itemOrigin = null
 }
 
@@ -2054,6 +2082,504 @@ function factColumns(item) {
   return columns
 }
 
+// ----- Library list (GET /v1/research/library/items, RESEARCH-LIBRARY-LIST) -----
+
+// Every stored record, 50 at a time, with its source and how far the daily update has processed
+// it. Loaded when the Library list tab is first opened. Public metadata and your own marks only.
+const catalogueSources = {
+  pubmed: "PubMed",
+  medrxiv: "medRxiv",
+  biorxiv: "bioRxiv",
+  ctgov: "ClinicalTrials.gov",
+  europepmc: "Europe PMC",
+  crossref: "Crossref",
+  openalex: "OpenAlex",
+}
+// The stages and their states in the server's order (api/research/ui_store.py LIST_STAGES), with
+// the words used in the Processing filter and the totals.
+const catalogueStages = [
+  ["downloaded", "Downloaded", {
+    done: "With its text",
+    no_text: "No abstract or summary text",
+    text_removed: "Text removed (retracted or withdrawn)",
+  }],
+  ["licence", "Licence check", {
+    checked: "Checked",
+    waiting: "Waiting",
+    not_checked: "Not checked",
+    from_source: "Given by the preprint server",
+    not_applicable: "None for trial registrations",
+  }],
+  ["chunks", "Text chunks", {
+    done: "Split into chunks",
+    waiting: "Waiting to be split",
+    not_kept: "Not kept (hidden, retracted or withdrawn)",
+  }],
+  ["vectors", "Vectors for meaning search", {
+    all: "All chunks vectorised",
+    some: "Some chunks vectorised",
+    none: "No chunk vectorised yet",
+    no_chunks: "No chunks yet",
+  }],
+  ["summary", "AI summary", {
+    written: "Written",
+    refused: "Refused by the checks",
+    waiting: "Waiting",
+    skipped: "Skipped (no key, AI off or hidden)",
+    no_abstract: "None: no abstract",
+    not_applicable: "None for trial registrations",
+    not_kept: "Removed (retracted or withdrawn)",
+  }],
+  ["searchable", "Searchable", { yes: "Yes", no: "No" }],
+]
+const catalogueSkipWords = { no_key: "no OpenRouter key for the daily update", ai_off: "AI is switched off", hidden: "hidden by you" }
+const catalogueGoneWords = { hidden: "hidden by you", retracted: "retracted", withdrawn: "withdrawn" }
+const catalogueSearchWords = {
+  ...catalogueGoneWords,
+  not_chunked: "not split into chunks yet",
+  not_vectorised: "not vectorised yet",
+}
+const catalogueDone = new Set(["done", "checked", "from_source", "all", "written", "yes"])
+const catalogueWaiting = new Set(["waiting", "some", "none"])
+const hiddenLabel = "Hidden by you"
+let catalogueParams = ""
+let catalogueCursor = null
+let catalogueShown = 0
+let catalogueCount = null
+let catalogueToken = 0
+let catalogueStarted = false
+let catalogueLastMore = false
+let catalogueLabelsSeen = []
+
+function catalogueStageOptions() {
+  const select = byId("catalogue-stage")
+  for (const [stage, label, states] of catalogueStages) {
+    const group = document.createElement("optgroup")
+    group.label = label
+    for (const [state, words] of Object.entries(states)) {
+      const option = element("option", "", label + ": " + words)
+      option.value = stage + ":" + state
+      group.append(option)
+    }
+    select.append(group)
+  }
+}
+
+// The filters as query parameters, or the fields in error.
+function readCatalogueForm() {
+  const params = new URLSearchParams()
+  const errors = []
+  const title = byId("catalogue-title-filter").value.trim().replace(/\s+/g, " ")
+  if (title) params.set("title", title.slice(0, 200))
+  for (const [id, name] of [["catalogue-source", "source"], ["catalogue-kind", "kind"], ["catalogue-stage", "stage"], ["catalogue-flag", "flag"]]) {
+    const value = byId(id).value
+    if (value) params.set(name, value)
+  }
+  const days = {}
+  for (const [id, name] of [["catalogue-added-from", "added_from"], ["catalogue-added-to", "added_to"]]) {
+    const field = byId(id)
+    const raw = field.value
+    if (!raw && field.validity.badInput) errors.push(field)
+    else if (raw && (!/^\d{4}-\d{2}-\d{2}$/.test(raw) || raw < "1900-01-01" || raw > "2100-12-31")) errors.push(field)
+    else if (raw) days[name] = raw
+  }
+  if (days.added_from && days.added_to && days.added_from > days.added_to) errors.push(byId("catalogue-added-from"), byId("catalogue-added-to"))
+  const years = {}
+  for (const [id, name] of [["catalogue-year-from", "year_from"], ["catalogue-year-to", "year_to"]]) {
+    const field = byId(id)
+    const raw = field.value.trim()
+    if (!raw && field.validity.badInput) {
+      errors.push(field)
+      continue
+    }
+    if (!raw) continue
+    const year = Number(raw)
+    if (!Number.isInteger(year) || year < minYear || year > maxYear) errors.push(field)
+    else years[name] = year
+  }
+  if (years.year_from && years.year_to && years.year_from > years.year_to) errors.push(byId("catalogue-year-from"), byId("catalogue-year-to"))
+  for (const [name, value] of Object.entries({ ...days, ...years })) params.set(name, String(value))
+  const sort = byId("catalogue-sort").value
+  if (sort && sort !== "added") params.set("sort", sort)
+  return { params, errors }
+}
+
+function checkCatalogueForm() {
+  const { params, errors } = readCatalogueForm()
+  for (const id of ["catalogue-added-from", "catalogue-added-to", "catalogue-year-from", "catalogue-year-to"]) byId(id).removeAttribute("aria-invalid")
+  for (const field of errors) field.setAttribute("aria-invalid", "true")
+  setText(byId("catalogue-dates-error"), errors.length
+    ? "Enter dates and years between " + minYear + " and " + maxYear + ", with the first no later than the second."
+    : "")
+  return { params, errors }
+}
+
+// A zero is a count, a value the server did not send is "Not recorded", a state this page does
+// not know is "Unknown": the three look different.
+function stageCount(value) {
+  const number = count(value)
+  return number === null ? missing("Not recorded") : numberFormat.format(number)
+}
+
+function renderCatalogueTotals(totals) {
+  const section = byId("catalogue-totals")
+  const list = byId("catalogue-stage-totals")
+  list.replaceChildren()
+  section.hidden = false
+  if (!isObject(totals)) {
+    catalogueCount = null
+    byId("catalogue-count").replaceChildren(missing("The papers could not be counted."))
+    section.hidden = true
+    return
+  }
+  const items = count(totals.items)
+  catalogueCount = totals.exact === true ? items : null
+  const line = byId("catalogue-count")
+  if (items === null) line.replaceChildren(missing("The papers could not be counted."))
+  else if (totals.exact === true) setText(line, counted(items, "paper") + " match these filters.")
+  else setText(line, "About " + counted(items, "paper") + " match these filters. This is an estimate: counting them exactly took too long.")
+  if (!isObject(totals.stages)) {
+    addFact(list, "Processing", missing("Counts per step are not available for an estimate."))
+    return
+  }
+  for (const [stage, label, states] of catalogueStages) {
+    const values = object(totals.stages[stage])
+    const ul = element("ul", "stage-counts")
+    for (const [state, words] of Object.entries(states)) {
+      const li = element("li")
+      li.append(stageCount(values[state]), " " + words.toLowerCase())
+      ul.append(li)
+    }
+    for (const state of Object.keys(values)) {
+      if (Object.hasOwn(states, state)) continue
+      const li = element("li")
+      li.append(stageCount(values[state]), " ", element("span", "badge-inline", "Unknown"))
+      ul.append(li)
+    }
+    addFact(list, label, ul)
+  }
+}
+
+function catalogueLabels(item) {
+  const labels = itemLabels(item).filter(([label]) => label !== notCuratedLabel && label !== trialLabel)
+  if (item.hidden === true || item.mark === "hidden") labels.push([hiddenLabel, ""])
+  return labels
+}
+
+function catalogueCell(label, className) {
+  const td = element("td", className)
+  td.dataset.label = label
+  return td
+}
+
+// A step's time as a day in this browser's time zone ("Added" stays a UTC day, as labelled).
+function localDay(value) {
+  const raw = text(value)
+  const parsed = new Date(raw)
+  return raw && !Number.isNaN(parsed.getTime()) ? localDayFormat.format(parsed) : ""
+}
+
+// One processing step as a short line; an unknown state says so.
+function stageLine(stage, label, info) {
+  const state = text(info?.state)
+  const li = element("li", "chip " + (catalogueDone.has(state) ? "done" : catalogueWaiting.has(state) ? "wait" : "off"))
+  li.dataset.stage = stage
+  const reason = text(info?.reason)
+  const number = (value) => count(value) === null ? "not recorded" : numberFormat.format(value)
+  let words = ""
+  if (stage === "downloaded") {
+    words = { done: "Downloaded", no_text: "Downloaded, no abstract", text_removed: "Downloaded, text removed" }[state] ?? ""
+  } else if (stage === "licence") {
+    const licence = text(info?.licence)
+    const open = info?.is_open_access === true ? "open access" : info?.is_open_access === false ? "not open access" : ""
+    const extra = [licence, open].filter(Boolean).join(", ")
+    // Who answered and when are recorded since December 2026; older checks show neither.
+    const by = list(info?.by).map((name) => catalogueSources[text(name)]).filter(Boolean)
+    const day = localDay(info?.at)
+    words = {
+      checked: "Licence checked" + (by.length ? " by " + by.join(" and ") : "") + (day ? " " + day : "") + (extra ? ": " + extra : ""),
+      waiting: "Licence check waiting",
+      not_checked: "Licence not checked",
+      from_source: "Licence from the preprint server" + (licence ? ": " + licence : ""),
+      not_applicable: "No licence check (trial registration)",
+    }[state] ?? ""
+  } else if (stage === "chunks") {
+    const chunks = count(info?.count)
+    const day = localDay(info?.at)
+    words = {
+      done: (chunks === null ? "Split into chunks" : "Split into " + counted(chunks, "chunk")) + (day ? ", " + day : ""),
+      waiting: "Waiting to be split into chunks",
+      not_kept: "Chunks not kept" + (catalogueGoneWords[reason] ? ": " + catalogueGoneWords[reason] : ""),
+    }[state] ?? ""
+  } else if (stage === "vectors") {
+    const chunks = count(info?.chunks)
+    const day = localDay(info?.at)
+    const origin = object(info?.origin)
+    const local = count(origin.local) ?? 0
+    const hosted = count(origin.hosted) ?? 0
+    const where = local && hosted ? "on this PC and by OpenRouter" : hosted ? "by OpenRouter" : local ? "on this PC" : ""
+    const of = "Vectorised: " + number(info?.vectorised) + " of " + (chunks === null ? "? chunks" : counted(chunks, "chunk")) +
+      (day ? ", " + day : "") + (where ? " (" + where + ")" : "")
+    words = { all: of, some: of, none: of, no_chunks: "Not vectorised: no chunks yet" }[state] ?? ""
+  } else if (stage === "summary") {
+    const day = localDay(info?.at)
+    const paused = pausedWords.get(reason)
+    words = {
+      written: "AI summary written" + (day ? " " + day : ""),
+      refused: "AI summary refused by the checks" + (day ? " " + day : ""),
+      waiting: "AI summary waiting" + (paused ? ", paused: " + paused : ""),
+      skipped: "AI summary skipped" + (catalogueSkipWords[reason] ? ": " + catalogueSkipWords[reason] : ""),
+      no_abstract: "No AI summary: no abstract",
+      not_applicable: "No AI summary for trial registrations",
+      not_kept: "AI summary removed" + (catalogueGoneWords[reason] ? ": " + catalogueGoneWords[reason] : ""),
+    }[state] ?? ""
+  } else if (stage === "searchable") {
+    words = state === "yes" ? "Searchable"
+      : state === "no" ? "Not searchable" + (catalogueSearchWords[reason] ? ": " + catalogueSearchWords[reason] : "") : ""
+  }
+  if (words) li.textContent = words
+  else li.append(label + ": ", element("span", "badge-inline", "Unknown"))
+  return li
+}
+
+// Authors (the first and "et al."), or a trial's sponsor, then the journal or preprint server.
+// Never read yet (null) and read with nothing listed ([]) look different.
+function responsibleLines(item) {
+  const who = object(item.responsible)
+  const lines = []
+  const line = (content) => {
+    const node = element("span", "responsible-line")
+    node.append(content)
+    lines.push(node)
+  }
+  // `details_state`: the source returned the record (found, none_listed), did not return it
+  // (not_found), or was not asked yet (null).
+  const state = text(who.details_state)
+  const none = (words) => missing(state === "not_found" ? "Not found at the source"
+    : state === "found" || state === "none_listed" ? words : "Not recorded")
+  if (item.kind === "trial") {
+    const sponsor = text(who.sponsor)
+    line(sponsor ? "Sponsor: " + sponsor : none("No sponsor listed"))
+  } else {
+    const names = Array.isArray(who.authors) ? who.authors.map(text).filter(Boolean) : []
+    line(names.length ? names[0] + (names.length > 1 ? " et al." : "") : none("No authors listed"))
+  }
+  const journal = text(who.journal)
+  const server = serverWords[text(who.preprint_server).toLowerCase()] ?? text(who.preprint_server)
+  if (journal) line(journal)
+  if (server) line("Preprint server: " + server)
+  if (!journal && !server && item.kind !== "trial") line(missing("Journal not recorded"))
+  return lines
+}
+
+function catalogueRow(item) {
+  itemTitles.set(item.item_id, itemTitle(item))
+  const row = element("tr")
+  row.dataset.item = item.item_id
+  const title = catalogueCell("Title", "catalogue-paper")
+  title.append(openButton(item))
+  const labels = catalogueLabels(item)
+  catalogueLabelsSeen.push(...labels.map(([label]) => label))
+  if (labels.length) title.append(badgeList(labels))
+
+  const source = object(item.source)
+  const origin = text(source.origin)
+  const kind = catalogueCell("Kind and source")
+  const pills = element("ul", "pills")
+  pills.setAttribute("aria-label", "Kind and source")
+  pills.append(element("li", "", kindWords[item.kind] ?? (text(item.kind) || "Unknown kind")))
+  pills.append(element("li", "", catalogueSources[origin] ?? (origin || "Source not recorded")))
+  kind.append(pills)
+  const links = sourceLinks(source)
+  kind.append(links.length ? sourceList(links) : missing("No source link"))
+
+  const responsible = catalogueCell("Responsible")
+  responsible.append(...responsibleLines(item))
+
+  const published = catalogueCell("Published")
+  const day = formatDay(item.published_date)
+  published.append(day || missing("No date"))
+  const added = catalogueCell("Added")
+  const addedDay = /^\d{4}-\d{2}-\d{2}/.test(text(item.added_at)) ? formatDay(text(item.added_at).slice(0, 10)) : ""
+  added.append(addedDay || missing("Not recorded"))
+
+  const processing = catalogueCell("Processing")
+  const steps = element("ul", "chips")
+  steps.setAttribute("aria-label", "Processing")
+  const stages = object(item.processing)
+  for (const [stage, label] of catalogueStages) steps.append(stageLine(stage, label, stages[stage]))
+  processing.append(steps)
+
+  row.append(title, kind, responsible, published, added, processing)
+  return row
+}
+
+function catalogueShowing() {
+  if (!catalogueShown) return ""
+  return catalogueCount !== null && catalogueCount >= catalogueShown
+    ? "Showing " + numberFormat.format(catalogueShown) + " of " + counted(catalogueCount, "paper") + "."
+    : "Showing " + counted(catalogueShown, "paper") + "."
+}
+
+async function loadCatalogue(more = false) {
+  if (!more) {
+    const { params, errors } = checkCatalogueForm()
+    if (errors.length) {
+      errors[0].focus()
+      return
+    }
+    catalogueParams = params.toString()
+    catalogueCursor = null
+  }
+  catalogueStarted = true
+  catalogueLastMore = more
+  const token = ++catalogueToken
+  const params = new URLSearchParams(catalogueParams)
+  if (more && catalogueCursor) params.set("cursor", catalogueCursor)
+  const query = params.toString()
+  const rows = byId("catalogue-rows")
+  const button = byId("catalogue-more")
+  byId("catalogue-retry").hidden = true
+  setText(byId("catalogue-error"), "")
+  setText(byId("catalogue-status"), more ? "Loading more papers…" : "Loading papers…")
+  rows.setAttribute("aria-busy", "true")
+  button.setAttribute("aria-disabled", "true")
+  let data
+  try {
+    data = await request(apiPath + "/library/items" + (query ? "?" + query : ""))
+    if (data.enabled !== false && !Array.isArray(data.items)) throw Object.assign(new Error("Unreadable answer"), { unreadable: true })
+  } catch (error) {
+    if (token !== catalogueToken) return
+    rows.removeAttribute("aria-busy")
+    button.removeAttribute("aria-disabled")
+    setText(byId("catalogue-status"), "")
+    const kind = problem(error)
+    const refused = error.status === 422
+    if (error.status === 503 && error.body?.research === "list_timeout") {
+      setText(byId("catalogue-error"), "Listing papers with these filters took too long. Narrow the filters, for example by source, kind or added dates, then show the papers again.")
+      byId("catalogue-retry").hidden = false
+      return
+    }
+    setText(byId("catalogue-error"), refused
+      ? (error.body?.code === "cursor-stale"
+        ? "The list changed since it was loaded. Show the papers again to start from the top."
+        : "The list could not be shown with these filters. Change them and try again.")
+      : "The library list could not be loaded. " + problemText[kind])
+    byId("catalogue-retry").hidden = refused || isSetup(kind)
+    return
+  }
+  if (token !== catalogueToken) return
+  rows.removeAttribute("aria-busy")
+  button.removeAttribute("aria-disabled")
+  if (data.enabled === false) {
+    setText(byId("catalogue-status"), "")
+    setText(byId("catalogue-error"), problemText.disabled)
+    return
+  }
+  const items = data.items.filter((item) => isObject(item) && validId(item.item_id))
+  if (!more) {
+    rows.replaceChildren()
+    catalogueShown = 0
+    catalogueLabelsSeen = []
+    renderCatalogueTotals(data.totals)
+  }
+  const added = items.map(catalogueRow)
+  rows.append(...added)
+  catalogueShown += added.length
+  catalogueCursor = text(data.next_cursor) || null
+  button.hidden = catalogueCursor === null
+  byId("catalogue-table").hidden = catalogueShown === 0
+  const empty = byId("catalogue-empty")
+  empty.hidden = catalogueShown > 0
+  setText(empty, catalogueParams
+    ? "No papers match these filters. Try fewer filters."
+    : "The library is empty: no daily update has stored a paper yet.")
+  byId("catalogue-key").replaceChildren(...[labelKey(catalogueLabelsSeen)].filter(Boolean))
+  setText(byId("catalogue-status"), catalogueShowing() || "No papers to show.")
+  // After "Load more", keyboard focus moves to the first new paper.
+  if (more && added.length) added[0].querySelector(".item-open")?.focus()
+}
+
+function clearCatalogueForm() {
+  byId("catalogue-form").reset()
+  checkCatalogueForm()
+  loadCatalogue(false)
+}
+
+// ----- Tabs: Search and topics, Library list -----
+
+// WAI-ARIA tabs with manual activation, as on the System page. The address names the tab
+// (#search, #library), so a link can open either and Back returns to the one shown before.
+const researchTabs = [
+  { hash: "search", tab: byId("tab-search"), panel: byId("panel-search") },
+  { hash: "library", tab: byId("tab-library"), panel: byId("panel-library") },
+]
+
+function currentResearchTab() {
+  let name = ""
+  try {
+    name = decodeURIComponent(location.hash.slice(1))
+  } catch { /* An unreadable address shows the first tab. */ }
+  return researchTabs.find((entry) => entry.hash === name) ?? researchTabs[0]
+}
+
+function selectResearchTab(entry) {
+  const shown = !byId("research-tabs").hidden
+  const focusInside = researchTabs.some((item) => item !== entry && item.panel.contains(document.activeElement))
+  for (const item of researchTabs) {
+    const selected = item === entry
+    item.tab.setAttribute("aria-selected", String(selected))
+    item.tab.tabIndex = selected ? 0 : -1
+    // The search panel holds the set-up and error states' layout, which keeps its own hidden.
+    item.panel.hidden = !selected || (item.hash === "library" && !shown)
+  }
+  if (focusInside) entry.tab.focus()
+  if (entry.hash === "library" && shown && !catalogueStarted) loadCatalogue(false)
+  if (entry.hash === "search") scheduleLibrary()
+}
+
+function showTabs(on) {
+  byId("research-tabs").hidden = !on
+  selectResearchTab(on ? currentResearchTab() : researchTabs[0])
+}
+
+function startTabs() {
+  for (const entry of researchTabs) {
+    entry.tab.addEventListener("click", () => {
+      if (entry.tab.getAttribute("aria-selected") === "true") return
+      history.pushState(null, "", "#" + entry.hash)
+      selectResearchTab(entry)
+    })
+  }
+  byId("research-tabs").addEventListener("keydown", (event) => {
+    const index = researchTabs.findIndex((item) => item.tab === document.activeElement)
+    if (index < 0 || event.altKey || event.ctrlKey || event.metaKey) return
+    const last = researchTabs.length - 1
+    const next = event.key === "ArrowRight" ? (index + 1) % researchTabs.length
+      : event.key === "ArrowLeft" ? (index + last) % researchTabs.length
+        : event.key === "Home" ? 0
+          : event.key === "End" ? last : -1
+    if (next < 0) return
+    event.preventDefault()
+    researchTabs[next].tab.focus()
+  })
+  const follow = () => {
+    if (!byId("research-tabs").hidden) selectResearchTab(currentResearchTab())
+  }
+  window.addEventListener("popstate", follow)
+  window.addEventListener("hashchange", follow)
+  catalogueStageOptions()
+  byId("catalogue-form").addEventListener("submit", (event) => {
+    event.preventDefault()
+    loadCatalogue(false)
+  })
+  byId("catalogue-clear").addEventListener("click", clearCatalogueForm)
+  byId("catalogue-more").addEventListener("click", () => {
+    if (byId("catalogue-more").getAttribute("aria-disabled") !== "true") loadCatalogue(true)
+  })
+  byId("catalogue-retry").addEventListener("click", () => loadCatalogue(catalogueLastMore))
+}
+
 // ----- Research chat (research_chat.js) -----
 
 // research_chat.js is a separate classic script; a hook is called only if it loaded.
@@ -2101,6 +2627,7 @@ function start() {
   byId("status-refresh").addEventListener("click", () => refreshStatus(true))
   byId("library-refresh").addEventListener("click", () => loadLibrary(true))
   document.addEventListener("visibilitychange", libraryVisibility)
+  startTabs()
   startChat()
   loadPage(false)
 }

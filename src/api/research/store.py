@@ -247,6 +247,52 @@ _SNAPSHOT_TYPES = 16
 _SNAPSHOT_TYPE = 64
 
 
+# The details backfill queues (0009): papers whose authors or sponsor no source has returned,
+# asked fewer than DETAILS_MAX_TRIES times, that are not retracted, withdrawn or hidden, by the
+# source that can answer for them in batches. Each walks from a cursor kept in the run record.
+DETAIL_GROUPS = ("pubmed", "openalex", "ctgov")
+DETAILS_MAX_TRIES = 3
+DETAILS_STATES = ("found", "none_listed", "not_found")
+_DETAIL_WAITING = sql.SQL(
+    "details_at IS NULL AND details_tries < %(tries)s AND status <> ALL(%(removed)s)"
+    " AND NOT EXISTS (SELECT 1 FROM research.owner_mark m WHERE m.item_id = i.item_id"
+    " AND m.mark = 'hidden')"
+)
+_DETAIL_QUEUES = {
+    "pubmed": sql.SQL("SELECT pmid FROM research.item i WHERE ")
+    + _DETAIL_WAITING
+    + sql.SQL(
+        " AND pmid IS NOT NULL AND kind <> 'trial'"
+        " AND (%(after)s::bigint IS NULL OR pmid > %(after)s::bigint)"
+        " ORDER BY pmid LIMIT %(limit)s"
+    ),
+    "openalex": sql.SQL("SELECT DISTINCT doi FROM research.item i WHERE ")
+    + _DETAIL_WAITING
+    + sql.SQL(
+        " AND pmid IS NULL AND doi IS NOT NULL AND kind <> 'trial'"
+        " AND (%(after)s::text IS NULL OR doi > %(after)s::text) ORDER BY doi LIMIT %(limit)s"
+    ),
+    "ctgov": sql.SQL("SELECT nct_id FROM research.item i WHERE ")
+    + _DETAIL_WAITING
+    + sql.SQL(
+        " AND kind = 'trial' AND nct_id IS NOT NULL"
+        " AND (%(after)s::text IS NULL OR nct_id > %(after)s::text)"
+        " ORDER BY nct_id LIMIT %(limit)s"
+    ),
+}
+_SAVE_DETAILS_SET = (
+    "UPDATE research.item SET authors = %(authors)s::text[], sponsor = %(sponsor)s::text,"
+    " details_at = %(now)s, details_state = %(state)s,"
+    " details_tries = LEAST(details_tries + %(tried)s, 100)"
+    " WHERE item_id = %(item)s AND (details_at IS NULL"
+)
+_SAVE_DETAILS = (
+    _SAVE_DETAILS_SET + " OR authors IS DISTINCT FROM %(authors)s::text[]"
+    " OR sponsor IS DISTINCT FROM %(sponsor)s::text)"
+)
+_SAVE_DETAILS_BACKFILL = _SAVE_DETAILS_SET + ")"
+
+
 class StoreError(RuntimeError):
     """A store refusal (identity, migrations) with a fixed code."""
 
@@ -830,6 +876,96 @@ class Store:
         ).fetchone()
         return dict(row[0]) if row is not None and isinstance(row[0], dict) else {}
 
+    # RESEARCH-LIBRARY-DETAILS (0009): authors, sponsors and who checked a licence.
+
+    def save_details(
+        self,
+        item_id: uuid.UUID,
+        authors: Sequence[str],
+        sponsor: str | None,
+        now: datetime,
+        *,
+        backfill: bool = False,
+    ) -> bool:
+        """The record the source returned: its authors and sponsor, `details_at`, and the state
+        `found` (names or a sponsor) or `none_listed`. True when written.
+
+        A download writes only when something differs or the paper was never read, so seeing
+        it again costs no write. A `backfill` answer fills papers never read only (so it can
+        never replace what a paper's own source gave) and counts one try.
+        """
+        params = {
+            "authors": list(authors), "sponsor": sponsor, "now": now, "item": item_id,
+            "state": "found" if authors or sponsor else "none_listed",
+            "tried": 1 if backfill else 0,
+        }  # fmt: skip
+        cursor = self.conn.execute(_SAVE_DETAILS_BACKFILL if backfill else _SAVE_DETAILS, params)
+        return cursor.rowcount > 0
+
+    def details_not_found(self, item_id: uuid.UUID) -> bool:
+        """The backfill asked and the source did not return the record (or could not be asked
+        for it): `not_found`, one more try. `details_at` stays NULL, so it is asked again on a
+        later run until DETAILS_MAX_TRIES. A paper already read is left alone."""
+        cursor = self.conn.execute(
+            "UPDATE research.item SET details_state = 'not_found',"
+            " details_tries = LEAST(details_tries + 1, 100)"
+            " WHERE item_id = %s AND details_at IS NULL",
+            (item_id,),
+        )
+        return cursor.rowcount > 0
+
+    def mark_enriched(self, item_ids: Iterable[uuid.UUID], source: str, now: datetime) -> int:
+        """Record that `source` (europepmc or openalex) answered the licence and open-access
+        check for these items, and when."""
+        ids = sorted(set(item_ids))
+        if not ids:
+            return 0
+        cursor = self.conn.execute(
+            "UPDATE research.item SET licence_checked_at = %(now)s,"
+            " licence_checked_by = ARRAY(SELECT DISTINCT s FROM unnest(licence_checked_by"
+            " || ARRAY[%(source)s::text]) AS u(s) ORDER BY s)"
+            " WHERE item_id = ANY(%(ids)s)",
+            {"now": now, "source": source, "ids": ids},
+        )
+        return cursor.rowcount
+
+    def details_queue(self, group: str, limit: int, *, after: Any = None) -> list[Any]:
+        """Identifiers of papers whose authors or sponsor were never read (`details_at` NULL),
+        in a fixed order from `after`: `pubmed` PMIDs, `openalex` DOIs of papers with no PMID,
+        `ctgov` NCT numbers."""
+        if group not in DETAIL_GROUPS:
+            raise StoreError("details-group-invalid")
+        rows = self.conn.execute(
+            _DETAIL_QUEUES[group],
+            {"after": after, "limit": limit, "tries": DETAILS_MAX_TRIES,
+             "removed": list(REMOVED_STATUSES)},
+        ).fetchall()  # fmt: skip
+        return [row[0] for row in rows]
+
+    def details_pending(self) -> int:
+        """Papers still in a details queue (any source)."""
+        return int(self._one(
+            sql.SQL("SELECT count(*) FROM research.item i WHERE ") + _DETAIL_WAITING,
+            {"tries": DETAILS_MAX_TRIES, "removed": list(REMOVED_STATUSES)},
+        ))  # fmt: skip
+
+    def details_cursors(self) -> dict[str, Any]:
+        """Where each details queue continues (`counts["details_cursor"]` of the newest closed
+        run that has one)."""
+        row = self.conn.execute(
+            "SELECT counts -> 'details_cursor' FROM research.fetch_run"
+            " WHERE finished_at IS NOT NULL AND counts ? 'details_cursor'"
+            " ORDER BY run_id DESC LIMIT 1"
+        ).fetchone()
+        return dict(row[0]) if row is not None and isinstance(row[0], dict) else {}
+
+    def ids_by_nct(self, nct_ids: Iterable[str]) -> dict[str, uuid.UUID]:
+        rows = self.conn.execute(
+            "SELECT nct_id, item_id FROM research.item WHERE nct_id = ANY(%s)",
+            (sorted(set(nct_ids)),),
+        ).fetchall()
+        return dict(rows)
+
     def unlinked_preprints(self, limit: int = 2000) -> list[tuple[uuid.UUID, uuid.UUID]]:
         """(preprint, article) pairs where the article is stored but the two are not linked."""
         rows = self.conn.execute(
@@ -860,8 +996,15 @@ class Store:
         ).fetchall()
         return [row[0] for row in rows]
 
-    def replace_chunks(self, item_id: uuid.UUID, chunks: Sequence[chunking.Chunk]) -> None:
+    def replace_chunks(
+        self, item_id: uuid.UUID, chunks: Sequence[chunking.Chunk], now: datetime | None = None
+    ) -> None:
+        """The item's chunks of the current version, and `item.chunked_at` (0009)."""
         with self.conn.transaction():
+            self.conn.execute(
+                "UPDATE research.item SET chunked_at = COALESCE(%s, now()) WHERE item_id = %s",
+                (now, item_id),
+            )
             self.conn.execute(
                 "DELETE FROM research.chunk WHERE item_id = %s AND chunking_version = %s",
                 (item_id, chunking.CHUNKING_VERSION),
@@ -950,8 +1093,8 @@ class Store:
     def clear_indexed(self, build: str, item_ids: Sequence[uuid.UUID]) -> None:
         """After their points left `build`: the chunks no longer count as written there."""
         self.conn.execute(
-            "UPDATE research.chunk SET indexed_build = NULL"
-            " WHERE indexed_build = %s AND item_id = ANY(%s)",
+            "UPDATE research.chunk SET indexed_build = NULL, vectorised_at = NULL,"
+            " vector_origin = NULL WHERE indexed_build = %s AND item_id = ANY(%s)",
             (build, list(item_ids)),
         )
 

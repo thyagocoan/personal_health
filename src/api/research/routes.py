@@ -37,6 +37,15 @@ the owner app only (loopback, Host and Origin checks there and through `owner_ch
   stop-sharing response says which (`until`, `saved`, `text`).
 - The usage route also carries Ask me's spend (`askme_spend`, ASK_ME §9.2), read from the same
   ledger in the same transaction; Ask me has no app cap.
+- Library list (RESEARCH-LIBRARY-LIST): `GET /v1/research/library/items`, every stored record
+  50 at a time (keyset cursor) with its public metadata and processing state, and per-stage
+  totals on the first page (`ui_store.library_items`), reused for 15 s per filter unless the
+  request carries `X-Research-Refresh: 1`. Read-only, as `phi_research_ui`. A page has 5 s
+  (503 `{"research": "list_timeout"}` past it); totals have 2 s, then an estimate. Known limits:
+  the title filter is a substring scan (no title index); a stage filter reads every record,
+  and its first page computes the per-record states twice (page and totals); added dates are
+  UTC days; authors and sponsors of papers stored before 0009 arrive a batch per daily run, so
+  until then they read `details_state: null`.
 """
 
 from __future__ import annotations
@@ -125,6 +134,10 @@ LIBRARY_QDRANT_TIMEOUT_SECONDS = 3.0
 # The page's "Refresh counts" button sends this header (value "1") to read the totals now,
 # skipping the reuse above; the polls never send it. The route takes no query string.
 LIBRARY_REFRESH_HEADER = "x-research-refresh"
+# RESEARCH-LIBRARY-LIST: at most this many filters' totals are kept for reuse.
+LIST_TOTALS_KEPT = 32
+# A page that took longer than ui_store.LIST_PAGE_TIMEOUT_MS (RESEARCH-LIBRARY-DETAILS M2).
+LIST_TIMEOUT_BODY = {"detail": "Research library list took too long", "research": "list_timeout"}
 # `search.mode`: what a search would use now, from the index and the local model state.
 LIBRARY_MODEL_STATES = ("present", "missing", "not_configured")
 LIBRARY_QDRANT_STATES = ("ok", "no_collection", "not_configured", "unavailable")
@@ -290,6 +303,8 @@ class ResearchRuntime:
         )
         # RESEARCH-LIVE: the library totals with the monotonic time they were read, per config.
         self._library: tuple[float, config.UiConfig, dict[str, Any]] | None = None
+        # RESEARCH-LIBRARY-LIST: the list's totals per filter, with the time they were read.
+        self._list_totals: dict[tuple, tuple[float, config.UiConfig, dict[str, Any]]] = {}
 
     # ---- configuration
 
@@ -513,6 +528,33 @@ class ResearchRuntime:
         with self._lock:
             self._library = (now, cfg, totals)
         return totals
+
+    def library_items(
+        self, conn, cfg: config.UiConfig, query: ui_store.ListQuery, *, fresh: bool = False
+    ) -> dict[str, Any]:
+        """One page of the library list. The first page's totals are reused for
+        `LIBRARY_TOTALS_SECONDS` per filter (the sort does not change them), unless `fresh`."""
+        clock = self._clock or time.monotonic
+        key = tuple(query.echo().items())
+        now = clock()
+        with self._lock:
+            cached = self._list_totals.get(key)
+        reuse = (
+            not fresh
+            and query.after is None
+            and cached is not None
+            and cached[1] is cfg
+            and 0 <= now - cached[0] < LIBRARY_TOTALS_SECONDS
+        )
+        listing = ui_store.library_items(conn, query, now=self.now(), with_totals=not reuse)
+        if reuse:
+            listing["totals"] = cached[2]
+        elif listing["totals"] is not None:
+            with self._lock:
+                if len(self._list_totals) >= LIST_TOTALS_KEPT:
+                    self._list_totals.clear()
+                self._list_totals[key] = (now, cfg, listing["totals"])
+        return listing
 
     # ---- Ask AI
 
@@ -827,6 +869,11 @@ def create_research_router(
             return unavailable_response(state.failure_reason(error))
         except ui_store.NotFound as error:
             return _not_found(str(error))
+        except ui_store.ListQueryError as error:
+            return _bad(BadRequest(422, error.code))
+        except ui_store.ListTimeout:
+            # Not a store failure: readiness is kept and the page says to narrow the filter.
+            return JSONResponse(LIST_TIMEOUT_BODY, status_code=503)
         except BadRequest as error:
             return _bad(error)
         except search.SearchError as error:
@@ -889,6 +936,28 @@ def create_research_router(
                 **totals,
                 **runs,
             }
+
+        return await guarded(work)
+
+    @router.get("/v1/research/library/items")
+    async def research_library_items(request: Request):
+        # RESEARCH-LIBRARY-LIST: one page of every stored record with its processing state.
+        # Public metadata and the owner's marks only; the query is checked before any
+        # connection, and any key not in `ui_store.LIST_KEYS` is a 422.
+        try:
+            query = ui_store.parse_list_query(request.query_params.multi_items())
+        except ui_store.ListQueryError as error:
+            return _bad(BadRequest(422, error.code))
+        fresh = request.headers.get(LIBRARY_REFRESH_HEADER) == "1"
+
+        def work():
+            cfg = state.config()
+            if not cfg.enabled:
+                return {"enabled": False}
+            state.ready()
+            with state.connect() as conn:
+                listing = state.library_items(conn, cfg, query, fresh=fresh)
+            return {"enabled": True, "generated_at": state.now().isoformat(), **listing}
 
         return await guarded(work)
 

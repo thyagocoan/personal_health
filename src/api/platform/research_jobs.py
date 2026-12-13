@@ -83,7 +83,7 @@ RUN_PROGRESS_KEYS = (
     "windows_total", "download_bytes", "download_cap_bytes", "stage_seconds_sources",
     "stage_seconds_chunks", "stage_seconds_vectors", "stage_seconds_summaries",
     "ms_per_new_item", "ms_per_vector", "ms_per_summary",
-    "enrich_done", "enrich_total", "enrich_cap",
+    "enrich_done", "enrich_total", "enrich_cap", "details_backfilled",
 )  # fmt: skip
 #: ``api.research.job.INTERVAL_PROGRESS_KEYS`` (pinned by a test).
 INTERVAL_PROGRESS_KEYS = (
@@ -112,6 +112,7 @@ DAILY_STEP = {
     "run.start": 0,
     "sources.batch": 0,
     "sources.enrich": 0,
+    "sources.details": 0,
     "run.sources": 1,
     "chunks.batch": 1,
     "index.batch": 1,

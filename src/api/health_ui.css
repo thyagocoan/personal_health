@@ -686,161 +686,6 @@ input:is([type="date"], [type="time"], [type="datetime-local"]):focus { outline:
 /* A value that was not recorded: muted words, never a zero. A recorded zero is an ordinary value. */
 .workout-missing { color: var(--text-muted); font-weight: var(--weight-regular); }
 
-/* Apple Health vitals on Overview (EXT-09, HEALTH_RECORD_EXTENSIONS.md 4.7; vitals_ui.js). Shape
-   and text carry each state, never a good or bad colour: a dot is a reading, a square the
-   diastolic part, a tick on the baseline a recorded 0, an edge chevron a reading outside the
-   plotted range (never the lab hollow diamond, V-1). Reversed pairs and unrecognised units are
-   listed, not drawn (V-2). Stage tints only tell the stages apart. */
-.overview .summary-card:has(.vitals-history[open]),
-.overview .favorite-grid > dl:has(.vitals-history[open]) { grid-column: 1 / -1; }
-.overview #summary-body-fat { --series-color: var(--cat-body); --label-ink: var(--cat-body-ink); }
-.overview .vitals-note:empty, .overview .vitals-count:empty { display: none; }
-.overview :is(.vitals-sleep, .vitals-units) { padding: clamp(.95rem, 2.5vw, 1.45rem); }
-.overview .vitals-night { margin-top: .2rem; color: var(--text-muted); font-size: .88rem; }
-/* Live regions stay rendered; empty, they take no space. */
-.overview .vitals-status { margin: .45rem 0 0; color: var(--text-muted); font-size: .82rem; overflow-wrap: anywhere; }
-.overview .vitals-status:empty { margin: 0; }
-.overview .vitals-status[data-not-loaded] { color: var(--status-error); font-weight: var(--weight-semibold); }
-.overview .vitals-history { margin-top: .65rem; border-top: 1px solid var(--border); }
-.overview .vitals-history > summary {
-  display: list-item;
-  width: fit-content;
-  min-height: 2.45rem;
-  padding: .6rem .2rem .3rem 0;
-  border: 0;
-  border-radius: var(--radius-sm);
-  color: var(--accent-ink);
-  font-size: .86rem;
-  font-weight: var(--weight-semibold);
-}
-.overview .vitals-history[open] > summary { border-bottom: 0; }
-.vitals-history-body { display: grid; gap: .1rem; min-width: 0; }
-.vitals-periods { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .35rem; }
-.vitals-periods button {
-  min-height: 2.45rem;
-  padding: .3rem .85rem;
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: .82rem;
-  cursor: pointer;
-}
-.vitals-periods button:hover { background: var(--surface-2); }
-.vitals-periods button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-ink); font-weight: var(--weight-semibold); }
-.vitals-chart { min-width: 0; margin-top: .55rem; }
-.vitals-chart:empty { margin: 0; }
-.vitals-chart > svg { display: block; max-width: 100%; height: auto; overflow: visible; }
-.vitals-grid { stroke: var(--border); stroke-width: 1; }
-.vitals-axis { fill: var(--text-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-.vitals-line { fill: none; stroke: var(--series-color, var(--accent)); stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; }
-:is(.vitals-dot, .vitals-square) { fill: var(--series-color, var(--accent)); }
-.vitals-join { stroke: var(--series-color, var(--accent)); stroke-width: 1; }
-.vitals-zero { stroke: var(--text); stroke-width: 3; }
-.vitals-edge { fill: var(--text); }
-/* Sleep stages: neutral tints with an outline, labelled in the legend and the list. */
-.vitals-stage { --stage: var(--cat-sleep); fill: var(--stage); stroke: var(--border-control); stroke-width: 1; }
-.vitals-stage-awake { --stage: color-mix(in srgb, var(--cat-neutral) 35%, var(--surface)); }
-.vitals-stage-rem { --stage: color-mix(in srgb, var(--cat-sleep) 35%, var(--surface)); }
-.vitals-stage-core { --stage: color-mix(in srgb, var(--cat-sleep) 65%, var(--surface)); }
-.vitals-stage-deep { --stage: var(--cat-sleep); }
-.vitals-stage-asleep_unspecified { --stage: color-mix(in srgb, var(--cat-neutral) 70%, var(--surface)); }
-.vitals-stage-bar { display: flex; gap: 2px; height: 1.6rem; margin-top: .75rem; }
-.vitals-stage-bar > .vitals-stage { flex: 0 1 0; min-width: 3px; border: 1px solid var(--border-control); border-radius: .3rem; background: var(--stage); }
-.vitals-legend { display: flex; flex-wrap: wrap; gap: .3rem 1rem; margin: .5rem 0 0; padding: 0; list-style: none; color: var(--text); font-size: .8rem; }
-.vitals-legend li { display: flex; align-items: center; gap: .35rem; min-width: 0; overflow-wrap: anywhere; }
-.vitals-legend svg { flex: none; }
-.vitals-stage-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
-.overview :is(.vitals-basis, .vitals-sleep-totals, .vitals-period-note) { margin-top: .45rem; color: var(--text-muted); font-size: .8rem; overflow-wrap: anywhere; }
-.overview .vitals-period-note:empty { display: none; }
-.overview :is(.vitals-empty, .vitals-missing) { color: var(--text-muted); }
-.overview .vitals-empty { margin-top: .6rem; font-size: .9rem; }
-.vitals-values { display: grid; margin: .55rem 0 0; padding: 0; list-style: none; }
-.vitals-values:empty { margin: 0; }
-.vitals-values > li {
-  display: grid;
-  grid-template-columns: minmax(0, 10rem) minmax(0, 1fr);
-  gap: .1rem .8rem;
-  padding: .45rem 0;
-  border-top: 1px solid var(--border);
-  font-size: .84rem;
-  overflow-wrap: anywhere;
-}
-.vitals-values .vitals-when { color: var(--text-muted); }
-.vitals-values .vitals-value { font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
-.vitals-values .vitals-item-note { grid-column: 2; color: var(--text-muted); font-size: .78rem; }
-.overview .vitals-more { justify-self: start; margin-top: .5rem; }
-.vitals-unit-family { min-width: 0; padding: .75rem 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
-.vitals-unit-family h3 { font-size: .95rem; font-weight: var(--weight-semibold); }
-.vitals-unit-family dl { display: grid; gap: .35rem; margin: .4rem 0 0; }
-.vitals-unit-family dl > div { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); gap: .1rem .8rem; }
-.vitals-unit-family dt { color: var(--text-muted); font-size: .82rem; }
-.vitals-unit-family dd { margin: 0; font-size: .84rem; }
-.vitals-unit-family ul { margin: 0; padding: 0; list-style: none; }
-.overview .vitals-unit-family p { margin-top: .3rem; font-size: .84rem; }
-@media (max-width: 33rem) {
-  .vitals-values > li, .vitals-unit-family dl > div { grid-template-columns: minmax(0, 1fr); }
-  .vitals-values .vitals-item-note { grid-column: 1; }
-}
-
-/* Planned and recorded training, by week (EXT-22, HEALTH_RECORD_EXTENSIONS.md 7.3; sync_ui.js).
-   Plain text side by side, in the ordinary text colours: no ticks, crosses, progress bars,
-   ratios, streaks or per-day colours (P-1). A table on a wide card; on a narrow one a "Planned"
-   block, then a "Recorded" block. Notes for a missing plan or missing data are muted words. */
-.plan-comparison-status { margin-top: .5rem; color: var(--text-muted); font-size: .86rem; overflow-wrap: anywhere; }
-.plan-comparison-status:empty { margin: 0; }
-.plan-comparison-status[data-not-loaded] { color: var(--status-error); font-weight: var(--weight-semibold); }
-.plan-comparison-weeks { display: grid; gap: .9rem; min-width: 0; margin-top: .65rem; container-type: inline-size; }
-.plan-comparison-weeks:empty { margin: 0; }
-.plan-week { min-width: 0; padding-top: .8rem; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
-.overview .plan-week h3 { font-size: 1rem; font-weight: var(--weight-semibold); }
-.overview .plan-week-basis { margin-top: .25rem; color: var(--text-muted); font-size: .82rem; }
-.plan-week-table { display: none; width: 100%; margin-top: .45rem; border-collapse: collapse; table-layout: fixed; }
-.plan-week-table :is(th, td) {
-  padding: .45rem .75rem .45rem 0;
-  border-bottom: 1px solid var(--border);
-  color: var(--text);
-  font-size: .88rem;
-  text-align: start;
-  vertical-align: top;
-  overflow-wrap: anywhere;
-}
-.plan-week-table thead th { color: var(--text-muted); font-size: .8rem; font-weight: var(--weight-semibold); }
-.plan-week-table tbody th { font-weight: var(--weight-regular); }
-.plan-week-table td { font-variant-numeric: tabular-nums; }
-.plan-week-blocks { display: grid; gap: .65rem; margin-top: .45rem; }
-.plan-week-block { min-width: 0; }
-.overview .plan-week-block h4 { margin: 0; color: var(--text-muted); font-size: .82rem; font-weight: var(--weight-semibold); }
-.overview .plan-week-block dl { display: grid; gap: .25rem; margin: .3rem 0 0; }
-.plan-week-block dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); gap: .1rem .8rem; font-size: .88rem; }
-.plan-week-block dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
-.overview .plan-week-block p { margin-top: .3rem; font-size: .88rem; }
-.overview :is(.plan-missing, .plan-none) { color: var(--text-muted); }
-.overview .plan-week-days { margin-top: .4rem; }
-.overview .plan-week-days > summary {
-  display: list-item;
-  width: fit-content;
-  min-height: 2.45rem;
-  padding: .6rem .2rem .3rem 0;
-  border: 0;
-  border-radius: var(--radius-sm);
-  color: var(--accent-ink);
-  font-size: .86rem;
-  font-weight: var(--weight-semibold);
-}
-.overview .plan-week-days[open] > summary { border-bottom: 0; }
-.plan-week-days ul { display: grid; margin: .2rem 0 0; padding: 0; list-style: none; }
-.plan-week-days li { display: grid; gap: .1rem; min-width: 0; padding: .4rem 0; border-top: 1px solid var(--border); font-size: .84rem; }
-.plan-day-date { font-weight: var(--weight-semibold); }
-.plan-day-label { color: var(--text-muted); }
-@container (min-width: 36rem) {
-  .plan-week-table { display: table; }
-  .plan-week-blocks { display: none; }
-  .plan-week-plain .plan-week-blocks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem 1.5rem; }
-  .plan-week-days li { grid-template-columns: minmax(0, 8rem) minmax(0, 1fr) minmax(0, 1fr); gap: .1rem 1rem; }
-}
-
 /* ----- Research pipeline picture (PIPELINE-VIEW) -----
    Built by the same block in system_ui.js and research_ui.js. Decorative (aria-hidden): a tilted
    plane with the public sources on the left and each step of the daily research update as a
@@ -1118,4 +963,160 @@ input:is([type="date"], [type="time"], [type="datetime-local"]):focus { outline:
 @media (prefers-reduced-motion: reduce) {
   .rp *, .rp *::before, .rp *::after { animation: none !important; transition: none !important; }
   .rp-packet { display: none; }
+}
+/* ----- End of the research pipeline picture ----- */
+
+/* Apple Health vitals on Overview (EXT-09, HEALTH_RECORD_EXTENSIONS.md 4.7; vitals_ui.js). Shape
+   and text carry each state, never a good or bad colour: a dot is a reading, a square the
+   diastolic part, a tick on the baseline a recorded 0, an edge chevron a reading outside the
+   plotted range (never the lab hollow diamond, V-1). Reversed pairs and unrecognised units are
+   listed, not drawn (V-2). Stage tints only tell the stages apart. */
+.overview .summary-card:has(.vitals-history[open]),
+.overview .favorite-grid > dl:has(.vitals-history[open]) { grid-column: 1 / -1; }
+.overview #summary-body-fat { --series-color: var(--cat-body); --label-ink: var(--cat-body-ink); }
+.overview .vitals-note:empty, .overview .vitals-count:empty { display: none; }
+.overview :is(.vitals-sleep, .vitals-units) { padding: clamp(.95rem, 2.5vw, 1.45rem); }
+.overview .vitals-night { margin-top: .2rem; color: var(--text-muted); font-size: .88rem; }
+/* Live regions stay rendered; empty, they take no space. */
+.overview .vitals-status { margin: .45rem 0 0; color: var(--text-muted); font-size: .82rem; overflow-wrap: anywhere; }
+.overview .vitals-status:empty { margin: 0; }
+.overview .vitals-status[data-not-loaded] { color: var(--status-error); font-weight: var(--weight-semibold); }
+.overview .vitals-history { margin-top: .65rem; border-top: 1px solid var(--border); }
+.overview .vitals-history > summary {
+  display: list-item;
+  width: fit-content;
+  min-height: 2.45rem;
+  padding: .6rem .2rem .3rem 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--accent-ink);
+  font-size: .86rem;
+  font-weight: var(--weight-semibold);
+}
+.overview .vitals-history[open] > summary { border-bottom: 0; }
+.vitals-history-body { display: grid; gap: .1rem; min-width: 0; }
+.vitals-periods { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .35rem; }
+.vitals-periods button {
+  min-height: 2.45rem;
+  padding: .3rem .85rem;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: .82rem;
+  cursor: pointer;
+}
+.vitals-periods button:hover { background: var(--surface-2); }
+.vitals-periods button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-ink); font-weight: var(--weight-semibold); }
+.vitals-chart { min-width: 0; margin-top: .55rem; }
+.vitals-chart:empty { margin: 0; }
+.vitals-chart > svg { display: block; max-width: 100%; height: auto; overflow: visible; }
+.vitals-grid { stroke: var(--border); stroke-width: 1; }
+.vitals-axis { fill: var(--text-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.vitals-line { fill: none; stroke: var(--series-color, var(--accent)); stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; }
+:is(.vitals-dot, .vitals-square) { fill: var(--series-color, var(--accent)); }
+.vitals-join { stroke: var(--series-color, var(--accent)); stroke-width: 1; }
+.vitals-zero { stroke: var(--text); stroke-width: 3; }
+.vitals-edge { fill: var(--text); }
+/* Sleep stages: neutral tints with an outline, labelled in the legend and the list. */
+.vitals-stage { --stage: var(--cat-sleep); fill: var(--stage); stroke: var(--border-control); stroke-width: 1; }
+.vitals-stage-awake { --stage: color-mix(in srgb, var(--cat-neutral) 35%, var(--surface)); }
+.vitals-stage-rem { --stage: color-mix(in srgb, var(--cat-sleep) 35%, var(--surface)); }
+.vitals-stage-core { --stage: color-mix(in srgb, var(--cat-sleep) 65%, var(--surface)); }
+.vitals-stage-deep { --stage: var(--cat-sleep); }
+.vitals-stage-asleep_unspecified { --stage: color-mix(in srgb, var(--cat-neutral) 70%, var(--surface)); }
+.vitals-stage-bar { display: flex; gap: 2px; height: 1.6rem; margin-top: .75rem; }
+.vitals-stage-bar > .vitals-stage { flex: 0 1 0; min-width: 3px; border: 1px solid var(--border-control); border-radius: .3rem; background: var(--stage); }
+.vitals-legend { display: flex; flex-wrap: wrap; gap: .3rem 1rem; margin: .5rem 0 0; padding: 0; list-style: none; color: var(--text); font-size: .8rem; }
+.vitals-legend li { display: flex; align-items: center; gap: .35rem; min-width: 0; overflow-wrap: anywhere; }
+.vitals-legend svg { flex: none; }
+.vitals-stage-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+.overview :is(.vitals-basis, .vitals-sleep-totals, .vitals-period-note) { margin-top: .45rem; color: var(--text-muted); font-size: .8rem; overflow-wrap: anywhere; }
+.overview .vitals-period-note:empty { display: none; }
+.overview :is(.vitals-empty, .vitals-missing) { color: var(--text-muted); }
+.overview .vitals-empty { margin-top: .6rem; font-size: .9rem; }
+.vitals-values { display: grid; margin: .55rem 0 0; padding: 0; list-style: none; }
+.vitals-values:empty { margin: 0; }
+.vitals-values > li {
+  display: grid;
+  grid-template-columns: minmax(0, 10rem) minmax(0, 1fr);
+  gap: .1rem .8rem;
+  padding: .45rem 0;
+  border-top: 1px solid var(--border);
+  font-size: .84rem;
+  overflow-wrap: anywhere;
+}
+.vitals-values .vitals-when { color: var(--text-muted); }
+.vitals-values .vitals-value { font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
+.vitals-values .vitals-item-note { grid-column: 2; color: var(--text-muted); font-size: .78rem; }
+.overview .vitals-more { justify-self: start; margin-top: .5rem; }
+.vitals-unit-family { min-width: 0; padding: .75rem 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.vitals-unit-family h3 { font-size: .95rem; font-weight: var(--weight-semibold); }
+.vitals-unit-family dl { display: grid; gap: .35rem; margin: .4rem 0 0; }
+.vitals-unit-family dl > div { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); gap: .1rem .8rem; }
+.vitals-unit-family dt { color: var(--text-muted); font-size: .82rem; }
+.vitals-unit-family dd { margin: 0; font-size: .84rem; }
+.vitals-unit-family ul { margin: 0; padding: 0; list-style: none; }
+.overview .vitals-unit-family p { margin-top: .3rem; font-size: .84rem; }
+@media (max-width: 33rem) {
+  .vitals-values > li, .vitals-unit-family dl > div { grid-template-columns: minmax(0, 1fr); }
+  .vitals-values .vitals-item-note { grid-column: 1; }
+}
+
+/* Planned and recorded training, by week (EXT-22, HEALTH_RECORD_EXTENSIONS.md 7.3; sync_ui.js).
+   Plain text side by side, in the ordinary text colours: no ticks, crosses, progress bars,
+   ratios, streaks or per-day colours (P-1). A table on a wide card; on a narrow one a "Planned"
+   block, then a "Recorded" block. Notes for a missing plan or missing data are muted words. */
+.plan-comparison-status { margin-top: .5rem; color: var(--text-muted); font-size: .86rem; overflow-wrap: anywhere; }
+.plan-comparison-status:empty { margin: 0; }
+.plan-comparison-status[data-not-loaded] { color: var(--status-error); font-weight: var(--weight-semibold); }
+.plan-comparison-weeks { display: grid; gap: .9rem; min-width: 0; margin-top: .65rem; container-type: inline-size; }
+.plan-comparison-weeks:empty { margin: 0; }
+.plan-week { min-width: 0; padding-top: .8rem; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.overview .plan-week h3 { font-size: 1rem; font-weight: var(--weight-semibold); }
+.overview .plan-week-basis { margin-top: .25rem; color: var(--text-muted); font-size: .82rem; }
+.plan-week-table { display: none; width: 100%; margin-top: .45rem; border-collapse: collapse; table-layout: fixed; }
+.plan-week-table :is(th, td) {
+  padding: .45rem .75rem .45rem 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  font-size: .88rem;
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.plan-week-table thead th { color: var(--text-muted); font-size: .8rem; font-weight: var(--weight-semibold); }
+.plan-week-table tbody th { font-weight: var(--weight-regular); }
+.plan-week-table td { font-variant-numeric: tabular-nums; }
+.plan-week-blocks { display: grid; gap: .65rem; margin-top: .45rem; }
+.plan-week-block { min-width: 0; }
+.overview .plan-week-block h4 { margin: 0; color: var(--text-muted); font-size: .82rem; font-weight: var(--weight-semibold); }
+.overview .plan-week-block dl { display: grid; gap: .25rem; margin: .3rem 0 0; }
+.plan-week-block dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); gap: .1rem .8rem; font-size: .88rem; }
+.plan-week-block dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
+.overview .plan-week-block p { margin-top: .3rem; font-size: .88rem; }
+.overview :is(.plan-missing, .plan-none) { color: var(--text-muted); }
+.overview .plan-week-days { margin-top: .4rem; }
+.overview .plan-week-days > summary {
+  display: list-item;
+  width: fit-content;
+  min-height: 2.45rem;
+  padding: .6rem .2rem .3rem 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--accent-ink);
+  font-size: .86rem;
+  font-weight: var(--weight-semibold);
+}
+.overview .plan-week-days[open] > summary { border-bottom: 0; }
+.plan-week-days ul { display: grid; margin: .2rem 0 0; padding: 0; list-style: none; }
+.plan-week-days li { display: grid; gap: .1rem; min-width: 0; padding: .4rem 0; border-top: 1px solid var(--border); font-size: .84rem; }
+.plan-day-date { font-weight: var(--weight-semibold); }
+.plan-day-label { color: var(--text-muted); }
+@container (min-width: 36rem) {
+  .plan-week-table { display: table; }
+  .plan-week-blocks { display: none; }
+  .plan-week-plain .plan-week-blocks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem 1.5rem; }
+  .plan-week-days li { grid-template-columns: minmax(0, 8rem) minmax(0, 1fr) minmax(0, 1fr); gap: .1rem 1rem; }
 }

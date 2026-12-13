@@ -164,7 +164,7 @@ Amended 11 Dec 2026 (RESEARCH-11b, lead decisions):
 | `study_type[]` | PubMed publication types. `preprint` for preprint servers. `trial_registration` for trials. | "Indexed by PubMed as: systematic review" |
 | `population_tag` | MeSH check tags | "Animal study" badge |
 | `is_preprint`, `preprint_server`, `published_version` | bioRxiv API | **"Preprint: not peer reviewed"** |
-| `status` | PubMed, Crossref, OpenAlex `is_retracted` | Retracted and withdrawn items are hidden; "Corrected" and "Expression of concern" are shown as badges |
+| `status` | PubMed, Crossref, OpenAlex `is_retracted` | Retracted and withdrawn items are hidden from search, results, cards and answers; the Library list shows them, labelled, as a record of what was downloaded; "Corrected" and "Expression of concern" are shown as badges |
 | `journal_flags[]` | OpenAlex `is_in_doaj`, `is_suspected_hijacked` | "Journal flagged as possibly hijacked (OpenAlex)" |
 | `licence`, `rights_class` | Europe PMC, OpenAlex, bioRxiv | Item footer |
 | AI-extracted: population, sample size, design, follow-up, main finding, stated limitations | OpenRouter (section 6.4) | Labelled "Machine-extracted from the abstract, not reviewed" |

@@ -57,6 +57,12 @@ MAX_LABEL = 120
 MAX_STUDY_TYPES = 24
 MAX_TEXT_PARTS = 40
 MAX_LINKS = 200
+# RESEARCH-LIBRARY-DETAILS (migration 0009): display names in the source's order, and the
+# ClinicalTrials.gov lead sponsor. Display metadata only: not part of `content_sha256`.
+MAX_AUTHORS = 25
+MAX_AUTHOR = 200
+MAX_SPONSOR = 300
+DETAIL_FIELDS = frozenset({"authors", "sponsor"})
 TOPIC_KEY = re.compile(r"(?:exam|activity|goal|custom):[a-z0-9_]{1,64}")
 _DOI = re.compile(r"10\.[0-9]{4,9}/[\x21-\x7e]{1,250}")
 _DOI_PREFIX = re.compile(r"(?:https?://(?:dx\.)?doi\.org/|doi:\s*)", re.IGNORECASE)
@@ -233,6 +239,8 @@ class Item:
     is_open_access: bool | None = None
     trial_status: str | None = None
     trial_phase: str | None = None
+    authors: tuple[str, ...] = ()
+    sponsor: str | None = None
     texts: tuple[TextPart, ...] = ()
     links: tuple[Link, ...] = ()
     topics: frozenset[str] = frozenset()
@@ -278,6 +286,15 @@ class Item:
             raise InvalidItem("journal-flag-invalid")
         if not set(self.status_sources) <= set(STATUS_SOURCES):
             raise InvalidItem("status-source-invalid")
+        if len(self.authors) > MAX_AUTHORS or not all(
+            isinstance(name, str) and 0 < len(name) <= MAX_AUTHOR and "\x1f" not in name
+            for name in self.authors
+        ):
+            raise InvalidItem("authors-invalid")
+        if self.sponsor is not None and not (
+            isinstance(self.sponsor, str) and 0 < len(self.sponsor) <= MAX_SPONSOR
+        ):
+            raise InvalidItem("sponsor-invalid")
         if not all(isinstance(topic, str) and TOPIC_KEY.fullmatch(topic) for topic in self.topics):
             raise InvalidItem("topic-invalid")
         if len(self.texts) > MAX_TEXT_PARTS or len(self.links) > MAX_LINKS:
@@ -315,6 +332,30 @@ class Item:
         object.__setattr__(self, "rights_class", rights_class_for(self.kind, self.licence))
 
 
+def clean_authors(names: Iterable[object]) -> tuple[str, ...]:
+    """Display names in order: cleaned, empty ones dropped, each cut to MAX_AUTHOR characters
+    and at most MAX_AUTHORS kept (the page shows the first and "et al.")."""
+    kept: list[str] = []
+    for name in names:
+        try:
+            text = clean_text(name, 10 * MAX_AUTHOR)
+        except InvalidItem:
+            continue
+        if text:
+            kept.append(text[:MAX_AUTHOR].rstrip())
+        if len(kept) == MAX_AUTHORS:
+            break
+    return tuple(kept)
+
+
+def clean_sponsor(value: object) -> str | None:
+    try:
+        text = clean_text(value, 10 * MAX_SPONSOR)
+    except InvalidItem:
+        return None
+    return text[:MAX_SPONSOR].rstrip() if text else None
+
+
 def make_texts(parts: Iterable[tuple[str, str | None, str]]) -> tuple[TextPart, ...]:
     """Number (part, label, body) triples in order."""
     return tuple(
@@ -335,7 +376,7 @@ def _stored(item: Item, *, text_only: bool) -> dict:
         }
     values = {}
     for spec in dataclasses.fields(item):
-        if spec.name in {"topics", "texts", "links"}:
+        if spec.name in {"topics", "texts", "links"} or spec.name in DETAIL_FIELDS:
             continue
         value = getattr(item, spec.name)
         if isinstance(value, date):

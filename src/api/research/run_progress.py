@@ -55,6 +55,9 @@ from typing import Any
 #   enrich_done, enrich_total papers (or trials) checked so far / selected so far this run;
 #                             the total grows as each enricher picks its slice
 #   enrich_cap                the per-enricher limit used this run (0: the built-in maximum)
+# RESEARCH-LIBRARY-DETAILS (migration 0009):
+#   details_backfilled        papers stored earlier whose authors or trial sponsor were read
+#                             this run (the backfill; new downloads are not counted)
 RUN_PROGRESS_KEYS = (
     "requests", "fetched", "new_items", "changed_items", "retracted", "chunks_indexed",
     "summaries_written", "summaries_rejected", "sources_ok", "sources_failed", "spend_microusd",
@@ -64,24 +67,27 @@ RUN_PROGRESS_KEYS = (
     "windows_total", "download_bytes", "download_cap_bytes", "stage_seconds_sources",
     "stage_seconds_chunks", "stage_seconds_vectors", "stage_seconds_summaries",
     "ms_per_new_item", "ms_per_vector", "ms_per_summary",
-    "enrich_done", "enrich_total", "enrich_cap",
+    "enrich_done", "enrich_total", "enrich_cap", "details_backfilled",
 )  # fmt: skip
 
 # Progress codes the job reports at most once a second, within a step.
 BATCH_PROGRESS_CODES = (
-    "sources.batch", "sources.enrich", "chunks.batch", "index.batch", "summaries.item",
+    "sources.batch", "sources.enrich", "sources.details", "chunks.batch", "index.batch",
+    "summaries.item",
 )  # fmt: skip
 # A progress write (hook and run row) for a batch code waits this long after the last one.
 MIN_INTERVAL_SECONDS = 1.0
 
 # The step a run is in after each progress code, in the order the job runs them.
 STAGES = (
-    "starting", "sources", "enrich", "chunks", "vectors", "summaries", "intervals", "finishing",
+    "starting", "sources", "enrich", "details", "chunks", "vectors", "summaries", "intervals",
+    "finishing",
 )  # fmt: skip
 _STAGE_OF = {
     "run.start": "sources",
     "sources.batch": "sources",
     "sources.enrich": "enrich",
+    "sources.details": "details",
     "run.sources": "chunks",
     "chunks.batch": "chunks",
     "index.batch": "vectors",
