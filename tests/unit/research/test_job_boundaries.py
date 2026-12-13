@@ -516,6 +516,9 @@ class _RunStore:
     def enrich_cursors(self):  # RESEARCH-BATCH-2
         return {}
 
+    def details_cursors(self):  # RESEARCH-LIBRARY-DETAILS
+        return {}
+
     def purge_removed(self):
         self.calls.append("purge_removed")
         return {}
@@ -533,7 +536,7 @@ def _wired_job(tmp_path, calls: list[str], *, cancel: bool = False) -> job.Job:
     worker.store = _RunStore(calls)
     for name in ("_pubmed", "_ctgov", "_preprints", "_corrections"):
         setattr(worker, name, lambda *args, **kwargs: None)
-    for name in ("_enrich", "_link_versions", "_remove_hidden", "_chunk", "_index"):
+    for name in ("_enrich", "_details", "_link_versions", "_remove_hidden", "_chunk", "_index"):
         setattr(worker, name, lambda *args, step=name, **kwargs: calls.append(step))
     worker._summarise = lambda ai: calls.append("summaries")
 

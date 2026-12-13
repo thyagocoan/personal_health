@@ -232,3 +232,72 @@ details.ai-summary > summary:hover, details.ai-summary[open] > summary { backgro
 @media (max-width: 22rem) { .research-side .facts > div { grid-template-columns: minmax(0, 1fr); } }
 /* PIPELINE-VIEW: the research pipeline picture (health_ui.css .rp) in the library panel. */
 .library-picture { margin: .6rem 0 .8rem; }
+
+/* Tabs: Search and topics, Library list (RESEARCH-LIBRARY-LIST), as on the System page. */
+.research-tabs { display: flex; flex-wrap: wrap; gap: 3px; min-width: 0; margin: 0 0 1.25rem; padding: 3px; border-radius: .8rem; background: var(--surface-3); }
+.research-tabs[hidden], .research-panel[hidden] { display: none; }
+:where(.health-page) .research-tab {
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: .45rem .8rem;
+  border: 1px solid transparent;
+  border-radius: .62rem;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-weight: var(--weight-medium);
+}
+:where(.health-page) .research-tab:hover { background: var(--surface-2); color: var(--text); }
+:where(.health-page) .research-tab[aria-selected="true"] {
+  border-color: var(--border-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop), inset 0 -3px 0 var(--accent);
+  color: var(--text);
+  font-weight: var(--weight-semibold);
+}
+:where(.health-page) .research-tab:focus-visible { outline: .16rem solid var(--focus); outline-offset: .15rem; }
+@media (max-width: 30rem) { :where(.health-page) .research-tab { flex-grow: 1; padding: .4rem .55rem; font-size: .92rem; } }
+.research-panel { min-width: 0; }
+#panel-library { display: grid; gap: 1.25rem; }
+#catalogue-title:focus { outline-offset: .3rem; }
+
+/* The library list: a table on wide screens, one card per paper on narrow ones. */
+.catalogue form { margin-top: .75rem; }
+.catalogue-totals { margin-top: 1rem; }
+.catalogue-totals[hidden], .catalogue-table[hidden] { display: none; }
+.catalogue-totals h3 { font-size: 1rem; }
+.catalogue-count { margin-top: .35rem; font-weight: var(--weight-semibold); }
+.stage-totals > div { grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); }
+.stage-counts { display: flex; flex-wrap: wrap; gap: .15rem .9rem; margin: 0; padding: 0; list-style: none; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.catalogue-wrap { min-width: 0; margin-top: 1rem; overflow-x: auto; }
+.catalogue-table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.catalogue-table :is(th, td) { padding: .55rem .6rem; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.catalogue-table th { color: var(--text-muted); font-size: .8rem; font-weight: var(--weight-semibold); white-space: nowrap; }
+.catalogue-table td:first-child { min-width: 14rem; }
+.catalogue-table td:last-child { min-width: 13rem; }
+.catalogue-table .item-open { font-size: .95rem; }
+.catalogue-table .badges { margin-top: .3rem; }
+.catalogue-table .source-links { margin: .3rem 0 0; padding-left: 1rem; font-size: .82rem; }
+.responsible-line { display: block; }
+.pills { display: flex; flex-wrap: wrap; gap: .25rem; margin: 0; padding: 0; list-style: none; }
+.pills li { padding: .02rem .5rem; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: var(--surface); font-size: .78rem; font-weight: var(--weight-semibold); }
+/* Processing steps: plain for done, dashed for waiting, muted for steps that do not apply or
+   were not kept. No good or bad colours. */
+.chips { display: grid; gap: .2rem; margin: 0; padding: 0; list-style: none; }
+.chip { padding: .05rem .45rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); font-size: .8rem; line-height: 1.35; }
+.chip.wait { border-style: dashed; border-color: var(--border-control); }
+.chip.off { background: var(--surface-2); color: var(--text-muted); }
+#catalogue-more { justify-self: start; }
+#catalogue-not-stored { margin-top: 1rem; }
+@media (max-width: 60rem) {
+  .catalogue-table, .catalogue-table tbody, .catalogue-table tr, .catalogue-table td { display: block; width: 100%; }
+  .catalogue-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .catalogue-table tr { padding: .75rem 0; border-bottom: 1px solid var(--border); }
+  .catalogue-table td { padding: .2rem 0; border: 0; }
+  .catalogue-table td:is(:first-child, :last-child) { min-width: 0; }
+  .catalogue-table td:not(.catalogue-paper)::before { content: attr(data-label); display: block; color: var(--text-muted); font-size: .78rem; font-weight: var(--weight-semibold); }
+}
+@media (max-width: 30rem) { .stage-totals > div { grid-template-columns: minmax(0, 1fr); } }

@@ -170,8 +170,17 @@ TIMED_STAGES = ("sources", "chunks", "vectors", "summaries")
 # run's new papers and at least this many from its backlog (`max(new papers, slice)`).
 ENRICH_BACKLOG_SLICE = 100
 ENRICH_CODE = "sources.enrich"
+# RESEARCH-LIBRARY-DETAILS: the authors and sponsors backfill's own progress code.
+DETAILS_CODE = "sources.details"
 # The enrichers whose backlog is walked from a cursor kept in the run record.
 ENRICH_QUEUES = ("europepmc", "openalex", "ctgov")
+# RESEARCH-LIBRARY-DETAILS (migration 0009): papers stored before authors and sponsors were
+# recorded are read again a slice per run (`max_enrich_per_run` lowers it), through requests
+# the job already makes: PubMed efetch (200 a request), ClinicalTrials.gov by ID (100) and
+# OpenAlex by DOI (50) for papers with no PubMed record. Reported as `details_backfilled`.
+DETAILS_PER_RUN = 2_000
+# The sources whose records carry authors or a sponsor; what they give is saved on every store.
+DETAIL_SOURCES = frozenset({"pubmed", "biorxiv", "ctgov"})
 
 
 class JobError(Exception):
@@ -418,6 +427,12 @@ class Job:
         self.new_pmids: set[int] = set()
         self.enrich_cursor: dict[str, Any] = {}
         self._enrich_next: dict[str, Any] = {}
+        # RESEARCH-LIBRARY-DETAILS: papers whose authors or sponsor the backfill read this run,
+        # and the run's OpenAlex budget, shared by the enrichment and the backfill.
+        self.details_done = 0
+        self._openalex_budget: openalex.Budget | None = None
+        self.details_cursor: dict[str, Any] = {}
+        self._details_next: dict[str, Any] = {}
 
     # ------------------------------------------------------------------ helpers
 
@@ -696,6 +711,8 @@ class Job:
                 self.counts[source][f"conflict:{result.state}"] += 1
                 continue
             self.counts[source][f"items_{result.state}"] += 1
+            if source in DETAIL_SOURCES:
+                self.store.save_details(result.item_id, item.authors, item.sponsor, self._now())
             if result.flagged:
                 self.live["retractions_flagged"] += 1
             if result.state == "new":
@@ -1090,10 +1107,11 @@ class Job:
                             lambda item, e=enrichment: europepmc.apply(item, e),
                             europepmc.SOURCE_ID,
                         )
+                self.store.mark_enriched(stored.values(), europepmc.SOURCE_ID, self._now())
 
             self._enrich_batches("europepmc:enrich", pmids, europepmc.BATCH, europe)
         if openalex.SOURCE_ID in self.enabled and self._fetch_time_left():
-            budget = openalex.Budget()
+            budget = self._openalex()
             limit = self._enrich_limit(MAX_OPENALEX_DOIS)
             new = (
                 self.store.openalex_queue(since, limit, ids=sorted(self.new_dois))
@@ -1107,6 +1125,7 @@ class Job:
             def alex(batch: list[str]) -> bool:
                 result = openalex.lookup(client, batch, budget)
                 self._rejected(openalex.SOURCE_ID, result.rejected)
+                answered = []
                 for doi, item_ids in self.store.ids_by_doi(result.works).items():
                     for item_id in item_ids:
                         self._update_stored(
@@ -1114,6 +1133,8 @@ class Job:
                             lambda item, w=result.works[doi]: openalex.apply(item, w),
                             openalex.SOURCE_ID,
                         )
+                        answered.append(item_id)
+                self.store.mark_enriched(answered, openalex.SOURCE_ID, self._now())
                 if result.stopped is not None:
                     # The keyless budget ran out; the rest stays queued for the next run.
                     self.counts["openalex"][f"stopped:{result.stopped}"] += 1
@@ -1131,6 +1152,139 @@ class Job:
                 self._apply_crossref(crossref.updates_for(client, batch).notices)
 
             self._enrich_batches("crossref:updates", dois, crossref.DOI_BATCH, updates)
+
+    def _openalex(self) -> openalex.Budget:
+        if self._openalex_budget is None:
+            self._openalex_budget = openalex.Budget()
+        return self._openalex_budget
+
+    def _details(self, client: EgressClient) -> None:
+        """Authors and sponsors of papers stored before they were recorded (0009).
+
+        A slice per run (`DETAILS_PER_RUN`, or `max_enrich_per_run` when lower) per source, each
+        walked from its own cursor in the run record and wrapping round to its start, so one
+        failing batch never holds the head of a queue. A paper leaves its queue once the source
+        returns its record (`found` or `none_listed`); one it does not return is `not_found`
+        and asked again on later runs, at most `store.DETAILS_MAX_TRIES` times. This step is a
+        backfill: a failure, the run's download budget or the fetch time budget stops it with
+        a count in `counts["details"]`, never an error, so the run's outcome does not change.
+        """
+        limit = DETAILS_PER_RUN if self.max_enrich is None else min(
+            self.max_enrich, DETAILS_PER_RUN)  # fmt: skip
+        plan = (
+            ("pubmed", pubmed.SOURCE_ID, pubmed.EFETCH_BATCH, self._details_pubmed),
+            ("ctgov", ctgov.SOURCE_ID, ctgov.IDS_BATCH, self._details_ctgov),
+            ("openalex", openalex.SOURCE_ID, openalex.BATCH, self._details_openalex),
+        )
+        try:
+            for group, source, size, handle in plan:
+                if source not in self.enabled:
+                    continue
+                ids = self._details_select(group, limit)
+                for start in range(0, len(ids), size):
+                    if self.capped & RUN_CAP_CODES:
+                        return
+                    if self._elapsed_minutes() >= self.cfg.fetch_minutes:
+                        self.counts["details"]["stopped:fetch-time-budget"] += 1
+                        return
+                    batch = list(ids[start : start + size])
+                    # The cursor passes the batch whatever happens to it.
+                    self._details_next[group] = batch[-1]
+                    try:
+                        complete = handle(client, batch)
+                    except FetchError as error:
+                        if error.code in RUN_CAP_CODES:
+                            self.capped.add(error.code)
+                            return
+                        self.counts["details"][f"failed:{group}:{error.code}"] += 1
+                        break
+                    finally:
+                        self._progress(DETAILS_CODE, self._run_progress())
+                    if not complete:
+                        break
+        finally:
+            if self._openalex_budget is not None:
+                self.details_openalex = self._openalex_budget.snapshot()
+
+    def _details_select(self, group: str, limit: int) -> list[Any]:
+        """Up to `limit` identifiers from the group's cursor, wrapping round to its start."""
+        after = self.details_cursor.get(group)
+        self._details_next[group] = after
+        chosen = self.store.details_queue(group, limit, after=after)
+        if len(chosen) < limit and after is not None:
+            seen = set(chosen)
+            again = self.store.details_queue(group, limit, after=None)
+            chosen += [value for value in again if value not in seen][: limit - len(chosen)]
+        if not chosen:
+            self._details_next[group] = None
+        return chosen
+
+    def _clean_details_cursors(self, raw: Mapping[str, Any]) -> dict[str, Any]:
+        cursors: dict[str, Any] = {}
+        pmid = raw.get("pubmed")
+        if type(pmid) is int and pmid > 0:
+            cursors["pubmed"] = pmid
+        for name in ("openalex", "ctgov"):
+            value = raw.get(name)
+            if isinstance(value, str) and 0 < len(value) <= 300:
+                cursors[name] = value
+        return cursors
+
+    def _details_saved(self, group: str, item_id, authors, sponsor) -> None:
+        if self.store.save_details(item_id, authors, sponsor, self._now(), backfill=True):
+            self.details_done += 1
+            self.counts["details"][f"{group}_read"] += 1
+
+    def _details_missing(self, group: str, item_id) -> None:
+        if self.store.details_not_found(item_id):
+            self.counts["details"][f"{group}_not_found"] += 1
+
+    def _details_pubmed(self, client: EgressClient, pmids: list[int]) -> bool:
+        result = pubmed.fetch(client, pmids)
+        self._rejected(pubmed.SOURCE_ID, result.rejected)
+        found = {item.pmid: item for item in result.items}
+        for pmid, item_id in self.store.ids_by_pmid(pmids).items():
+            if pmid in found:
+                self._details_saved("pubmed", item_id, found[pmid].authors, None)
+            else:
+                self._details_missing("pubmed", item_id)
+        return True
+
+    def _details_ctgov(self, client: EgressClient, nct_ids: list[str]) -> bool:
+        result = ctgov.by_ids(client, nct_ids, processed_at=self._ctgov_stamp_for(client))
+        self._rejected(ctgov.SOURCE_ID, result.rejected)
+        found = {item.nct_id: item for item in result.items}
+        for nct, item_id in self.store.ids_by_nct(nct_ids).items():
+            if nct in found:
+                self._details_saved("ctgov", item_id, (), found[nct].sponsor)
+            else:
+                self._details_missing("ctgov", item_id)
+        return True
+
+    def _details_openalex(self, client: EgressClient, dois: list[str]) -> bool:
+        """False when the OpenAlex budget stopped the lookup: the DOIs not sent stay queued. A
+        DOI OpenAlex does not return (not indexed, or one it cannot be asked for) is
+        `not_found`, never "none listed"."""
+        result = openalex.lookup(client, dois, self._openalex(), select=openalex.SELECT_AUTHORS)
+        self._rejected(openalex.SOURCE_ID, result.rejected)
+        unsent = {
+            entry.identifier[4:]
+            for entry in result.rejected
+            if entry.identifier and entry.code == result.stopped
+        }
+        for doi, item_ids in self.store.ids_by_doi(dois).items():
+            if doi in unsent:
+                continue
+            work = result.works.get(doi)
+            for item_id in item_ids:
+                if work is not None:
+                    self._details_saved("openalex", item_id, work.authors, None)
+                else:
+                    self._details_missing("openalex", item_id)
+        if result.stopped is not None:
+            self.counts["details"][f"stopped:openalex:{result.stopped}"] += 1
+            return False
+        return True
 
     def _link_versions(self) -> None:
         for preprint_id, article_id in self.store.unlinked_preprints():
@@ -1186,7 +1340,7 @@ class Job:
                     self.counts["chunks"][f"failed:{error.code}"] += 1
                     skipped.append(item_id)
                     continue
-                self.store.replace_chunks(item_id, chunks)
+                self.store.replace_chunks(item_id, chunks, self._now())
                 self.counts["chunks"]["items"] += 1
                 self.counts["chunks"]["chunks"] += len(chunks)
             self._progress("chunks.batch", self._run_progress())
@@ -1503,6 +1657,7 @@ class Job:
             "enrich_done": self.enrich_done,
             "enrich_total": self.enrich_total,
             "enrich_cap": self.enrich_cap,
+            "details_backfilled": self.details_done,
         }
         seconds = {stage: self._stage_time(stage) for stage in TIMED_STAGES}
         for stage, spent in seconds.items():
@@ -1849,6 +2004,7 @@ class Job:
         )
         self._egress = client
         self.enrich_cursor = self._clean_cursors(self.store.enrich_cursors())
+        self.details_cursor = self._clean_details_cursors(self.store.details_cursors())
         self.windows_total = self._plan_windows(topic_set, cursors)
         with self._timed("sources"):
             self._pubmed(client, topic_set, cursors)
@@ -1856,6 +2012,7 @@ class Job:
             self._preprints(client, topic_set, cursors)
             self._corrections(client, cursors)
             self._enrich(client)
+            self._details(client)
             self._link_versions()
         for code in sorted(self.capped):
             self._notice(f"run limit reached: {code}; the next run continues from here")
@@ -1916,6 +2073,9 @@ class Job:
         # RESEARCH-BATCH-2: where each enrichment backlog continues next run (None: its start).
         cursor = {**self.enrich_cursor, **self._enrich_next}
         counts["enrich_cursor"] = {name: cursor.get(name) for name in ENRICH_QUEUES}
+        # RESEARCH-LIBRARY-DETAILS: where each details queue continues next run.
+        details = {**self.details_cursor, **self._details_next}
+        counts["details_cursor"] = {name: details.get(name) for name in store.DETAIL_GROUPS}
         # The evidence list's "paused" state (§5.6) reads this from the latest run record.
         counts["interval_state"] = {
             "enabled": self.cfg.ai.intervals.enabled,

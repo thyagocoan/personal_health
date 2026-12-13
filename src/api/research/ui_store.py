@@ -11,15 +11,20 @@ this database or any request.
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections.abc import Iterable, Mapping, Sequence
-from datetime import date, datetime, timedelta
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from typing import Any
 
+from psycopg import errors, sql
+from psycopg.rows import dict_row
+
 from .. import clinical_exams
-from . import ai_summary, embedding, index, run_progress, search, spend
-from .store import RUN_LOCK_KEY, Store
+from . import ai_summary, chunking, embedding, index, run_progress, search, spend
+from .store import RUN_LOCK_KEY, SUMMARISED_KINDS, Store
 
 NOTICE = (
     "Public research, not advice. These publications were found by an automatic daily search "
@@ -469,6 +474,641 @@ def library_runs(conn, *, now: datetime) -> dict[str, Any]:
             "counts": run_progress.clean_counts(final),
         }
     return {"current_run": current, "last_run": last}
+
+
+# ---------------------------------------------------------------------- library list
+# `GET /v1/research/library/items` (RESEARCH-LIBRARY-LIST): every stored record, one page at a
+# time, with its public metadata and where it is in the daily update's processing. Public
+# metadata and the owner's own hide and save marks only; nothing is sent anywhere.
+
+LIST_PAGE_SIZE = 50
+LIST_SORTS = ("added", "published", "title")
+# Where a record came from: the preprint server for preprints, else the source that stored it.
+LIST_ORIGINS = ("pubmed", "medrxiv", "biorxiv", "ctgov", "europepmc", "crossref", "openalex")
+# `flag`: retracted or withdrawn, hidden by the owner, or neither.
+LIST_FLAGS = ("retracted", "hidden", "none")
+# Each processing stage and the states a record can be in, in the page's order.
+LIST_STAGES: dict[str, tuple[str, ...]] = {
+    "downloaded": ("done", "no_text", "text_removed"),
+    "licence": ("checked", "waiting", "not_checked", "from_source", "not_applicable"),
+    "chunks": ("done", "waiting", "not_kept"),
+    "vectors": ("all", "some", "none", "no_chunks"),
+    "summary": (
+        "written", "refused", "waiting", "skipped", "no_abstract", "not_applicable", "not_kept",
+    ),
+    "searchable": ("yes", "no"),
+}  # fmt: skip
+LIST_KEYS = frozenset({
+    "source", "kind", "stage", "flag", "added_from", "added_to", "year_from", "year_to",
+    "title", "sort", "cursor", "limit",
+})  # fmt: skip
+LIST_TITLE_MAX = 200
+LIST_VALUE_MAX = 300
+LIST_YEARS = (1900, 2100)
+# job.ENRICH_LOOKBACK: Europe PMC and OpenAlex look only at papers first seen this recently.
+ENRICH_LOOKBACK_DAYS = 30
+# The exact totals get this long; past it they are an estimate from the query planner.
+LIST_TOTALS_TIMEOUT_MS = 2000
+# One page gets this long; past it the route answers 503 `list_timeout` (a stage filter reads
+# every record, so a slow PC or a very large library could take longer).
+LIST_PAGE_TIMEOUT_MS = 5000
+# There is no trigram or full-text index on titles: the title filter is a substring match
+# (ILIKE) over at most LIST_TITLE_MAX characters.
+LIST_TITLE_MATCH = "substring"
+# What the library does not store per record, so the page can say so (none since 0009: a
+# value missing for one record is null there, for papers stored or checked before 0009).
+LIST_NOT_STORED: tuple[str, ...] = ()
+# `<sort>.<item_id>`: the sort the page was read in and the last record shown.
+_LIST_CURSOR = re.compile(
+    r"(added|published|title)\.([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"
+)
+_LIST_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+_LIST_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+
+
+class ListTimeout(Exception):
+    """The page did not finish within LIST_PAGE_TIMEOUT_MS."""
+
+
+class ListQueryError(ValueError):
+    """A refused library-list query; `code` is a fixed code for the 422 body."""
+
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
+
+
+@dataclass(frozen=True)
+class ListQuery:
+    source: str | None = None
+    kind: str | None = None
+    stage: tuple[str, str] | None = None
+    flag: str | None = None
+    added_from: date | None = None
+    added_to: date | None = None
+    year_from: int | None = None
+    year_to: int | None = None
+    title: str | None = None
+    sort: str = "added"
+    after: uuid.UUID | None = None
+    limit: int = LIST_PAGE_SIZE
+
+    def echo(self) -> dict[str, Any]:
+        """The filters as applied, in the request's names (null when not set)."""
+        return {
+            "source": self.source,
+            "kind": self.kind,
+            "stage": None if self.stage is None else ":".join(self.stage),
+            "flag": self.flag,
+            "added_from": _iso(self.added_from),
+            "added_to": _iso(self.added_to),
+            "year_from": self.year_from,
+            "year_to": self.year_to,
+            "title": self.title,
+        }
+
+
+def _list_day(raw: str, code: str) -> date:
+    if _LIST_DAY.fullmatch(raw) is None:
+        raise ListQueryError(code)
+    try:
+        day = date.fromisoformat(raw)
+    except ValueError:
+        raise ListQueryError(code) from None
+    if not LIST_YEARS[0] <= day.year <= LIST_YEARS[1]:
+        raise ListQueryError(code)
+    return day
+
+
+def _list_year(raw: str) -> int:
+    if not (raw.isascii() and raw.isdecimal() and len(raw) == 4):
+        raise ListQueryError("year-invalid")
+    year = int(raw)
+    if not LIST_YEARS[0] <= year <= LIST_YEARS[1]:
+        raise ListQueryError("year-invalid")
+    return year
+
+
+def parse_list_query(pairs: Iterable[tuple[str, str]]) -> ListQuery:
+    """The query string of `GET /v1/research/library/items` as a `ListQuery`.
+
+    Every key at most once and only from `LIST_KEYS` (else `query-unknown-key`); an empty value
+    is the same as leaving the key out. Raises `ListQueryError` with a fixed code.
+    """
+    values: dict[str, str] = {}
+    for key, value in pairs:
+        if key not in LIST_KEYS or key in values:
+            raise ListQueryError("query-unknown-key")
+        values[key] = value
+    found = {key: value.strip() for key, value in values.items() if value.strip()}
+    for key, value in found.items():
+        if len(value) > LIST_VALUE_MAX:
+            raise ListQueryError(f"{key.split('_')[0]}-invalid")
+    options: dict[str, Any] = {}
+    if "source" in found:
+        if found["source"] not in LIST_ORIGINS:
+            raise ListQueryError("source-invalid")
+        options["source"] = found["source"]
+    if "kind" in found:
+        if found["kind"] not in ITEM_KINDS:
+            raise ListQueryError("kind-invalid")
+        options["kind"] = found["kind"]
+    if "stage" in found:
+        stage, _, state = found["stage"].partition(":")
+        if state not in LIST_STAGES.get(stage, ()):
+            raise ListQueryError("stage-invalid")
+        options["stage"] = (stage, state)
+    if "flag" in found:
+        if found["flag"] not in LIST_FLAGS:
+            raise ListQueryError("flag-invalid")
+        options["flag"] = found["flag"]
+    for name in ("added_from", "added_to"):
+        if name in found:
+            options[name] = _list_day(found[name], "added-invalid")
+    if (
+        options.get("added_from")
+        and options.get("added_to")
+        and (options["added_from"] > options["added_to"])
+    ):
+        raise ListQueryError("added-invalid")
+    for name in ("year_from", "year_to"):
+        if name in found:
+            options[name] = _list_year(found[name])
+    if (
+        options.get("year_from")
+        and options.get("year_to")
+        and (options["year_from"] > options["year_to"])
+    ):
+        raise ListQueryError("year-invalid")
+    if "title" in found:
+        title = " ".join(found["title"].split())
+        if len(title) > LIST_TITLE_MAX or _LIST_CONTROL.search(title):
+            raise ListQueryError("title-invalid")
+        options["title"] = title
+    sort = found.get("sort", "added")
+    if sort not in LIST_SORTS:
+        raise ListQueryError("sort-invalid")
+    options["sort"] = sort
+    if "cursor" in found:
+        match = _LIST_CURSOR.fullmatch(found["cursor"])
+        if match is None or match.group(1) != sort:
+            raise ListQueryError("cursor-invalid")
+        options["after"] = uuid.UUID(match.group(2))
+    if "limit" in found:
+        raw = found["limit"]
+        if not (raw.isascii() and raw.isdecimal() and len(raw) <= 2) or not (
+            1 <= int(raw) <= LIST_PAGE_SIZE
+        ):
+            raise ListQueryError("limit-invalid")
+        options["limit"] = int(raw)
+    return ListQuery(**options)
+
+
+# Constant statements only: the pieces below are fixed text composed with psycopg.sql, and every
+# value is a bound parameter. `b` is one record with its chunk counts, the newest summary of its
+# current version, whether it has text and an abstract, and the owner's mark.
+_LIST_COLUMNS = sql.SQL(
+    "SELECT i.item_id, i.kind, i.title, i.journal, i.preprint_server, i.source_id, i.pmid,"
+    " i.pmcid, i.doi, i.nct_id, i.published_date, i.first_seen_at, i.last_seen_at,"
+    " i.study_type, i.rights_class, i.licence, i.is_open_access, i.status, i.status_sources,"
+    " i.population_tag, i.journal_flags, i.published_version_key, i.trial_status,"
+    " i.trial_phase, i.authors, i.sponsor, i.details_at, i.details_state, i.licence_checked_by,"
+    " i.licence_checked_at, i.chunked_at, om.mark, COALESCE(cs.chunks, 0) AS chunks,"
+    " COALESCE(cs.vectors, 0) AS vectors, COALESCE(cs.vectors_local, 0) AS vectors_local,"
+    " COALESCE(cs.vectors_hosted, 0) AS vectors_hosted, cs.vectorised_at, ss.state AS summary_row,"
+    " ss.created_at AS summary_at, ss.model AS summary_model,"
+)
+# Vectors by where they were made, and when the newest was written (0009).
+_CHUNK_ORIGINS = sql.SQL(
+    " count(*) FILTER (WHERE c.indexed_build IS NOT NULL AND c.vector_origin = 'local')"
+    " AS vectors_local,"
+    " count(*) FILTER (WHERE c.indexed_build IS NOT NULL AND c.vector_origin = 'hosted')"
+    " AS vectors_hosted,"
+    " max(c.vectorised_at) FILTER (WHERE c.indexed_build IS NOT NULL) AS vectorised_at"
+)
+# For the few rows of one page: the reads run per row, through each table's index.
+_LIST_BASE_ROWS = (
+    _LIST_COLUMNS
+    + sql.SQL(
+        " tx.has_text, tx.has_abstract"
+        " FROM research.item i LEFT JOIN research.owner_mark om ON om.item_id = i.item_id"
+        " CROSS JOIN LATERAL (SELECT count(*) AS chunks, count(c.indexed_build) AS vectors,"
+    )
+    + _CHUNK_ORIGINS
+    + sql.SQL(
+        " FROM research.chunk c WHERE c.item_id = i.item_id"
+        " AND c.chunking_version = %(chunking)s) cs"
+        " LEFT JOIN LATERAL (SELECT s.state, s.created_at, s.model FROM research.ai_summary s"
+        " WHERE s.item_id = i.item_id AND s.content_sha256 = i.content_sha256"
+        " ORDER BY (s.state = 'passed') DESC, s.created_at DESC, s.model LIMIT 1) ss ON true"
+        " CROSS JOIN LATERAL (SELECT count(*) > 0 AS has_text,"
+        " COALESCE(bool_or(t.part = 'abstract'), false) AS has_abstract"
+        " FROM research.item_text t WHERE t.item_id = i.item_id) tx"
+    )
+)
+# For every record (a stage filter or the totals): each table is read once and joined by hash.
+_LIST_BASE_ALL = (
+    _LIST_COLUMNS
+    + sql.SQL(
+        " tx.item_id IS NOT NULL AS has_text, COALESCE(tx.has_abstract, false) AS has_abstract"
+        " FROM research.item i LEFT JOIN research.owner_mark om ON om.item_id = i.item_id"
+        " LEFT JOIN (SELECT c.item_id, count(*) AS chunks, count(c.indexed_build) AS vectors,"
+    )
+    + _CHUNK_ORIGINS
+    + sql.SQL(
+        " FROM research.chunk c WHERE c.chunking_version = %(chunking)s GROUP BY c.item_id) cs"
+        " ON cs.item_id = i.item_id"
+        " LEFT JOIN (SELECT DISTINCT ON (s.item_id, s.content_sha256) s.item_id, s.content_sha256,"
+        " s.state, s.created_at, s.model FROM research.ai_summary s ORDER BY s.item_id,"
+        " s.content_sha256, (s.state = 'passed') DESC, s.created_at DESC, s.model) ss"
+        " ON ss.item_id = i.item_id AND ss.content_sha256 = i.content_sha256"
+        " LEFT JOIN (SELECT t.item_id, bool_or(t.part = 'abstract') AS has_abstract"
+        " FROM research.item_text t GROUP BY t.item_id) tx ON tx.item_id = i.item_id"
+    )
+)
+# Each stage's state, worked out the way the daily job decides what to do next (store.py
+# queues): the licence queue (`europepmc_queue`, `openalex_queue`), the chunk queue
+# (`items_to_chunk`), the summary queue (`_QUEUE_FROM`) and the search filter (index.py).
+_LIST_STATES = sql.SQL(
+    "SELECT b.*,"
+    " CASE WHEN b.has_text THEN 'done' WHEN b.status = ANY(%(removed)s) THEN 'text_removed'"
+    " ELSE 'no_text' END AS downloaded_state,"
+    " CASE WHEN b.kind = 'trial' THEN 'not_applicable'"
+    " WHEN b.kind = 'preprint' THEN 'from_source'"
+    " WHEN b.is_open_access IS NOT NULL OR b.licence IS NOT NULL"
+    " OR cardinality(b.licence_checked_by) > 0 THEN 'checked'"
+    " WHEN b.status = ANY(%(searchable)s) AND b.first_seen_at >= %(enrich_since)s"
+    " THEN 'waiting' ELSE 'not_checked' END AS licence_state,"
+    " CASE WHEN b.chunks > 0 THEN 'done'"
+    " WHEN b.status = ANY(%(removed)s) OR b.mark = 'hidden' THEN 'not_kept'"
+    " ELSE 'waiting' END AS chunks_state,"
+    " CASE WHEN b.chunks = 0 THEN 'no_chunks' WHEN b.vectors = b.chunks THEN 'all'"
+    " WHEN b.vectors > 0 THEN 'some' ELSE 'none' END AS vectors_state,"
+    " CASE WHEN b.summary_row = 'passed' THEN 'written'"
+    " WHEN b.summary_row = 'rejected' THEN 'refused'"
+    " WHEN b.kind <> ALL(%(summarised)s) THEN 'not_applicable'"
+    " WHEN b.status = ANY(%(removed)s) THEN 'not_kept'"
+    " WHEN NOT b.has_abstract THEN 'no_abstract'"
+    " WHEN b.mark = 'hidden' OR %(ai_skip)s::text IS NOT NULL THEN 'skipped'"
+    " ELSE 'waiting' END AS summary_state,"
+    " CASE WHEN b.status = ANY(%(removed)s) THEN b.status WHEN b.mark = 'hidden' THEN 'hidden'"
+    " WHEN b.chunks = 0 THEN 'not_chunked' WHEN b.vectors = 0 THEN 'not_vectorised'"
+    " END AS search_reason"
+)
+_LIST_SEARCHABLE = sql.SQL("CASE WHEN d.search_reason IS NULL THEN 'yes' ELSE 'no' END")
+# Item filters over `i` (research.item) and `om` (its owner mark).
+_LIST_FILTERS = {
+    "source": sql.SQL("COALESCE(i.preprint_server, i.source_id) = %(source)s"),
+    "kind": sql.SQL("i.kind = %(kind)s"),
+    "flag:retracted": sql.SQL("i.status = ANY(%(removed)s)"),
+    "flag:hidden": sql.SQL("om.mark = 'hidden'"),
+    "flag:none": sql.SQL("i.status <> ALL(%(removed)s) AND om.mark IS DISTINCT FROM 'hidden'"),
+    "added_from": sql.SQL("i.first_seen_at >= %(added_from)s"),
+    "added_to": sql.SQL("i.first_seen_at < %(added_until)s"),
+    "year_from": sql.SQL("i.published_date >= %(published_from)s"),
+    "year_to": sql.SQL("i.published_date < %(published_until)s"),
+    "title": sql.SQL("i.title ILIKE %(title)s ESCAPE '\\'"),
+}
+# Sort keys and keyset conditions over a row alias `{a}`; the cursor names the last row shown,
+# and its key is read back from research.item, so no title or date travels in the cursor.
+_LIST_ORDER = {
+    "added": sql.SQL("{a}.first_seen_at DESC, {a}.item_id DESC"),
+    "published": sql.SQL("COALESCE({a}.published_date, '-infinity'::date) DESC, {a}.item_id DESC"),
+    "title": sql.SQL("lower({a}.title), {a}.item_id"),
+}
+_LIST_AFTER = {
+    "added": sql.SQL(
+        "({a}.first_seen_at, {a}.item_id) < (SELECT k.first_seen_at, k.item_id"
+        " FROM research.item k WHERE k.item_id = %(after)s)"
+    ),
+    "published": sql.SQL(
+        "(COALESCE({a}.published_date, '-infinity'::date), {a}.item_id) <"
+        " (SELECT COALESCE(k.published_date, '-infinity'::date), k.item_id"
+        " FROM research.item k WHERE k.item_id = %(after)s)"
+    ),
+    "title": sql.SQL(
+        "(lower({a}.title), {a}.item_id) > (SELECT lower(k.title), k.item_id"
+        " FROM research.item k WHERE k.item_id = %(after)s)"
+    ),
+}
+# One pass over the staged rows, one count per stage and state (GROUPING SETS).
+_LIST_TOTALS = sql.SQL(
+    "SELECT d.downloaded_state, d.licence_state, d.chunks_state, d.vectors_state,"
+    " d.summary_state, {searchable}, count(*) FROM ({staged}) d{where}"
+    " GROUP BY GROUPING SETS ((d.downloaded_state), (d.licence_state), (d.chunks_state),"
+    " (d.vectors_state), (d.summary_state), ({searchable}))"
+)
+
+
+def _like(text: str) -> str:
+    escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return "%" + escaped + "%"
+
+
+def _list_conditions(query: ListQuery) -> list[sql.Composable]:
+    parts: list[sql.Composable] = []
+    for name in ("source", "kind", "added_from", "added_to", "year_from", "year_to", "title"):
+        if getattr(query, name) is not None:
+            parts.append(_LIST_FILTERS[name])
+    if query.flag is not None:
+        parts.append(_LIST_FILTERS["flag:" + query.flag])
+    return parts
+
+
+def _where(parts: Sequence[sql.Composable]) -> sql.Composable:
+    if not parts:
+        return sql.SQL("")
+    return sql.SQL(" WHERE ") + sql.SQL(" AND ").join(parts)
+
+
+def _list_where(query: ListQuery) -> sql.Composable:
+    return _where(_list_conditions(query))
+
+
+def _list_stage(query: ListQuery) -> sql.Composable | None:
+    """`d.<stage>_state = %(stage_state)s`, or None without a stage filter."""
+    if query.stage is None:
+        return None
+    stage = query.stage[0]
+    column = (
+        _LIST_SEARCHABLE
+        if stage == "searchable"
+        else sql.SQL("d.{}").format(sql.Identifier(stage + "_state"))
+    )
+    return column + sql.SQL(" = %(stage_state)s")
+
+
+def _list_staged(where: sql.Composable, *, rows: bool = False) -> sql.Composable:
+    base = _LIST_BASE_ROWS if rows else _LIST_BASE_ALL
+    return _LIST_STATES + sql.SQL(" FROM (") + base + where + sql.SQL(") b")
+
+
+def _list_params(query: ListQuery, *, now: datetime, ai_skip: str | None) -> dict[str, Any]:
+    def midnight(day: date) -> datetime:
+        return datetime.combine(day, time(), tzinfo=UTC)
+
+    return {
+        "chunking": chunking.CHUNKING_VERSION,
+        "searchable": list(index.SEARCHABLE_STATUSES),
+        "removed": list(index.REMOVED_STATUSES),
+        "summarised": list(SUMMARISED_KINDS),
+        "enrich_since": now - timedelta(days=ENRICH_LOOKBACK_DAYS),
+        "ai_skip": ai_skip,
+        "source": query.source,
+        "kind": query.kind,
+        "added_from": midnight(query.added_from) if query.added_from else None,
+        "added_until": (midnight(query.added_to + timedelta(days=1)) if query.added_to else None),
+        "published_from": date(query.year_from, 1, 1) if query.year_from else None,
+        "published_until": date(query.year_to + 1, 1, 1) if query.year_to else None,
+        "title": _like(query.title) if query.title else None,
+        "stage_state": query.stage[1] if query.stage else None,
+        "after": query.after,
+        # One more than shown, to know whether another page follows.
+        "limit": query.limit + 1,
+    }
+
+
+def _list_page_sql(query: ListQuery) -> sql.Composable:
+    def order(alias: str) -> sql.Composable:
+        return _LIST_ORDER[query.sort].format(a=sql.Identifier(alias))
+
+    def after(alias: str) -> list[sql.Composable]:
+        if query.after is None:
+            return []
+        return [_LIST_AFTER[query.sort].format(a=sql.Identifier(alias))]
+
+    head = sql.SQL("SELECT d.*, ") + _LIST_SEARCHABLE + sql.SQL(" AS searchable_state FROM (")
+    stage = _list_stage(query)
+    if stage is None:
+        # Without a stage filter the page is chosen from research.item alone, and the chunk
+        # and summary reads run for the rows shown only.
+        page = (
+            sql.SQL("SELECT i.item_id FROM research.item i LEFT JOIN research.owner_mark om"
+                    " ON om.item_id = i.item_id")
+            + _where(_list_conditions(query) + after("i"))
+            + sql.SQL(" ORDER BY ") + order("i") + sql.SQL(" LIMIT %(limit)s")
+        )  # fmt: skip
+        staged = _list_staged(sql.SQL(" WHERE i.item_id IN (") + page + sql.SQL(")"), rows=True)
+        return head + staged + sql.SQL(") d ORDER BY ") + order("d")
+    return (
+        head + _list_staged(_list_where(query)) + sql.SQL(") d")
+        + _where([stage, *after("d")])
+        + sql.SQL(" ORDER BY ") + order("d") + sql.SQL(" LIMIT %(limit)s")
+    )  # fmt: skip
+
+
+def _list_totals_sql(query: ListQuery) -> tuple[sql.Composable, sql.Composable]:
+    """The per-stage counts, and the statement the planner estimates when they take too long."""
+    staged = _list_staged(_list_where(query))
+    stage = _list_stage(query)
+    where = sql.SQL("") if stage is None else sql.SQL(" WHERE ") + stage
+    counts = _LIST_TOTALS.format(staged=staged, searchable=_LIST_SEARCHABLE, where=where)
+    estimate = sql.SQL("SELECT 1 FROM (") + staged + sql.SQL(") d") + where
+    return counts, estimate
+
+
+def _list_ai(conn) -> tuple[str | None, str | None]:
+    """`(skip, paused)` for summaries from the newest finished run (`counts["ai_state"]`).
+
+    `skip`: `no_key` or `ai_off` when the job would not write summaries at all; `paused`: why
+    waiting summaries are held (the status card's words), else None.
+    """
+    row = conn.execute(
+        "SELECT counts -> 'ai_state' FROM research.fetch_run WHERE finished_at IS NOT NULL"
+        " ORDER BY run_id DESC LIMIT 1"
+    ).fetchone()
+    ai_state = row[0] if row is not None else None
+    if not isinstance(ai_state, Mapping):
+        return None, None
+    if ai_state.get("enabled") is False:
+        return "ai_off", None
+    code = ai_state.get("paused")
+    if not isinstance(code, str) or not code:
+        return None, None
+    if code.startswith(("job-key-", "lab-key-")) or code == "key-missing":
+        return "no_key", None
+    if code == "ai-disabled":
+        return "ai_off", None
+    return None, PAUSED_REASONS.get(code, "provider_down")
+
+
+def _list_totals(conn, query: ListQuery, params: Mapping[str, Any]) -> dict[str, Any]:
+    """Exact counts per stage and state, or, past `LIST_TOTALS_TIMEOUT_MS`, the planner's
+    estimate of the number of records with `exact: false` and no stage counts. Runs in a
+    savepoint of the caller's transaction, so a cancelled count leaves the page read intact."""
+    counts, estimate = _list_totals_sql(query)
+    try:
+        with conn.transaction():
+            conn.execute(
+                "SELECT set_config('statement_timeout', %s, true)", (str(LIST_TOTALS_TIMEOUT_MS),)
+            )
+            rows = conn.execute(counts, params).fetchall()
+    except errors.QueryCanceled:
+        plan = conn.execute(sql.SQL("EXPLAIN (FORMAT JSON) ") + estimate, params).fetchone()[0]
+        try:
+            rows_estimate = max(0, int(plan[0]["Plan"]["Plan Rows"]))
+        except (KeyError, IndexError, TypeError, ValueError):
+            rows_estimate = None
+        return {"items": rows_estimate, "exact": False, "stages": None}
+    stages = {stage: dict.fromkeys(states, 0) for stage, states in LIST_STAGES.items()}
+    for *states, number in rows:
+        # One grouping set per stage: exactly that stage's column is set in each row.
+        for stage, state in zip(LIST_STAGES, states, strict=True):
+            if state is not None and state in stages[stage]:
+                stages[stage][state] = int(number)
+    return {"items": sum(stages["downloaded"].values()), "exact": True, "stages": stages}
+
+
+def _list_item(row: Mapping[str, Any], skip: str | None, paused: str | None) -> dict[str, Any]:
+    status, mark = row["status"], row["mark"]
+    removed = status in index.REMOVED_STATUSES
+    chunks, vectors = int(row["chunks"]), int(row["vectors"])
+    summary_state = row["summary_state"]
+    if summary_state == "skipped":
+        summary_reason = "hidden" if mark == "hidden" else skip
+    elif summary_state == "waiting":
+        summary_reason = paused
+    elif summary_state == "not_kept":
+        summary_reason = status
+    else:
+        summary_reason = None
+    written = summary_state in ("written", "refused")
+    authors = tuple(row["authors"] or ())
+    read = row["details_at"] is not None
+    checked_by = sorted(row["licence_checked_by"] or ())
+    local, hosted = int(row["vectors_local"]), int(row["vectors_hosted"])
+    return {
+        "item_id": str(row["item_id"]),
+        "title": row["title"],
+        "kind": row["kind"],
+        "is_preprint": row["kind"] == "preprint",
+        "source": {
+            "origin": row["preprint_server"] or row["source_id"],
+            "pmid": row["pmid"],
+            "pmcid": row["pmcid"],
+            "doi": row["doi"],
+            "nct_id": row["nct_id"],
+            "links": search.links_for(row["pmid"], row["pmcid"], row["doi"], row["nct_id"]),
+        },
+        # Authors and the sponsor as the source gave them (0009). `details_state`: found,
+        # none_listed (the record lists none: `authors` []), not_found (the source did not
+        # return the record) or null (not asked yet); `authors` is null unless the record came.
+        "responsible": {
+            "authors": list(authors) if read else None,
+            "author_count": len(authors) if read else None,
+            "journal": row["journal"],
+            "preprint_server": row["preprint_server"],
+            "sponsor": row["sponsor"],
+            "details_state": row["details_state"],
+            "details_at": _iso(row["details_at"]),
+        },
+        "published_date": _iso(row["published_date"]),
+        "added_at": _iso(row["first_seen_at"]),
+        "study_type": list(row["study_type"] or ()),
+        "rights_class": row["rights_class"],
+        "licence": row["licence"],
+        "is_open_access": row["is_open_access"],
+        "status": status,
+        "status_sources": sorted(row["status_sources"] or ()),
+        "population_tag": row["population_tag"],
+        "journal_flags": list(row["journal_flags"] or ()),
+        "published_version_key": row["published_version_key"],
+        "trial_status": row["trial_status"],
+        "trial_phase": row["trial_phase"],
+        "review": search.REVIEW_LABEL,
+        "mark": mark,
+        "hidden": mark == "hidden",
+        "processing": {
+            "downloaded": {
+                "state": row["downloaded_state"],
+                "at": _iso(row["first_seen_at"]),
+                "last_seen_at": _iso(row["last_seen_at"]),
+            },
+            "licence": {
+                "state": row["licence_state"],
+                "licence": row["licence"],
+                "is_open_access": row["is_open_access"],
+                # Who answered and when, recorded since 0009; null for earlier checks.
+                "by": list(checked_by) or None,
+                "at": _iso(row["licence_checked_at"]),
+            },
+            "chunks": {
+                "state": row["chunks_state"],
+                "reason": (status if removed else "hidden")
+                if row["chunks_state"] == "not_kept" else None,
+                "count": chunks,
+                "at": _iso(row["chunked_at"]) if chunks else None,
+            },
+            "vectors": {
+                "state": row["vectors_state"],
+                "vectorised": vectors,
+                "chunks": chunks,
+                # Vectors written before 0009 have no recorded origin.
+                "origin": {
+                    "local": local,
+                    "hosted": hosted,
+                    "not_recorded": max(0, vectors - local - hosted),
+                },
+                "at": _iso(row["vectorised_at"]),
+            },
+            "summary": {
+                "state": summary_state,
+                "reason": summary_reason,
+                "at": _iso(row["summary_at"]) if written else None,
+                "model": row["summary_model"] if written else None,
+            },
+            "searchable": {
+                "state": row["searchable_state"],
+                "reason": row["search_reason"],
+            },
+        },
+    }  # fmt: skip
+
+
+def library_items(
+    conn, query: ListQuery, *, now: datetime, with_totals: bool = True
+) -> dict[str, Any]:
+    """One page of the library list (RESEARCH-LIBRARY-LIST) and, on the first page, the
+    per-stage totals for the filter (`totals` null on later pages or without `with_totals`).
+    Raises `ListQueryError("cursor-stale")` when the cursor names a record no longer stored."""
+    # One read-only snapshot for the page and its totals. JIT is off: compiling these
+    # statements costs seconds and saves nothing at this size.
+    with conn.transaction():
+        conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        conn.execute("SELECT set_config('jit', 'off', true)")
+        if query.after is not None:
+            found = conn.execute(
+                "SELECT 1 FROM research.item WHERE item_id = %s", (query.after,)
+            ).fetchone()
+            if found is None:
+                raise ListQueryError("cursor-stale")
+        skip, paused = _list_ai(conn)
+        params = _list_params(query, now=now, ai_skip=skip)
+        conn.execute(
+            "SELECT set_config('statement_timeout', %s, true)", (str(LIST_PAGE_TIMEOUT_MS),)
+        )
+        try:
+            with conn.cursor(row_factory=dict_row) as cursor:
+                rows = cursor.execute(_list_page_sql(query), params).fetchall()
+        except errors.QueryCanceled:
+            raise ListTimeout from None
+        first = query.after is None and with_totals
+        totals = _list_totals(conn, query, params) if first else None
+    more = len(rows) > query.limit
+    rows = rows[: query.limit]
+    next_cursor = f"{query.sort}.{rows[-1]['item_id']}" if more and rows else None
+    return {
+        "sort": query.sort,
+        "filters": query.echo(),
+        "page_size": query.limit,
+        "items": [_list_item(row, skip, paused) for row in rows],
+        "next_cursor": next_cursor,
+        "totals": totals,
+        "summaries": {"skip": skip, "paused": paused},
+        "title_match": LIST_TITLE_MATCH,
+        "added_dates": "utc",
+        "not_stored": list(LIST_NOT_STORED),
+    }
 
 
 # ---------------------------------------------------------------------- topics

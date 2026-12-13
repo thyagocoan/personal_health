@@ -70,6 +70,12 @@
         <p id="setup-text">Research is not set up yet on this PC. Nothing has been downloaded, and this page sends nothing off this PC.</p>
       </section>
 
+      <div class="research-tabs" id="research-tabs" role="tablist" aria-label="Research" hidden>
+        <button type="button" class="research-tab" role="tab" id="tab-search" aria-selected="true" aria-controls="panel-search">Search and topics</button>
+        <button type="button" class="research-tab" role="tab" id="tab-library" aria-selected="false" aria-controls="panel-library" tabindex="-1">Library list</button>
+      </div>
+
+      <div class="research-panel" id="panel-search" role="tabpanel" aria-labelledby="tab-search">
       <div class="research-layout" id="research-layout" hidden>
         <div class="research-main">
           <section class="health-card" aria-labelledby="search-title">
@@ -261,6 +267,117 @@
             <p class="feedback" id="status-refresh-status" role="status"></p>
           </section>
         </div>
+      </div>
+      </div>
+
+      <div class="research-panel" id="panel-library" role="tabpanel" aria-labelledby="tab-library" hidden>
+        <section class="health-card catalogue" id="catalogue-panel" aria-labelledby="catalogue-title">
+          <h2 id="catalogue-title" tabindex="-1">Every paper in the library</h2>
+          <p class="hint">Each public record the daily update has downloaded, newest first, with its source and how far it has been processed. Nothing here was chosen for your results or checked for quality or relevance. Open a title to read the paper.</p>
+          <form id="catalogue-form" novalidate>
+            <fieldset class="filters">
+              <legend>Filters</legend>
+              <div class="filter-fields">
+                <div class="field">
+                  <label for="catalogue-title-filter">Title contains</label>
+                  <input id="catalogue-title-filter" type="search" name="title" maxlength="200" autocomplete="off" spellcheck="false">
+                </div>
+                <div class="field">
+                  <label for="catalogue-source">Source</label>
+                  <select id="catalogue-source" name="source">
+                    <option value="">Any</option>
+                    <option value="pubmed">PubMed</option>
+                    <option value="medrxiv">medRxiv</option>
+                    <option value="biorxiv">bioRxiv</option>
+                    <option value="ctgov">ClinicalTrials.gov</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="catalogue-kind">Kind</label>
+                  <select id="catalogue-kind" name="kind">
+                    <option value="">Any</option>
+                    <option value="article">Journal article</option>
+                    <option value="preprint">Preprint</option>
+                    <option value="trial">Trial registration</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="catalogue-stage">Processing</label>
+                  <select id="catalogue-stage" name="stage">
+                    <option value="">Any</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="catalogue-flag">Retracted or hidden</label>
+                  <select id="catalogue-flag" name="flag">
+                    <option value="">Any</option>
+                    <option value="retracted">Retracted or withdrawn</option>
+                    <option value="hidden">Hidden by you</option>
+                    <option value="none">Neither</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="catalogue-sort">Order</label>
+                  <select id="catalogue-sort" name="sort">
+                    <option value="added">Added, newest first</option>
+                    <option value="published">Published, newest first</option>
+                    <option value="title">Title, A to Z</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="catalogue-added-from">Added from</label>
+                  <input id="catalogue-added-from" type="date" name="added_from" min="1900-01-01" max="2100-12-31" aria-describedby="catalogue-added-hint catalogue-dates-error">
+                </div>
+                <div class="field">
+                  <label for="catalogue-added-to">Added to</label>
+                  <input id="catalogue-added-to" type="date" name="added_to" min="1900-01-01" max="2100-12-31" aria-describedby="catalogue-added-hint catalogue-dates-error">
+                </div>
+                <div class="field">
+                  <label for="catalogue-year-from">Published from year</label>
+                  <input id="catalogue-year-from" type="number" name="year_from" min="1900" max="2100" step="1" inputmode="numeric" aria-describedby="catalogue-dates-error">
+                </div>
+                <div class="field">
+                  <label for="catalogue-year-to">Published to year</label>
+                  <input id="catalogue-year-to" type="number" name="year_to" min="1900" max="2100" step="1" inputmode="numeric" aria-describedby="catalogue-dates-error">
+                </div>
+              </div>
+              <p class="hint" id="catalogue-added-hint">Added dates are calendar days in UTC.</p>
+              <p class="field-error" id="catalogue-dates-error"></p>
+            </fieldset>
+            <div class="actions">
+              <button type="submit" id="catalogue-apply">Show papers</button>
+              <button type="button" class="quiet" id="catalogue-clear">Clear filters</button>
+            </div>
+          </form>
+          <p class="feedback" id="catalogue-status" role="status"></p>
+          <p class="feedback error" id="catalogue-error" role="alert"></p>
+          <button type="button" id="catalogue-retry" hidden>Try again</button>
+          <section class="catalogue-totals" id="catalogue-totals" aria-labelledby="catalogue-totals-title" hidden>
+            <h3 id="catalogue-totals-title">Processing of the papers shown by these filters</h3>
+            <p class="catalogue-count" id="catalogue-count"></p>
+            <dl class="facts stage-totals" id="catalogue-stage-totals"></dl>
+          </section>
+          <p class="empty" id="catalogue-empty" hidden></p>
+          <div class="catalogue-wrap">
+            <table class="catalogue-table" id="catalogue-table" hidden>
+              <caption class="visually-hidden">Papers in the library, with their source and processing</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Title</th>
+                  <th scope="col">Kind and source</th>
+                  <th scope="col">Responsible</th>
+                  <th scope="col">Published</th>
+                  <th scope="col">Added</th>
+                  <th scope="col">Processing</th>
+                </tr>
+              </thead>
+              <tbody id="catalogue-rows"></tbody>
+            </table>
+          </div>
+          <div id="catalogue-key"></div>
+          <button type="button" class="quiet" id="catalogue-more" hidden>Load more</button>
+          <p class="hint" id="catalogue-not-stored">Authors, trial sponsors, which service checked a licence, and when each step ran have been recorded since December 2026. Older papers get their authors and sponsors a batch at a time during the daily update; the other details are shown only for steps that ran since then. Hidden, retracted and withdrawn papers, and papers their source did not return after three tries, are not looked up.</p>
+        </section>
       </div>
       <p class="visually-hidden" id="mark-live" role="status"></p>
       <p class="visually-hidden" id="mark-alert" role="alert"></p>

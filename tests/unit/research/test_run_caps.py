@@ -138,9 +138,13 @@ class FakeStore:
     def set_cursor(self, source, key, until):
         self.cursors.append((source, key, until))
 
+    def save_details(self, item_id, authors, sponsor, now, *, backfill=False):
+        return True  # RESEARCH-LIBRARY-DETAILS: every store also saves authors and sponsor
+
 
 def item(key: str):
-    return SimpleNamespace(key=key, status="active", doi=None, pmid=None, kind="article")
+    return SimpleNamespace(key=key, status="active", doi=None, pmid=None, kind="article",
+                           authors=(), sponsor=None)  # fmt: skip
 
 
 def test_the_new_papers_cap_cuts_the_window_and_keeps_its_cursor():

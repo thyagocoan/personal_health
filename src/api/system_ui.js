@@ -271,6 +271,7 @@ const phases = new Map([
   ["run.start", "Starting"],
   ["sources.batch", "Reading sources"],
   ["sources.enrich", "Checking licences and open access"],
+  ["sources.details", "Filling in authors and sponsors"],
   ["run.sources", "Sources read"],
   ["chunks.batch", "Splitting papers into chunks"],
   ["index.batch", "Vectorising chunks for search"],
@@ -334,6 +335,7 @@ const countNames = new Map([
   ["enrich_done", "Papers checked for licence and open access"],
   ["enrich_total", "Papers to check for licence and open access"],
   ["enrich_cap", "Most papers each check covers this run"],
+  ["details_backfilled", "Older papers given their authors or sponsor"],
 ])
 const paramNames = new Map([
   ["backfill_years", "Years to fill in"],
@@ -1343,10 +1345,10 @@ const researchPipeline = (() => {
   ]
   const countKeys = ["fetched", "new_items", "chunks_written", "vectors_upserted", "vectors_queue", "vectorise_cap", "summaries_written", "summaries_queue", "windows_done", "windows_total", "enrich_done", "enrich_total", "ms_per_new_item", "ms_per_vector", "ms_per_summary"]
   // The step each run stage feeds (api.research.run_progress.STAGES); "starting" feeds none yet.
-  const stageSteps = { starting: -1, sources: 0, enrich: 0, chunks: 1, vectors: 2, summaries: 3, intervals: 4, finishing: 4 }
+  const stageSteps = { starting: -1, sources: 0, enrich: 0, details: 0, chunks: 1, vectors: 2, summaries: 3, intervals: 4, finishing: 4 }
   // research.daily progress codes and the stage after each (run_progress._STAGE_OF), and the
   // stage after each number of finished platform steps (research_jobs.DAILY_STEP).
-  const phaseStages = { "run.start": "sources", "sources.batch": "sources", "sources.enrich": "enrich", "run.sources": "chunks", "chunks.batch": "chunks", "index.batch": "vectors", "run.index": "summaries", "summaries.item": "summaries", "run.summaries": "intervals", "run.done": "finishing" }
+  const phaseStages = { "run.start": "sources", "sources.batch": "sources", "sources.enrich": "enrich", "sources.details": "details", "run.sources": "chunks", "chunks.batch": "chunks", "index.batch": "vectors", "run.index": "summaries", "summaries.item": "summaries", "run.summaries": "intervals", "run.done": "finishing" }
   const finishedStages = ["sources", "chunks", "summaries", "intervals", "finishing"]
   // Seconds a packet takes along a connector: counts not rising for a while, then faster rises.
   const paces = [3.6, 2.4, 1.6, 1]

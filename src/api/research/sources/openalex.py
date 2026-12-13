@@ -26,7 +26,7 @@ from typing import NamedTuple
 from urllib.parse import quote
 
 from ..egress import MAX_PARAM_CHARS, EgressClient, parse_json
-from ..normalise import STATUSES, Item, normalise_doi, normalise_licence
+from ..normalise import STATUSES, Item, clean_authors, normalise_doi, normalise_licence
 from . import Rejected, SourceError
 
 SOURCE_ID = "openalex"
@@ -35,6 +35,9 @@ PATH = "/works"
 BATCH = 50
 PER_PAGE = 100
 SELECT = "id,doi,is_retracted,open_access,primary_location,best_oa_location"
+# RESEARCH-LIBRARY-DETAILS: the authors backfill of papers with a DOI and no PubMed record
+# (preprints) asks for the authorships too; the daily enrichment keeps the smaller reply.
+SELECT_AUTHORS = SELECT + ",authorships"
 ATTRIBUTION = "OpenAlex"
 LIST_COST_USD = Decimal("0.0001")
 # The keyless budget is shared with everything else on the IP; the job leaves a margin.
@@ -113,6 +116,8 @@ class Work(NamedTuple):
     is_open_access: bool | None
     licence: str | None
     journal_flags: tuple[str, ...]
+    # Display names in OpenAlex's order; empty unless `authorships` was selected.
+    authors: tuple[str, ...] = ()
 
 
 class LookupResult(NamedTuple):
@@ -123,12 +128,26 @@ class LookupResult(NamedTuple):
     stopped: str | None = None
 
 
-def params(dois: list[str]) -> list[tuple[str, str]]:
+def params(dois: list[str], select: str = SELECT) -> list[tuple[str, str]]:
+    if select not in (SELECT, SELECT_AUTHORS):
+        raise SourceError("openalex-select-invalid")
     return [
         ("filter", "doi:" + "|".join(dois)),
         ("per_page", str(PER_PAGE)),
-        ("select", SELECT),
+        ("select", select),
     ]
+
+
+def _authorships(value: object) -> tuple[str, ...]:
+    if not isinstance(value, list):
+        return ()
+    names = []
+    for entry in value:
+        author = entry.get("author") if isinstance(entry, dict) else None
+        name = author.get("display_name") if isinstance(author, dict) else None
+        if isinstance(name, str):
+            names.append(name)
+    return clean_authors(names)
 
 
 def _licence(value: object) -> str | None:
@@ -168,6 +187,7 @@ def _work(record: dict, doi: str) -> Work:
         # The version of record's licence first; an open copy's licence otherwise.
         _licence(primary.get("license")) or _licence(best.get("license")),
         tuple(flags),
+        _authorships(record.get("authorships")),
     )
 
 
@@ -183,6 +203,7 @@ def _combine(left: Work, right: Work) -> Work:
         left.is_open_access if left.is_open_access is not None else right.is_open_access,
         left.licence or right.licence,
         tuple(sorted(set(left.journal_flags) | set(right.journal_flags))),
+        left.authors or right.authors,
     )
 
 
@@ -228,7 +249,13 @@ def _batches(dois: list[str]) -> list[list[str]]:
     return batches
 
 
-def lookup(client: EgressClient, dois: Iterable[str], budget: Budget | None = None) -> LookupResult:
+def lookup(
+    client: EgressClient,
+    dois: Iterable[str],
+    budget: Budget | None = None,
+    *,
+    select: str = SELECT,
+) -> LookupResult:
     """OpenAlex records for the DOIs, in ascending batches of up to 50, one page each.
 
     Before a request the budget does not allow, the lookup stops: works already found are
@@ -252,7 +279,7 @@ def lookup(client: EgressClient, dois: Iterable[str], budget: Budget | None = No
             for unsent in batches[index:]:
                 rejected.extend(Rejected(f"doi:{doi}", error.code) for doi in unsent)
             return LookupResult(works, rejected, error.code)
-        response = client.get(HOST, PATH, params(batch), kind="json")
+        response = client.get(HOST, PATH, params(batch, select), kind="json")
         budget.update(response.headers)
         result = parse_works(response.body, batch)
         works.update(result.works)

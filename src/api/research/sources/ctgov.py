@@ -21,6 +21,7 @@ from ..normalise import (
     InvalidItem,
     Item,
     Link,
+    clean_sponsor,
     clean_text,
     make_texts,
     normalise_nct,
@@ -54,6 +55,7 @@ FIELD_PATHS = (
     "protocolSection.designModule.studyType",
     "protocolSection.descriptionModule.briefSummary",
     "protocolSection.referencesModule",
+    "protocolSection.sponsorCollaboratorsModule.leadSponsor",
     "hasResults",
 )
 FIELDS = "|".join(FIELD_PATHS)
@@ -199,6 +201,7 @@ def _study(study: object, topics: frozenset[str]) -> Item:
         study_type=tuple(value for value in study_type if value),
         trial_status=_enum(_get(protocol, "statusModule", "overallStatus")),
         trial_phase=phase,
+        sponsor=clean_sponsor(_get(protocol, "sponsorCollaboratorsModule", "leadSponsor", "name")),
         texts=make_texts([("trial_summary", None, summary)] if summary else []),
         links=tuple(links),
         topics=topics,

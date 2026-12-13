@@ -996,6 +996,7 @@ class Indexer:
                 state["counts"]["dense_hosted"] += len(missing)
                 for row, vector in zip(missing, array, strict=True):
                     vectors[row.chunk_id] = vector.tolist()
+                    state["origins"][row.chunk_id] = "hosted"
                 return vectors
         if self.local is None:
             return None
@@ -1004,6 +1005,7 @@ class Indexer:
             array = self.local.embed_passages([row.body for row in part])
             for row, vector in zip(part, array, strict=True):
                 vectors[row.chunk_id] = vector.tolist()
+                state["origins"][row.chunk_id] = "local"
         state["counts"]["dense_local"] += len(missing)
         return vectors
 
@@ -1101,7 +1103,8 @@ class Indexer:
                 {"filter": _citation_filter(part)},
             )
             conn.execute(
-                "UPDATE research.chunk SET indexed_build = NULL WHERE item_id = ANY(%(items)s)",
+                "UPDATE research.chunk SET indexed_build = NULL, vectorised_at = NULL,"
+                " vector_origin = NULL WHERE item_id = ANY(%(items)s)",
                 {"items": part},
             )
             conn.commit()
@@ -1196,6 +1199,8 @@ class Indexer:
         state: dict[str, Any] = {
             "hosted_ok": self.hosted is not None,
             "errors": [],
+            # 0009: where each chunk's new vector was made, until its row is written.
+            "origins": {},
             "counts": {
                 "chunks_written": 0,
                 "dense_local": 0,
@@ -1275,11 +1280,18 @@ class Indexer:
                     if not full:
                         self._delete_stale(build, conn, {row.item_id for row in rows}, version)
                     self._upsert(build, rows, dense, sparse)
+                    # 0009: when each vector was written, and where it was made. A vector reused
+                    # from the previous build keeps the origin its chunk already has.
+                    origins = state["origins"]
                     conn.execute(
-                        "UPDATE research.chunk SET indexed_build = %(build)s"
-                        " WHERE chunk_id = ANY(%(ids)s)",
-                        {"build": build, "ids": [row.chunk_id for row in rows]},
-                    )
+                        "UPDATE research.chunk c SET indexed_build = %(build)s,"
+                        " vectorised_at = %(at)s, vector_origin = COALESCE(o.origin, c.vector_origin)"
+                        " FROM unnest(%(ids)s::uuid[], %(origins)s::text[]) AS o(chunk_id, origin)"
+                        " WHERE c.chunk_id = o.chunk_id",
+                        {"build": build, "at": self._now(),
+                         "ids": [row.chunk_id for row in rows],
+                         "origins": [origins.pop(row.chunk_id, None) for row in rows]},
+                    )  # fmt: skip
                     conn.commit()
                     state["counts"]["chunks_written"] += len(rows)
                     self._report(state)

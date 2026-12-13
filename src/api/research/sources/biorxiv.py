@@ -35,6 +35,7 @@ from ..normalise import (
     InvalidItem,
     Item,
     Link,
+    clean_authors,
     clean_text,
     make_texts,
     normalise_doi,
@@ -217,6 +218,13 @@ def _licence(value: object) -> str | None:
     return _LICENCES.get(code) or normalise_licence(code)
 
 
+def _authors(value: object) -> tuple[str, ...]:
+    """The feed's `authors` string ("Smith, J.; Doe, A. B.") as display names in order."""
+    if not isinstance(value, str):
+        return ()
+    return clean_authors(value.split(";"))
+
+
 def _preprint(record: object, server: str) -> Item:
     if not isinstance(record, dict):
         raise InvalidItem("record-invalid")
@@ -259,6 +267,7 @@ def _preprint(record: object, server: str) -> Item:
         status="withdrawn" if withdrawn else "active",
         status_sources=(SOURCE_ID,) if withdrawn else (),
         licence=_licence(record.get("license")),
+        authors=_authors(record.get("authors")),
         texts=make_texts([("abstract", None, abstract)] if abstract else []),
         links=(Link("published_as", published_key),) if published_key else (),
     )
