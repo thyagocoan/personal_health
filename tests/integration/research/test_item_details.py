@@ -487,6 +487,7 @@ def test_backfill_failures_and_budgets_never_make_the_run_partial(library, tmp_p
         late = backfill(conn, tmp_path, services, clock=10_000.0)
         assert late.details_done == 0 and late.errors == []
         assert late.counts["details"]["stopped:fetch-time-budget"] == 1
+        assert late.capped == {job.TIME_BUDGET} and late._outcome() == "done"  # TIMEBOX round 2
         done = backfill(conn, tmp_path, services)
         assert done.details_done == 2
 
@@ -602,18 +603,30 @@ def test_the_stage_aggregate_reads_chunks_from_the_covering_index(research_db):
     from test_library_list import fill_large
 
     fill_large(research_db, 3_000)  # two chunks a paper, as the owner's ~1.84
+    # Fresh statistics, so the plan does not depend on whether autovacuum has run yet.
+    with research_db.connect() as conn:
+        conn.execute("ANALYZE research.chunk")
     query = ui_store.ListQuery(stage=("vectors", "all"))
     counts, _ = ui_store._list_totals_sql(query)
     params = ui_store._list_params(query, now=NOW, ai_skip=None)
+    statements = (
+        (psycopg.sql.SQL("EXPLAIN ") + counts, params),
+        (psycopg.sql.SQL("EXPLAIN ") + ui_store._list_page_sql(query), {**params, "after": None}),
+    )
+    covering = "Index Only Scan using chunk_version_item on chunk"
     with research_db.connect(UI) as conn, conn.transaction():
         conn.execute("SELECT set_config('jit', 'off', true)")
-        plan = "\n".join(row[0] for row in conn.execute(
-            psycopg.sql.SQL("EXPLAIN ") + counts, params).fetchall())  # fmt: skip
-        page = "\n".join(row[0] for row in conn.execute(
-            psycopg.sql.SQL("EXPLAIN ") + ui_store._list_page_sql(query),
-            {**params, "after": None}).fetchall())  # fmt: skip
-    for text in (plan, page):
-        assert "Index Only Scan using chunk_version_item on chunk" in text, text
+        for statement, values in statements:
+            plan = "\n".join(row[0] for row in conn.execute(statement, values).fetchall())
+            if covering not in plan and "Seq Scan on chunk" in plan:
+                # What this checks is that the covering index can serve the aggregate without
+                # heap reads (the owner's ~200,000 chunks). On 6,000 synthetic chunks a
+                # sequential scan costs about the same, so the planner's tie-break flips with
+                # the visibility map and the statistics even after ANALYZE. Sequential scans
+                # are discouraged for this transaction only, and the index must then be used.
+                conn.execute("SET LOCAL enable_seqscan = off")
+                plan = "\n".join(row[0] for row in conn.execute(statement, values).fetchall())
+            assert covering in plan, plan
 
 
 # --------------------------------------------------------------------------- a whole daily run

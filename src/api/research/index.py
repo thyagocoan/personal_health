@@ -1174,18 +1174,30 @@ class Indexer:
     # ---- run
 
     def run(
-        self, *, mode: str = "incremental", build: str | None = None, limit: int | None = None
+        self,
+        *,
+        mode: str = "incremental",
+        build: str | None = None,
+        limit: int | None = None,
+        stop: Callable[[], bool] | None = None,
     ) -> IndexReport:
         """Index pending chunks; `full` writes every searchable chunk into `build` and, after
         validation, switches the alias to it (the previous build is kept for rollback).
 
         `limit` (incremental only, RESEARCH-BATCH): write at most this many chunks; the rest
         stay pending for the next run, `counts["limited"]` says so and the outcome is `done`.
+
+        `stop` (incremental only, RESEARCH-TIMEBOX): asked before each batch is embedded; when
+        it says True the run ends there, the chunks not written stay pending for the next run,
+        `counts["time_limited"]` says so and the outcome is `done`. A batch already started is
+        always finished and recorded.
         """
         if mode not in {"incremental", "full"}:
             raise IndexBuildError("mode-invalid")
         if limit is not None and (type(limit) is not int or limit < 1 or mode != "incremental"):
             raise IndexBuildError("limit-invalid")
+        if stop is not None and (not callable(stop) or mode != "incremental"):
+            raise IndexBuildError("stop-invalid")
         check_separation(self.qdrant)
         previous = alias_target(self.qdrant)
         if build is None:
@@ -1210,6 +1222,7 @@ class Indexer:
                 "items_payload_refreshed": 0,
                 "sparse_version": SPARSE_VERSION,
                 "limited": False,
+                "time_limited": False,
             },
         }
         started = self._now()
@@ -1267,6 +1280,10 @@ class Indexer:
                         ).fetchall()
                     ]
                     if not rows:
+                        break
+                    if stop is not None and stop():
+                        # RESEARCH-TIMEBOX: these rows and the rest wait for the next run.
+                        state["counts"]["time_limited"] = True
                         break
                     after = rows[-1].chunk_id
                     reused = self._reusable(reuse_source, rows)

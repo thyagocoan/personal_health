@@ -84,6 +84,8 @@ RUN_PROGRESS_KEYS = (
     "stage_seconds_chunks", "stage_seconds_vectors", "stage_seconds_summaries",
     "ms_per_new_item", "ms_per_vector", "ms_per_summary",
     "enrich_done", "enrich_total", "enrich_cap", "details_backfilled",
+    "sources_time_budget", "chunks_time_budget", "vectors_time_budget",
+    "summaries_time_budget",
 )  # fmt: skip
 #: ``api.research.job.INTERVAL_PROGRESS_KEYS`` (pinned by a test).
 INTERVAL_PROGRESS_KEYS = (
@@ -136,8 +138,9 @@ JOBS = (
         kind=DAILY_KIND,
         worker=WORKER,
         argv=("scripts.research_daily", "run"),
-        # The job's own budget is `run.max_minutes` (85 by default) plus preflight; the
-        # platform's limit is the backstop (SIGINT, then the ladder).
+        # The job's own budget is `run.max_minutes` (85 by default), preflight included, and
+        # never more than `api.research.job.MAX_RUN_MINUTES` (150; RESEARCH-TIMEBOX, pinned by a
+        # test); the platform's limit is the backstop (SIGINT, then the ladder).
         max_minutes=180,
         exclusive_group=INDEX_GROUP,
         schedule=Schedule(time(14, 30)),

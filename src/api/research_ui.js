@@ -814,15 +814,16 @@ const researchPipeline = (() => {
   // api.research.run_progress RESEARCH-BATCH-2): only these flow then.
   const enrichers = new Set(["europepmc", "ctgov", "crossref", "openalex"])
   // count: the number shown; done/total: a part-of meter; rate: ms per item; pace: the count
-  // whose rise speeds up the packets flowing into the step.
+  // whose rise speeds up the packets flowing into the step; paused: 1 when the run's time budget
+  // stopped the step with work left (RESEARCH-TIMEBOX), which waits for the next run.
   const steps = [
-    { key: "download", title: "Download", count: "new_items", units: ["new paper", "new papers"], rate: "ms_per_new_item", per: "paper", done: "windows_done", total: "windows_total", of: "source windows", extra: "enrich_done", pace: "fetched" },
-    { key: "chunks", title: "Split into chunks", count: "chunks_written", units: ["chunk", "chunks"], pace: "chunks_written" },
-    { key: "vectors", title: "Vectorise", note: "Qdrant", count: "vectors_upserted", units: ["vector", "vectors"], rate: "ms_per_vector", per: "vector", done: "vectors_upserted", total: "vectors_queue", cap: "vectorise_cap", of: "in the queue", pace: "vectors_upserted" },
-    { key: "summaries", title: "AI summaries", count: "summaries_written", units: ["summary", "summaries"], rate: "ms_per_summary", per: "summary", done: "summaries_written", total: "summaries_queue", of: "in the queue", pace: "summaries_written" },
+    { key: "download", title: "Download", count: "new_items", units: ["new paper", "new papers"], rate: "ms_per_new_item", per: "paper", done: "windows_done", total: "windows_total", of: "source windows", extra: "enrich_done", pace: "fetched", paused: "sources_time_budget" },
+    { key: "chunks", title: "Split into chunks", count: "chunks_written", units: ["chunk", "chunks"], pace: "chunks_written", paused: "chunks_time_budget" },
+    { key: "vectors", title: "Vectorise", note: "Qdrant", count: "vectors_upserted", units: ["vector", "vectors"], rate: "ms_per_vector", per: "vector", done: "vectors_upserted", total: "vectors_queue", cap: "vectorise_cap", of: "in the queue", pace: "vectors_upserted", paused: "vectors_time_budget" },
+    { key: "summaries", title: "AI summaries", count: "summaries_written", units: ["summary", "summaries"], rate: "ms_per_summary", per: "summary", done: "summaries_written", total: "summaries_queue", of: "in the queue", pace: "summaries_written", paused: "summaries_time_budget" },
     { key: "ready", title: "Ready to search" },
   ]
-  const countKeys = ["fetched", "new_items", "chunks_written", "vectors_upserted", "vectors_queue", "vectorise_cap", "summaries_written", "summaries_queue", "windows_done", "windows_total", "enrich_done", "enrich_total", "ms_per_new_item", "ms_per_vector", "ms_per_summary"]
+  const countKeys = ["fetched", "new_items", "chunks_written", "vectors_upserted", "vectors_queue", "vectorise_cap", "summaries_written", "summaries_queue", "windows_done", "windows_total", "enrich_done", "enrich_total", "ms_per_new_item", "ms_per_vector", "ms_per_summary", "sources_time_budget", "chunks_time_budget", "vectors_time_budget", "summaries_time_budget"]
   // The step each run stage feeds (api.research.run_progress.STAGES); "starting" feeds none yet.
   const stageSteps = { starting: -1, sources: 0, enrich: 0, details: 0, chunks: 1, vectors: 2, summaries: 3, intervals: 4, finishing: 4 }
   // research.daily progress codes and the stage after each (run_progress._STAGE_OF), and the
@@ -964,6 +965,7 @@ const researchPipeline = (() => {
     }
     const seconds = rpSeconds(values[step.rate])
     if (seconds) node.append(rpNode("span", "rp-rate", seconds + " per " + step.per))
+    if (step.paused && values[step.paused] === 1) node.append(rpNode("span", "rp-sub", "Paused: time budget"))
     return node
   }
 
@@ -1056,7 +1058,8 @@ const researchPipeline = (() => {
     const values = pick(state.counts)
     return steps.filter((step) => step.count).map((step) => {
       const value = rpCount(values[step.count])
-      return step.title + ": " + (value === null ? "not recorded" : numbers.format(value) + " " + step.units[value === 1 ? 0 : 1])
+      const paused = step.paused && values[step.paused] === 1 ? ", paused: time budget" : ""
+      return step.title + ": " + (value === null ? "not recorded" : numbers.format(value) + " " + step.units[value === 1 ? 0 : 1]) + paused
     }).join(". ") + "."
   }
 
@@ -1203,7 +1206,29 @@ function estimateText(items, ms) {
   return "about " + (hours < 10 ? hours.toFixed(1) : numberFormat.format(Math.round(hours))) + " h"
 }
 
+// RESEARCH-TIMEBOX: the steps the run's time budget stopped with work left, in run order.
+const timeBudgetSteps = [
+  ["sources_time_budget", "downloading"],
+  ["chunks_time_budget", "splitting into chunks"],
+  ["vectors_time_budget", "vectorising"],
+  ["summaries_time_budget", "AI summaries"],
+]
+
+function timeBudgetText(values) {
+  const names = timeBudgetSteps.filter(([key]) => count(values[key]) === 1).map(([, name]) => name)
+  if (!names.length) return ""
+  const joined = names.length === 1 ? names[0] : names.slice(0, -1).join(", ") + " and " + names.at(-1)
+  return joined.charAt(0).toUpperCase() + joined.slice(1) + ": this run's time budget reached (continues next run)"
+}
+
 function skippedText(values) {
+  const windows = windowsSkippedText(values)
+  const time = timeBudgetText(values)
+  if (!time) return windows
+  return typeof windows === "string" && windows !== "0" ? windows + ". " + time : time
+}
+
+function windowsSkippedText(values) {
   const skipped = count(values.sources_skipped_cap)
   if (skipped === null) return missing("Not recorded")
   if (skipped === 0) return "0"
