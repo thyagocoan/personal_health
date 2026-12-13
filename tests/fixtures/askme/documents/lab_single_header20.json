@@ -1,0 +1,32 @@
+{
+ "id": "lab_single_header20",
+ "description": "One-page lab report with a 20-line header (patient block on lines 15 to 18) and a 6-line footer naming the patient; no repeated lines, so the last-page fallback drops the footer.",
+ "media_type": "application/pdf",
+ "category": "lab",
+ "date": "2026-09-10",
+ "service": "text",
+ "pages": [
+  "CENTRO DIAGNÓSTICO SINTÉTICO HORIZONTE\nUnidade Jardim Modelo\nAlameda dos Testes, 300 - 2º andar\nCidade Exemplo - MG - CEP 30123-456\nTel. (31) 5555-0177\nDiretor clínico: Dr. Ismael Corvante - CRM 12121-MG\nResponsável técnica: Dra. Lúcia Fenwick - CRF 3434-MG\n\nLAUDO DE EXAMES\nProtocolo: 2026-77120\nConvênio: PARTICULAR\nData de entrada: 10/09/2026\nData de liberação: 11/09/2026\n\nPaciente: QUENILDO VARGASTROM PAIXEIRO\nData de nascimento: 07/04/1983\nProntuário: PRT-4471932\nMédico: Dra. Ofélia Rimbauld\n\nExame                Resultado     Unidade     Referência\nFerritina            25            ng/mL       30 a 400\nHemoglobina          13,1          g/dL        12,0 a 15,5\nVitamina B12         512           pg/mL       197 a 771\n\nNota: resultado de ferritina conferido em segunda dosagem.\nNota: amostra recebida em temperatura adequada.\nComentário técnico: método imunoensaio sintético.\nComentário técnico: calibração diária registrada.\n\nLiberado por Dra. Lúcia Fenwick - CRF 3434-MG\nPaciente: QUENILDO VARGASTROM PAIXEIRO\nNascimento: 07/04/1983\nProntuário PRT-4471932\nDocumento assinado digitalmente\nPágina 1 de 1"
+ ],
+ "expect_kept": [
+  "Hemoglobina          13,1",
+  "Nota: resultado de ferritina conferido em segunda dosagem.",
+  "Comentário técnico: calibração diária registrada."
+ ],
+ "expect_dropped": [
+  "Ferritina            25",
+  "Liberado por",
+  "Documento assinado digitalmente"
+ ],
+ "canary": {
+  "name": "QUENILDO VARGASTROM PAIXEIRO",
+  "name_tokens": [
+   "quenildo",
+   "vargastrom",
+   "paixeiro"
+  ],
+  "date_of_birth": "07/04/1983",
+  "record": "PRT-4471932"
+ },
+ "synthetic": true
+}

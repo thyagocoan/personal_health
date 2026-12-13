@@ -1,0 +1,55 @@
+{
+ "messages": [
+  {
+   "status": "ok",
+   "interval": "2026-12-08:2026-12-10",
+   "cursor": 0,
+   "count": 3,
+   "total": "3"
+  }
+ ],
+ "collection": [
+  {
+   "preprint_doi": "10.5555/2026.10.01.99000107",
+   "published_doi": "10.5555/journal.99000107",
+   "published_journal": "Synthetic Journal of Fixtures",
+   "preprint_platform": "medRxiv",
+   "preprint_title": "Synthetic fixture preprint title",
+   "preprint_authors": "Fixture, A.",
+   "preprint_category": "epidemiology",
+   "preprint_date": "2026-10-01",
+   "published_date": "2026-12-09",
+   "preprint_abstract": "Synthetic abstract.",
+   "preprint_author_corresponding": "A. Fixture",
+   "preprint_author_corresponding_institution": "Synthetic Fixture Institute"
+  },
+  {
+   "preprint_doi": "10.5555/2026.10.01.99000108",
+   "published_doi": "10.5555/journal.99000108",
+   "published_journal": "Synthetic Journal of Fixtures",
+   "preprint_platform": "bioRxiv",
+   "preprint_title": "Synthetic fixture preprint title",
+   "preprint_authors": "Fixture, A.",
+   "preprint_category": "epidemiology",
+   "preprint_date": "2026-10-01",
+   "published_date": "2026-12-09",
+   "preprint_abstract": "Synthetic abstract.",
+   "preprint_author_corresponding": "A. Fixture",
+   "preprint_author_corresponding_institution": "Synthetic Fixture Institute"
+  },
+  {
+   "preprint_doi": "10.5555/2026.10.01.99000109",
+   "published_doi": "NA",
+   "published_journal": "Synthetic Journal of Fixtures",
+   "preprint_platform": "medRxiv",
+   "preprint_title": "Synthetic fixture preprint title",
+   "preprint_authors": "Fixture, A.",
+   "preprint_category": "epidemiology",
+   "preprint_date": "2026-10-01",
+   "published_date": "2026-12-09",
+   "preprint_abstract": "Synthetic abstract.",
+   "preprint_author_corresponding": "A. Fixture",
+   "preprint_author_corresponding_institution": "Synthetic Fixture Institute"
+  }
+ ]
+}

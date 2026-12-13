@@ -1,6 +1,8 @@
 "use client"
 
 import { useState } from "react"
+import { localToday } from "./lib/dates"
+import { TIME_ZONE_LIST } from "./time-zone-list"
 
 const sources = {
   fit: "FIT",
@@ -10,9 +12,9 @@ const sources = {
   csv: "CSV",
 }
 
-export default function TimelinePanel({ token, request }) {
-  const [day, setDay] = useState(() => new Date().toISOString().slice(0, 10))
-  const [timezone, setTimezone] = useState("UTC")
+export default function TimelinePanel({ token, request, zone }) {
+  const [day, setDay] = useState(localToday)
+  const [timezone, setTimezone] = useState(zone)
   const [preferred, setPreferred] = useState("")
   const [annotationId, setAnnotationId] = useState("")
   const [result, setResult] = useState(null)
@@ -50,10 +52,7 @@ export default function TimelinePanel({ token, request }) {
           <label htmlFor="timeline-day">Date</label>
           <input id="timeline-day" type="date" required value={day} onChange={(event) => setDay(event.target.value)} />
           <label htmlFor="timeline-timezone">Time zone</label>
-          <input id="timeline-timezone" list="timeline-timezones" required value={timezone} onChange={(event) => setTimezone(event.target.value)} />
-          <datalist id="timeline-timezones">
-            <option value="UTC" /><option value="Australia/Sydney" /><option value="America/New_York" />
-          </datalist>
+          <input id="timeline-timezone" list={TIME_ZONE_LIST} required value={timezone} onChange={(event) => setTimezone(event.target.value)} />
           <label htmlFor="timeline-source">Preferred workout source</label>
           <select id="timeline-source" value={preferred} onChange={(event) => setPreferred(event.target.value)}>
             <option value="">Default</option>

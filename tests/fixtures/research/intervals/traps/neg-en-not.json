@@ -1,0 +1,59 @@
+{
+  "fixture": "exam-interval-extraction-trap",
+  "fixture_version": 1,
+  "id": "neg-en-not",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "en",
+  "description": "B2 trap: the statement advises against or doubts the interval (cue 'not').",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-neg-en-not",
+    "kind": "article",
+    "language": "eng",
+    "title": "Synthetic fixture: laboratory monitoring statements for software tests",
+    "journal": "Synthetic Journal of Test Fixtures",
+    "year": 2026,
+    "indexed_study_types": [
+      "journal_article",
+      "practice_guideline"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Recommendations",
+        "text": "This synthetic abstract was written for software testing. Annual ferritin testing is not recommended in asymptomatic adults."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:ferritin",
+        "label": "Ferritin",
+        "terms": [
+          "ferritin",
+          "ferritina"
+        ]
+      }
+    ]
+  },
+  "model_output": {
+    "mentions": [
+      {
+        "topic_key": "exam:ferritin",
+        "statement_kind": "guideline_or_consensus",
+        "quote": "Annual ferritin testing is not recommended in asymptomatic adults.",
+        "interval_as_printed": "Annual",
+        "every_low": 1,
+        "every_high": null,
+        "unit": "years",
+        "population": "general_adults",
+        "population_span": "asymptomatic adults"
+      }
+    ],
+    "none_reason": null
+  },
+  "expected_state": "rejected",
+  "expected_codes": [
+    "negation-cue"
+  ]
+}

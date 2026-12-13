@@ -1,5 +1,9 @@
 import { useRef, useState } from "react"
 
+import FileInput from "./file-input"
+import { readBytes } from "./lib/files"
+import { UPLOAD_TOO_LARGE } from "./lib/request"
+import { useAsyncAction } from "./lib/use-async-action"
 import { wearableFormats as formats } from "./wearable-formats"
 
 const pageSize = 20
@@ -118,24 +122,8 @@ export default function WearablePanel({ token, request, maxBytes, importIdPatter
   const [file, setFile] = useState(null)
   const [lookup, setLookup] = useState("")
   const [result, setResult] = useState(null)
-  const [pending, setPending] = useState("")
-  const [notice, setNotice] = useState("")
-  const [error, setError] = useState("")
   const [pendingPurge, setPendingPurge] = useState("")
-
-  async function run(action, operation) {
-    if (pending) return
-    setPending(action)
-    setNotice("")
-    setError("")
-    try {
-      await operation()
-    } catch (failure) {
-      setError(failure.message)
-    } finally {
-      setPending("")
-    }
-  }
+  const { pending, notice, error, setNotice, setError, run } = useAsyncAction()
 
   async function display(response) {
     const data = await response.json()
@@ -148,32 +136,33 @@ export default function WearablePanel({ token, request, maxBytes, importIdPatter
     if (!file || pending) return
     if (file.size > maxBytes) {
       setNotice("")
-      setError("The file exceeds the 8 MiB upload limit.")
+      setError(UPLOAD_TOO_LARGE)
       return
     }
-    run("Importing wearable file…", async () => {
+    run(async () => {
+      const body = await readBytes(file, () => setFile(null))
       const response = await request(token, `/v1/imports/wearables?format=${format}`, {
         method: "POST",
         headers: { "Content-Type": "application/octet-stream" },
-        body: file,
+        body,
       }, statusMessages)
       await display(response)
       setNotice(response.status === 201 ? "Wearable file imported." : "Existing wearable import reopened.")
-    })
+    }, "Importing wearable file…")
   }
 
   function openImport(event) {
     event.preventDefault()
     const id = lookup.trim()
     if (!importIdPattern.test(id)) return
-    run("Opening wearable import…", async () => {
+    run(async () => {
       await display(await request(token, `/v1/wearable-imports/${encodeURIComponent(id)}`, {}, statusMessages))
       setNotice("Wearable import opened.")
-    })
+    }, "Opening wearable import…")
   }
 
   function removeImport(id) {
-    run("Deleting wearable import…", async () => {
+    run(async () => {
       const response = await request(token, `/v1/wearable-imports/${encodeURIComponent(id)}`, {
         method: "DELETE",
       }, statusMessages)
@@ -181,7 +170,7 @@ export default function WearablePanel({ token, request, maxBytes, importIdPatter
       if (lookup === id) setLookup("")
       setPendingPurge(response.status === 202 ? id : "")
       setNotice(response.status === 202 ? "Import hidden. Local deletion is still finishing." : "Wearable import deleted.")
-    })
+    }, "Deleting wearable import…")
   }
 
   return (
@@ -198,12 +187,12 @@ export default function WearablePanel({ token, request, maxBytes, importIdPatter
               {Object.entries(formats).map(([key, { label }]) => <option value={key} key={key}>{label}</option>)}
             </select>
             <label htmlFor="wearable-file">Synthetic wearable file</label>
-            <input
+            <FileInput
               id="wearable-file"
               key={format}
-              type="file"
               accept={formats[format].accept}
-              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+              file={file}
+              onFile={setFile}
               disabled={Boolean(pending)}
             />
             <button type="submit" className="primary" disabled={!file || Boolean(pending)}>Import wearable file</button>

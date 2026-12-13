@@ -1,0 +1,1470 @@
+"use strict"
+
+// Research page: local search of public literature, topics, item view, save and hide,
+// status. The research chat is in research_chat.js. Every string from the server is written
+// with textContent.
+
+const byId = (id) => document.getElementById(id)
+const apiPath = "/v1/research"
+const requestTimeout = 20000
+const searchTimeout = 30000
+const topicPattern = /^(exam|activity|goal|custom):[a-z0-9_]{1,64}$/
+const minYear = 1900
+const maxYear = 2100
+const numberFormat = new Intl.NumberFormat()
+const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" })
+const monthFormat = new Intl.DateTimeFormat(undefined, { month: "short", year: "numeric", timeZone: "UTC" })
+const localDayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" })
+const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" })
+// The summary label prints dates as the server does ("11 Dec 2026", ai_summary.summary_label).
+const labelMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+// Fixed wording (RESEARCH_LAYER §6.3 and §6.5; api/research/ai_summary.py and ask.py).
+// Labels never depend on a value, range or flag of the owner's.
+const preprintLabel = "Preprint: not peer reviewed"
+const notCuratedLabel = "Not curated"
+const trialLabel = "Trial registry record, not a journal paper."
+const correctedLabel = "Corrected"
+const concernLabel = "Journal expression of concern"
+const animalLabel = "Animal study"
+const journalFlagLabel = "Journal flagged as possibly hijacked (OpenAlex)"
+// The same hints as ask.LABEL_HINTS (review RESEARCH-18a F13 and F14): every label has one.
+const labelHints = new Map([
+  [preprintLabel, "Shared before journal review. Its findings may change."],
+  [trialLabel, "A study's registered plan and status. It may not include results."],
+  [correctedLabel, "The journal has published a correction to this paper. The abstract shown may not include it."],
+  [concernLabel, "The journal has published a notice raising doubts about this paper."],
+  [animalLabel, "Done in animals. Results in animals often differ in people."],
+  [journalFlagLabel, "OpenAlex lists this journal title as a possible copy of a stolen journal title. The paper may not have been through the real journal's review. Papers without this label have not necessarily been checked."],
+  [notCuratedLabel, "Added automatically; nobody has checked it for quality or relevance."],
+])
+const summaryHeading = "AI-written summary of a public paper. Not checked by a person."
+const summaryCaveat = "It may be wrong or leave things out."
+const summaryTail = "Read the abstract below and talk to your clinician about any question it raises."
+// A result row has no abstract below it, so the row points to the paper instead.
+const summaryRowTail = "Open the paper to read its abstract, and talk to your clinician about any question it raises."
+const summaryUnavailable = "Summary unavailable. The abstract is shown below."
+const summaryRowUnavailable = "AI summary unavailable. Open the paper to read its abstract."
+const designDisagreesNote = "The AI's reading of the study design differs from the PubMed index. Check the abstract."
+const termsLabel = "Extra search terms suggested by AI. Not checked by a person."
+const notSetUpText = "Research is not set up yet on this PC. Nothing has been downloaded, and this page sends nothing off this PC."
+// The `storage` reasons of a research 503 (api/research/routes.py). These three show the calm
+// set-up view; the others are short messages where the failure happened.
+const setupViews = {
+  not_configured: ["Research is not set up yet", notSetUpText],
+  config_invalid: [
+    "Research settings could not be read",
+    "The research settings file on this PC (research-ui.json) could not be read, so research is not available. Nothing is downloaded or sent off this PC from this page.",
+  ],
+  disabled: [
+    "Research is turned off",
+    "Research is turned off in this PC’s research settings. Nothing is downloaded or sent off this PC from this page.",
+  ],
+}
+const storageReasons = new Set(["not_configured", "config_invalid", "disabled", "starting", "schema_behind", "wrong_database", "unavailable"])
+const problemText = {
+  not_configured: "Research is not set up yet on this PC.",
+  config_invalid: "The research settings on this PC could not be read.",
+  disabled: "Research is turned off in this PC’s research settings.",
+  starting: "The research database on this PC is starting. Try again in a few seconds.",
+  schema_behind: "The research database on this PC needs an update before it can be used. Run the research migration (migrate apply --schema research), then try again.",
+  wrong_database: "The research settings on this PC point to a database that is not set up as the research library.",
+  unavailable: "The research index is unavailable right now. The local database or search index may not be running. Try again in a few minutes.",
+  "not-found": "It is no longer in the research library.",
+  timeout: "The dashboard on this PC took too long to answer. Try again.",
+  server: "Something went wrong in the dashboard on this PC. Try again.",
+  network: "Could not reach the dashboard on this PC. Check that it is running, then try again.",
+  unreadable: "The dashboard sent an answer this page could not read. Try again.",
+}
+const studyTypeWords = new Map([
+  ["systematic_review", "systematic review"],
+  ["meta_analysis", "meta-analysis"],
+  ["randomized_controlled_trial", "randomized controlled trial"],
+  ["randomised_controlled_trial", "randomised controlled trial"],
+  ["guideline", "guideline"],
+  ["practice_guideline", "practice guideline"],
+  ["review", "review"],
+  ["clinical_trial", "clinical trial"],
+  ["observational_study", "observational study"],
+  ["preprint", "preprint"],
+  ["trial_registration", "trial registration"],
+])
+const kindWords = { article: "Journal article", preprint: "Preprint", trial: "Trial registration" }
+const serverWords = { medrxiv: "medRxiv", biorxiv: "bioRxiv" }
+const statusWords = {
+  active: "Active",
+  corrected: "Corrected",
+  concern: "Journal expression of concern",
+  retracted: "Retracted",
+  withdrawn: "Withdrawn",
+}
+const outcomeWords = {
+  done: "Completed",
+  partial: "Partly completed: some sources or topics did not update",
+  failed: "Failed",
+}
+// Search modes from api/research/search.py; the hybrid search needs no note.
+const modeNotes = new Map([
+  ["sparse_only", "Keyword search only. Meaning-based search is unavailable right now, so papers that use other words may be missed."],
+  ["full_text", "Basic text search only. The search index is unavailable right now, so papers are matched on exact words."],
+])
+const pausedWords = new Map([
+  ["cap_reached", "the daily or monthly spending limit was reached"],
+  ["no_credits", "the OpenRouter account has no credit left"],
+  ["no_zdr", "the configured model has no zero-retention provider"],
+  ["provider_down", "OpenRouter is not answering"],
+  ["disabled", "AI is turned off in the research settings"],
+  ["key_missing", "the OpenRouter key for research is not set up"],
+])
+const featureWords = new Map([
+  ["summary", "summaries"],
+  ["embed_bulk", "bulk embedding"],
+  ["expand", "Ask AI, expansion"],
+  ["rerank", "Ask AI, ranking"],
+  ["answer", "Ask AI, answers"],
+  ["chat_expand", "research chat, expansion"],
+  ["chat_rerank", "research chat, ranking"],
+  ["chat_answer", "research chat, answers"],
+  ["nutrition_plan", "Nutrition plan"],
+  ["nutrition_targets", "Nutrition targets"],
+  ["price_refresh", "price list"],
+])
+const stepWords = new Map([
+  ["expand", "suggesting search terms"],
+  ["rerank", "ranking papers"],
+  ["answer", "drafting the answer"],
+])
+// Source links are rebuilt from identifiers; other links are kept only for these hosts.
+const linkHosts = new Set([
+  "pubmed.ncbi.nlm.nih.gov",
+  "pmc.ncbi.nlm.nih.gov",
+  "www.ncbi.nlm.nih.gov",
+  "europepmc.org",
+  "www.ebi.ac.uk",
+  "clinicaltrials.gov",
+  "doi.org",
+  "www.medrxiv.org",
+  "www.biorxiv.org",
+  "openalex.org",
+])
+
+let status = null
+let topics = []
+let topicByKey = new Map()
+let mineKnown = false
+let mineOnly = false
+let selectedTopic = null
+let initialTopic = null
+let lastSearch = null
+let searchToken = 0
+let recentToken = 0
+let itemToken = 0
+let itemOrigin = null
+let openItemId = null
+const marks = new Map()
+const pendingMarks = new Set()
+const itemTitles = new Map()
+
+// ----- Helpers -----
+
+async function request(url, options = {}, timeout = requestTimeout) {
+  const response = await fetch(url, {
+    mode: "same-origin",
+    credentials: "omit",
+    cache: "no-store",
+    redirect: "error",
+    referrerPolicy: "no-referrer",
+    signal: AbortSignal.timeout(timeout),
+    ...options,
+  })
+  if (response.status === 204 && response.ok) return {}
+  let body = null
+  try {
+    body = await response.json()
+  } catch { /* Handled below. */ }
+  if (!response.ok) {
+    const error = new Error("Request failed")
+    error.status = response.status
+    error.body = isObject(body) ? body : null
+    throw error
+  }
+  if (body === null || typeof body !== "object") {
+    const error = new Error("Unreadable answer")
+    error.unreadable = true
+    throw error
+  }
+  return body
+}
+
+function jsonOptions(method, data) {
+  return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }
+}
+
+// A key of problemText. A research 503 names its reason in `storage`; a 404 is an item or topic
+// that does not exist (the routes never answer 404 for a missing set-up).
+function problem(error) {
+  if (error?.unreadable) return "unreadable"
+  if (error?.status === 503) {
+    const reason = text(error.body?.storage)
+    return storageReasons.has(reason) ? reason : "unavailable"
+  }
+  if (error?.status === 404) return "not-found"
+  if (error?.name === "TimeoutError" || error?.name === "AbortError") return "timeout"
+  if (error?.status) return "server"
+  return "network"
+}
+
+function isSetup(kind) {
+  return Object.hasOwn(setupViews, kind)
+}
+
+function isObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+}
+
+function object(value) {
+  return isObject(value) ? value : {}
+}
+
+function text(value) {
+  return typeof value === "string" ? value.trim() : ""
+}
+
+function count(value) {
+  return Number.isFinite(value) && value >= 0 ? value : null
+}
+
+function list(value) {
+  return Array.isArray(value) ? value : []
+}
+
+function element(tag, className, content) {
+  const node = document.createElement(tag)
+  if (className) node.className = className
+  if (content !== undefined) node.textContent = content
+  return node
+}
+
+function setText(node, content) {
+  if (node.textContent !== content) node.textContent = content
+}
+
+function counted(number, noun, plural = noun + "s") {
+  return numberFormat.format(number) + " " + (number === 1 ? noun : plural)
+}
+
+function money(value, digits) {
+  if (!Number.isFinite(value) || value < 0) return ""
+  const places = digits ?? (value > 0 && value < 0.01 ? 4 : 2)
+  return "$" + value.toFixed(places)
+}
+
+// Decimal amounts arrive as strings ("0.0123") or numbers.
+function amount(value) {
+  if (typeof value === "number") return value
+  if (typeof value === "string" && /^\d{1,9}(\.\d{1,12})?$/.test(value.trim())) return Number(value)
+  return NaN
+}
+
+function formatDay(value) {
+  const raw = text(value)
+  if (/^\d{4}$/.test(raw)) return raw
+  if (/^\d{4}-\d{2}$/.test(raw)) return monthFormat.format(new Date(raw + "-01T12:00:00Z"))
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return dayFormat.format(new Date(raw + "T12:00:00Z"))
+  const parsed = new Date(raw)
+  return raw && !Number.isNaN(parsed.getTime()) ? localDayFormat.format(parsed) : ""
+}
+
+function labelDay(value) {
+  const raw = text(value)
+  const parsed = new Date(/^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw + "T12:00:00Z" : raw)
+  if (!raw || Number.isNaN(parsed.getTime())) return ""
+  return parsed.getUTCDate() + " " + labelMonths[parsed.getUTCMonth()] + " " + parsed.getUTCFullYear()
+}
+
+function formatTime(value) {
+  const parsed = new Date(text(value))
+  return Number.isNaN(parsed.getTime()) ? "" : timeFormat.format(parsed)
+}
+
+function studyTypeWord(value) {
+  const raw = text(value)
+  if (!raw) return ""
+  return studyTypeWords.get(raw.toLowerCase().replace(/[\s-]+/g, "_")) ?? raw.replace(/_/g, " ").toLowerCase()
+}
+
+function itemTitle(item) {
+  return text(item?.title) || "Untitled record"
+}
+
+function validId(value) {
+  return typeof value === "string" && value.length > 0 && value.length <= 128
+}
+
+// A visible label followed by text that only assistive technology reads.
+function labelControl(control, visible, hidden) {
+  control.replaceChildren(visible, element("span", "visually-hidden", " · " + hidden))
+}
+
+function missing(content = "Not reported") {
+  return element("span", "missing", content)
+}
+
+function addFact(container, term, value) {
+  const row = element("div")
+  row.append(element("dt", "", term))
+  const detail = element("dd")
+  if (value instanceof Node) detail.append(value)
+  else if (text(value)) detail.textContent = value
+  else detail.append(missing())
+  row.append(detail)
+  container.append(row)
+}
+
+function isPreprint(item) {
+  return item?.is_preprint === true || item?.kind === "preprint"
+}
+
+function isGone(item) {
+  return item?.status === "retracted" || item?.status === "withdrawn"
+}
+
+function isHijackFlagged(item) {
+  const flags = list(item?.journal_flags).map(text)
+  return flags.includes("suspected_hijacked") || flags.includes("is_suspected_hijacked")
+}
+
+// ----- Labels shared by results, recent items, citations and the item view -----
+
+// [label, style] pairs for an item, in display order.
+function itemLabels(item) {
+  const labels = []
+  if (isGone(item)) labels.push([statusWords[item.status], "concern"])
+  if (isPreprint(item)) labels.push([preprintLabel, "caution"])
+  if (isPreprint(item) && (text(item.published_version_key) || isObject(item.published_version))) labels.push(["Earlier preprint version", "caution"])
+  if (item.kind === "trial") labels.push([trialLabel, ""])
+  if (item.status === "corrected") labels.push([correctedLabel, "caution"])
+  if (item.status === "concern") labels.push([concernLabel, "concern"])
+  if (item.population_tag === "animal") labels.push([animalLabel, "caution"])
+  if (isHijackFlagged(item)) labels.push([journalFlagLabel, "concern"])
+  // Every item is uncurated unless the server says otherwise.
+  if (item.review !== "reviewed" && item.review !== "curated") labels.push([notCuratedLabel, ""])
+  return labels
+}
+
+// The labels that also sit beside an AI summary heading (review L6).
+function summaryLabels(item) {
+  const labels = []
+  if (isPreprint(item)) labels.push([preprintLabel, "caution"])
+  if (item.status === "corrected") labels.push([correctedLabel, "caution"])
+  if (item.status === "concern") labels.push([concernLabel, "concern"])
+  if (isHijackFlagged(item)) labels.push([journalFlagLabel, "concern"])
+  return labels
+}
+
+function badgeList(labels, hints = labelHints) {
+  const node = element("ul", "badges")
+  node.setAttribute("aria-label", "Labels")
+  for (const [content, kind] of labels) {
+    const li = element("li", kind, content)
+    const hint = hints.get(content)
+    if (hint) li.title = hint
+    node.append(li)
+  }
+  return node
+}
+
+function badges(item) {
+  return badgeList(itemLabels(item))
+}
+
+// The meaning of the labels that have one, as visible text.
+function labelKey(labels, hints = labelHints, open = false) {
+  const shown = [...new Set(labels)].filter((label) => hints.get(label))
+  if (!shown.length) return null
+  const details = element("details", "label-key")
+  details.open = open
+  details.append(element("summary", "", "What the labels mean"))
+  const dl = element("dl", "facts")
+  for (const label of shown) addFact(dl, label, hints.get(label))
+  details.append(dl)
+  return details
+}
+
+function badgeHints(labels, hints = labelHints) {
+  const shown = [...new Set(labels)].filter((label) => hints.get(label))
+  if (!shown.length) return null
+  const wrap = element("div", "badge-hints")
+  for (const label of shown) {
+    const p = element("p", "hint")
+    p.append(element("strong", "", label + ": "), hints.get(label))
+    wrap.append(p)
+  }
+  return wrap
+}
+
+function indexedAs(item) {
+  if (isPreprint(item)) {
+    const server = serverWords[text(item.preprint_server).toLowerCase()] ?? text(item.preprint_server)
+    return server ? "Preprint posted on " + server : "Preprint"
+  }
+  if (item.kind === "trial") return "Registered on ClinicalTrials.gov"
+  // Citations carry no study type: say nothing rather than "none indexed".
+  if (!Array.isArray(item.study_type)) return ""
+  const types = list(item.study_type).map(studyTypeWord).filter(Boolean)
+  return types.length ? "Indexed by PubMed as " + types.join(", ") : "No study type indexed by PubMed"
+}
+
+function metaLine(item) {
+  const parts = [text(item.journal), formatDay(item.published_date), indexedAs(item)]
+  if (item.kind === "trial") parts.push(text(item.trial_status), text(item.trial_phase))
+  return element("p", "item-meta", parts.filter(Boolean).join(" · "))
+}
+
+function topicLabels(item) {
+  const labels = list(item.topics).map((topic) => {
+    const key = typeof topic === "string" ? topic : text(topic?.topic_key)
+    return topicByKey.get(key)?.label ?? text(topic?.label) ?? ""
+  }).filter(Boolean)
+  return labels.length ? element("p", "item-topics", "Topics: " + labels.join(", ")) : null
+}
+
+// ----- AI summaries -----
+
+function summaryPassed(summary) {
+  return isObject(summary) && summary.state === "passed" && Boolean(text(summary.plain_summary))
+}
+
+// The line under the summary heading. The server sends the whole fixed label
+// (ai_summary.summary_label); without one it is built from the same template.
+function summaryNote(summary, inRow) {
+  let label = text(summary?.label)
+  if (!label) {
+    const model = text(summary?.model)
+    const day = labelDay(summary?.created_at)
+    const basis = summary?.basis === "full_text" ? "full text" : summary?.basis === "abstract" ? "abstract" : ""
+    const written = model && day && basis ? "Written by " + model + " on " + day + " from the " + basis + " only. " : ""
+    label = summaryHeading + " " + written + summaryCaveat + " " + summaryTail
+  }
+  let note = label.startsWith(summaryHeading) ? label.slice(summaryHeading.length).trim() : label
+  if (inRow && note.endsWith(summaryTail)) note = note.slice(0, -summaryTail.length) + summaryRowTail
+  return note
+}
+
+// The collapsed summary shown under a search result.
+function resultSummary(item) {
+  const summary = item.summary
+  if (!isObject(summary)) return null
+  if (!summaryPassed(summary)) {
+    return summary.state === "rejected" ? element("p", "item-meta unavailable", summaryRowUnavailable) : null
+  }
+  const details = element("details", "ai-summary")
+  const head = element("summary", "", summaryHeading)
+  for (const [content, kind] of summaryLabels(item)) {
+    head.append(" ", element("span", "badge-inline " + kind, content))
+  }
+  details.append(head)
+  const block = element("div", "ai-block")
+  block.append(element("p", "ai-label", summaryNote(summary, true)))
+  block.append(element("p", "", text(summary.plain_summary)))
+  details.append(block)
+  return details
+}
+
+// ----- Save and hide -----
+
+function markOf(item) {
+  if (marks.has(item.item_id)) return marks.get(item.item_id)
+  const mark = item.mark === "saved" || item.mark === "hidden" ? item.mark : null
+  marks.set(item.item_id, mark)
+  return mark
+}
+
+function markControls(item) {
+  const wrap = element("div", "marks")
+  for (const [mark, label] of [["saved", "Save"], ["hidden", "Hide"]]) {
+    const button = element("button", "quiet")
+    button.type = "button"
+    button.dataset.item = item.item_id
+    button.dataset.mark = mark
+    labelControl(button, label, itemTitle(item))
+    button.setAttribute("aria-pressed", String(marks.get(item.item_id) === mark))
+    button.addEventListener("click", () => toggleMark(item.item_id, mark))
+    wrap.append(button)
+  }
+  return wrap
+}
+
+function markNoteText(id) {
+  return marks.get(id) === "hidden" ? "Hidden: this paper is left out of future searches and topic lists." : ""
+}
+
+function syncMarks(id) {
+  const busy = pendingMarks.has(id)
+  for (const button of document.querySelectorAll("button[data-mark]")) {
+    if (button.dataset.item !== id) continue
+    button.setAttribute("aria-pressed", String(marks.get(id) === button.dataset.mark))
+    if (busy) button.setAttribute("aria-busy", "true")
+    else button.removeAttribute("aria-busy")
+  }
+  for (const node of document.querySelectorAll("[data-mark-note]")) {
+    if (node.dataset.markNote !== id || node.classList.contains("error")) continue
+    setText(node, markNoteText(id))
+  }
+  for (const row of document.querySelectorAll("li[data-item]")) {
+    if (row.dataset.item === id) row.classList.toggle("is-hidden", marks.get(id) === "hidden")
+  }
+}
+
+async function toggleMark(id, mark) {
+  if (pendingMarks.has(id)) return
+  const previous = marks.get(id) ?? null
+  const next = previous === mark ? null : mark
+  const title = itemTitles.get(id) ?? "this paper"
+  pendingMarks.add(id)
+  syncMarks(id)
+  for (const node of document.querySelectorAll("[data-mark-note]")) {
+    if (node.dataset.markNote === id) node.classList.remove("error")
+  }
+  try {
+    const result = await request(apiPath + "/items/" + encodeURIComponent(id) + "/mark", jsonOptions("PUT", { mark: next }))
+    const saved = "mark" in result ? result.mark : next
+    marks.set(id, saved === "saved" || saved === "hidden" ? saved : null)
+    setText(byId("mark-alert"), "")
+    const now = marks.get(id)
+    setText(byId("mark-live"), now === "saved" ? "Saved “" + title + "”."
+      : now === "hidden" ? "Hidden “" + title + "” from future searches."
+        : previous === "hidden" ? "“" + title + "” will appear in searches again."
+          : "Removed “" + title + "” from saved papers.")
+  } catch (error) {
+    const kind = problem(error)
+    const message = "Could not change “" + title + "”. " + (problemText[kind] ?? "Try again.")
+    setText(byId("mark-alert"), message)
+    for (const node of document.querySelectorAll("[data-mark-note]")) {
+      if (node.dataset.markNote !== id) continue
+      node.classList.add("error")
+      setText(node, message)
+    }
+  } finally {
+    pendingMarks.delete(id)
+    syncMarks(id)
+  }
+}
+
+// ----- Result rows -----
+
+function openButton(item) {
+  const button = element("button", "item-open", itemTitle(item))
+  button.type = "button"
+  button.dataset.open = item.item_id
+  button.addEventListener("click", () => openItem(item.item_id, button))
+  return button
+}
+
+function resultRow(item, compact) {
+  itemTitles.set(item.item_id, itemTitle(item))
+  const row = element("li")
+  row.dataset.item = item.item_id
+  row.append(openButton(item), badges(item), metaLine(item))
+  if (!compact) {
+    const snippet = text(item.snippet)
+    if (snippet) row.append(element("p", "snippet", snippet))
+    const labels = topicLabels(item)
+    if (labels) row.append(labels)
+    const summary = resultSummary(item)
+    if (summary) row.append(summary)
+    markOf(item)
+    row.append(markControls(item))
+    const note = element("p", "mark-note")
+    note.dataset.markNote = item.item_id
+    row.append(note)
+  }
+  return row
+}
+
+function usableItems(value) {
+  // Retracted and withdrawn items never appear in lists, even if one slips through.
+  return list(value).filter((item) => isObject(item) && validId(item.item_id) && !isGone(item))
+}
+
+// ----- Page load and status -----
+
+// The calm set-up view for `not_configured`, `config_invalid` and `disabled`.
+function showSetup(reason, moveFocus) {
+  const [title, body] = setupViews[reason] ?? setupViews.not_configured
+  byId("research-layout").hidden = true
+  byId("setup-panel").hidden = false
+  byId("setup-panel").dataset.reason = reason
+  setText(byId("setup-title"), title)
+  setText(byId("setup-text"), body)
+  setText(byId("page-status"), "")
+  if (moveFocus) byId("setup-title").focus()
+}
+
+async function loadPage(moveFocus = false) {
+  byId("page-retry").hidden = true
+  setText(byId("page-error"), "")
+  setText(byId("page-status"), "Loading research…")
+  let data
+  try {
+    data = await request(apiPath + "/status")
+  } catch (error) {
+    const kind = problem(error)
+    if (isSetup(kind)) {
+      showSetup(kind, moveFocus)
+      return
+    }
+    byId("setup-panel").hidden = true
+    setText(byId("page-status"), "")
+    setText(byId("page-error"), kind === "unavailable"
+      ? "The research index is unavailable right now. The local database or search index may not be running. Search, topics and the research chat will work again once it is."
+      : problemText[kind])
+    byId("research-layout").hidden = true
+    byId("page-retry").hidden = false
+    if (moveFocus) byId("page-retry").focus()
+    return
+  }
+  if (data.enabled === false) {
+    showSetup("disabled", moveFocus)
+    return
+  }
+  status = data
+  byId("setup-panel").hidden = true
+  byId("research-layout").hidden = false
+  setText(byId("page-status"), "")
+  renderStatus()
+  notifyChat("chatStatusChanged")
+  if (status.last_run == null) setText(byId("results-empty"), "No daily update has run yet, so there is nothing to search.")
+  if (moveFocus) byId("research-content").focus()
+  loadTopics()
+}
+
+async function refreshStatus(announce) {
+  const node = byId("status-refresh-status")
+  if (announce) setText(node, "Refreshing status…")
+  try {
+    const data = await request(apiPath + "/status")
+    if (data.enabled !== false) status = data
+    renderStatus()
+    notifyChat("chatStatusChanged")
+    if (announce) setText(node, "Status refreshed.")
+  } catch (error) {
+    if (announce) setText(node, "Could not refresh the status. " + problemText[problem(error)])
+  }
+}
+
+function updateLine() {
+  const run = object(status?.last_run)
+  if (status?.last_run == null) return "No daily update has run yet."
+  const when = formatTime(run.finished_at) || formatTime(run.started_at)
+  const fresh = count(run.new_items)
+  const parts = [when ? "Updated " + when : "Last update time not reported"]
+  if (fresh !== null) parts.push(fresh === 0 ? "nothing new" : numberFormat.format(fresh) + " new")
+  if (run.outcome === "partial") parts.push("some sources did not update")
+  if (run.outcome === "failed") parts[0] = when ? "Last update failed " + when : "Last update failed"
+  return parts.join(" · ")
+}
+
+function spendText(spent, cap, period) {
+  const spentText = money(amount(spent))
+  const capText = money(amount(cap), 2)
+  if (spentText && capText) return spentText + " of the " + capText + " " + period + " limit"
+  if (spentText) return spentText + " (limit not reported)"
+  return ""
+}
+
+function aiState() {
+  const ai = object(status?.ai)
+  const spend = object(ai.spend)
+  const caps = object(ai.caps)
+  return {
+    ai,
+    today: spend.today_usd,
+    month: spend.month_usd,
+    askToday: spend.ask_today_usd,
+    dailyCap: caps.daily_usd,
+    monthlyCap: caps.monthly_usd,
+    askCap: caps.ask_daily_usd,
+  }
+}
+
+function renderStatus() {
+  setText(byId("research-status-line"), updateLine())
+  const run = object(status?.last_run)
+  const counts = object(status?.counts)
+  const index = object(status?.index)
+  const model = object(status?.model)
+  const { ai, today, month, askToday, dailyCap, monthlyCap, askCap } = aiState()
+
+  const facts = byId("status-facts")
+  facts.replaceChildren()
+  addFact(facts, "Last update", status?.last_run == null ? missing("No daily update has run yet") : formatTime(run.finished_at) || formatTime(run.started_at))
+  if (status?.last_run != null) addFact(facts, "Outcome", outcomeWords[run.outcome] ?? text(run.outcome))
+  const items = count(counts.items)
+  addFact(facts, "Papers indexed", items === null ? "" : numberFormat.format(items))
+  const recent = count(counts.new_30d)
+  addFact(facts, "New in 30 days", recent === null ? "" : numberFormat.format(recent))
+  addFact(facts, "Search index", text(index.collection) || text(index.alias) || text(index.build))
+  addFact(facts, "Search model", text(model.embedding))
+  addFact(facts, "Summary model", text(model.summary))
+  const queue = count(ai.queue)
+  addFact(facts, "Summaries waiting", queue === null ? "" : numberFormat.format(queue))
+
+  const warnings = []
+  const failures = count(status?.consecutive_failures)
+  if (failures !== null && failures >= 3) {
+    warnings.push("The daily update has failed " + failures + " times in a row. Run research_daily status on this PC to see why.")
+  }
+  const paused = text(ai.paused_reason)
+  if (paused) warnings.push("AI summaries paused: " + (pausedWords.get(paused) ?? paused) + ". Search still works.")
+  const warning = byId("status-warning")
+  warning.hidden = warnings.length === 0
+  setText(warning, warnings.join(" "))
+
+  const hosts = byId("status-hosts")
+  hosts.replaceChildren()
+  const outbound = list(status?.outbound_30d).filter((row) => text(row?.host))
+  for (const row of outbound) {
+    const requests = count(row.requests)
+    const entry = element("li")
+    entry.append(element("span", "", text(row.host)), requests === null ? missing() : element("span", "count", counted(requests, "request")))
+    hosts.append(entry)
+  }
+  const modelRows = list(status?.model_requests_30d).filter((row) => text(row?.feature))
+  if (modelRows.length) {
+    const entry = element("li")
+    const parts = modelRows.map((row) => {
+      const requests = count(row.requests)
+      return (featureWords.get(row.feature) ?? text(row.feature)) + ": " + (requests === null ? "not reported" : numberFormat.format(requests))
+    })
+    entry.append(element("span", "", "openrouter.ai"), element("span", "count", parts.join("; ")))
+    hosts.append(entry)
+  }
+  if (!outbound.length && !modelRows.length) {
+    const entry = element("li")
+    entry.append(status?.last_run == null && Array.isArray(status?.outbound_30d)
+      ? element("span", "", "No requests yet.")
+      : missing("Request counts not reported"))
+    hosts.append(entry)
+  }
+
+  const spend = byId("status-spend")
+  spend.replaceChildren()
+  // `ai.enabled` is the daily update's own AI setting, as its last run recorded it.
+  addFact(spend, "AI summaries", ai.enabled === true ? "On in the daily update"
+    : ai.enabled === false ? "Turned off in the daily update" : missing("Not reported by a daily update yet"))
+  addFact(spend, "Ask AI", askSettingText(ai))
+  addFact(spend, "Summaries today", spendText(today, dailyCap, "daily"))
+  addFact(spend, "This month", spendText(month, monthlyCap, "monthly"))
+  addFact(spend, "Questions today (Ask AI, chat and nutrition)", spendText(askToday, askCap, "daily"))
+  const chat = status?.chat
+  addFact(spend, "Research chat", chat?.enabled === true ? "Switched on"
+    : chat?.enabled === false ? "Switched off" : missing("Not reported"))
+  // The daily update's key, from that update's own key check; this page asks OpenRouter nothing.
+  const left = money(amount(ai.limit_remaining_usd), 2)
+  if (left) {
+    const when = formatTime(ai.limit_checked_at)
+    addFact(spend, "Credit left on the daily update’s key", left + (when
+      ? ", as checked by the daily update on " + when
+      : ", as checked by the last daily update (time not reported)"))
+  }
+}
+
+function askSettingText(ai) {
+  if (ai.ask_enabled === false) return "Switched off"
+  if (ai.ask_enabled !== true) return missing("Not reported")
+  return ai.ask_configured === false ? "Switched on, but no OpenRouter key for Ask AI" : "Switched on"
+}
+
+// ----- Topics -----
+
+async function loadTopics() {
+  setText(byId("topics-status"), "Loading topics…")
+  setText(byId("topics-error"), "")
+  byId("topics-retry").hidden = true
+  byId("topics-empty").hidden = true
+  let data
+  try {
+    data = await request(apiPath + "/topics")
+  } catch (error) {
+    setText(byId("topics-status"), "")
+    const kind = problem(error)
+    setText(byId("topics-error"), "Could not load topics. " + problemText[kind])
+    byId("topics-retry").hidden = isSetup(kind)
+    if (initialTopic) {
+      setText(byId("recent-topic"), "The topic list could not be loaded, so recent publications for the linked topic cannot be shown.")
+      initialTopic = null
+    }
+    return
+  }
+  const rows = Array.isArray(data) ? data : list(data.topics)
+  topics = rows.filter((topic) => isObject(topic) && topicPattern.test(topic.topic_key ?? "") && text(topic.label))
+  topicByKey = new Map(topics.map((topic) => [topic.topic_key, topic]))
+  mineKnown = topics.some((topic) => typeof topic.mine === "boolean")
+  setText(byId("topics-status"), "")
+  renderTopicFilter()
+  renderMineToggle()
+  renderTopics()
+  if (initialTopic) {
+    const key = initialTopic
+    initialTopic = null
+    selectTopic(key, false)
+  }
+}
+
+function groupLabel(topic) {
+  const label = text(topic.group_label)
+  if (label) return label
+  const key = text(topic.group_key) || text(topic.group)
+  if (key) return key.charAt(0).toUpperCase() + key.slice(1).replace(/_/g, " ")
+  const origin = topic.topic_key.split(":")[0]
+  return origin === "activity" ? "Activities" : origin === "goal" ? "Goals" : origin === "custom" ? "Your topics" : "Other tests"
+}
+
+function groupedTopics(rows) {
+  const groups = new Map()
+  for (const topic of rows) {
+    const label = groupLabel(topic)
+    if (!groups.has(label)) groups.set(label, [])
+    groups.get(label).push(topic)
+  }
+  return groups
+}
+
+function renderTopicFilter() {
+  const select = byId("filter-topic")
+  const value = select.value
+  select.replaceChildren(new Option("All topics", ""))
+  if (mineKnown) select.append(new Option("My tests", "__mine"))
+  for (const [label, rows] of groupedTopics(topics)) {
+    const group = document.createElement("optgroup")
+    group.label = label
+    for (const topic of rows) group.append(new Option(text(topic.label), topic.topic_key))
+    select.append(group)
+  }
+  select.value = [...select.options].some((option) => option.value === value) ? value : ""
+}
+
+function renderMineToggle() {
+  const toggle = byId("mine-toggle")
+  toggle.setAttribute("aria-pressed", String(mineOnly && mineKnown))
+  if (mineKnown) toggle.removeAttribute("aria-disabled")
+  else toggle.setAttribute("aria-disabled", "true")
+  setText(byId("mine-hint"), mineKnown
+    ? "Shows only topics for tests in your saved results. This is worked out on this PC and is not sent anywhere."
+    : "Your saved results could not be matched to topics, so this filter is unavailable.")
+}
+
+function renderTopics() {
+  const container = byId("topic-groups")
+  container.replaceChildren()
+  const empty = byId("topics-empty")
+  const rows = mineOnly ? topics.filter((topic) => topic.mine === true) : topics
+  empty.hidden = rows.length > 0
+  if (!topics.length) setText(empty, "No topics are set up yet.")
+  else if (!rows.length) setText(empty, "None of your saved results match a topic yet.")
+  for (const [label, group] of groupedTopics(rows)) {
+    const details = element("details")
+    details.open = mineOnly || group.some((topic) => topic.topic_key === selectedTopic)
+    details.append(element("summary", "", label + " (" + group.length + ")"))
+    const ul = element("ul", "topic-list")
+    for (const topic of group) {
+      const button = element("button")
+      button.type = "button"
+      button.dataset.topic = topic.topic_key
+      button.setAttribute("aria-pressed", String(topic.topic_key === selectedTopic))
+      button.append(element("span", "", text(topic.label)))
+      const extra = []
+      if (topic.mine === true) extra.push("In your results")
+      const fresh = count(topic.new_30d)
+      if (fresh !== null) extra.push(fresh === 0 ? "None new in 30 days" : numberFormat.format(fresh) + " new in 30 days")
+      if (topic.enabled === false) extra.push("Not updated daily")
+      if (extra.length) button.append(element("span", "topic-extra", extra.join(" · ")))
+      button.addEventListener("click", () => selectTopic(topic.topic_key, true))
+      const li = element("li")
+      li.append(button)
+      ul.append(li)
+    }
+    details.append(ul)
+    container.append(details)
+  }
+}
+
+function toggleMine() {
+  const toggle = byId("mine-toggle")
+  if (toggle.getAttribute("aria-disabled") === "true") return
+  mineOnly = !mineOnly
+  renderMineToggle()
+  renderTopics()
+  const shown = mineOnly ? topics.filter((topic) => topic.mine === true).length : topics.length
+  setText(byId("topics-status"), mineOnly
+    ? "Showing " + counted(shown, "topic") + " for tests in your results."
+    : "Showing all " + counted(shown, "topic") + ".")
+}
+
+function selectTopic(key, moveFocus) {
+  const topic = topicByKey.get(key)
+  if (!topic) {
+    setText(byId("recent-topic"), "That topic is not in the topic list.")
+    return
+  }
+  selectedTopic = key
+  for (const button of document.querySelectorAll("button[data-topic]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.topic === key))
+  }
+  byId("filter-topic").value = key
+  const url = new URL(location.href)
+  url.searchParams.set("topic", key)
+  url.hash = ""
+  history.replaceState(null, "", url)
+  setText(byId("recent-title"), "Recent publications: " + text(topic.label))
+  setText(byId("recent-topic"), "The newest journal articles indexed for this topic, by PubMed entry date. They are the same whatever your results.")
+  byId("recent-search").hidden = false
+  loadRecent(key)
+  notifyChat("chatFiltersChanged")
+  if (moveFocus) byId("recent-title").focus()
+}
+
+async function loadRecent(key) {
+  const token = ++recentToken
+  const listNode = byId("recent")
+  listNode.replaceChildren()
+  byId("recent-empty").hidden = true
+  byId("recent-retry").hidden = true
+  setText(byId("recent-error"), "")
+  setText(byId("recent-status"), "Loading recent publications…")
+  let data
+  try {
+    data = await request(apiPath + "/topics/" + encodeURIComponent(key) + "/recent?limit=3")
+  } catch (error) {
+    if (token !== recentToken) return
+    setText(byId("recent-status"), "")
+    const kind = problem(error)
+    setText(byId("recent-error"), kind === "not-found"
+      ? "This topic is not in the research library."
+      : "Could not load recent publications. " + problemText[kind])
+    byId("recent-retry").hidden = kind === "not-found" || isSetup(kind)
+    return
+  }
+  if (token !== recentToken) return
+  // The route returns active journal articles only (ui_store.recent).
+  const items = usableItems(data.items).slice(0, 3)
+  for (const item of items) listNode.append(resultRow(item, true))
+  const empty = byId("recent-empty")
+  empty.hidden = items.length > 0
+  setText(empty, "No journal articles have been indexed for this topic yet.")
+  setText(byId("recent-status"), items.length ? "Showing " + counted(items.length, "recent article") + "." : "")
+}
+
+// ----- Search -----
+
+// The form as chosen: { topic, mine, study_type, kind, year_from, year_to }.
+function readForm() {
+  const form = {}
+  const errors = []
+  const topic = byId("filter-topic").value
+  if (topic === "__mine") form.mine = true
+  else if (topic) form.topic = topic
+  const studyType = byId("filter-study-type").value
+  if (studyType) form.study_type = studyType
+  const kind = byId("filter-kind").value
+  if (kind) form.kind = kind
+  const fromField = byId("filter-year-from")
+  const toField = byId("filter-year-to")
+  const years = {}
+  for (const [field, name] of [[fromField, "year_from"], [toField, "year_to"]]) {
+    const raw = field.value.trim()
+    if (!raw && field.validity.badInput) {
+      errors.push(field)
+      continue
+    }
+    if (!raw) continue
+    const year = Number(raw)
+    if (!Number.isInteger(year) || year < minYear || year > maxYear) errors.push(field)
+    else years[name] = year
+  }
+  if (!errors.length && years.year_from && years.year_to && years.year_from > years.year_to) errors.push(fromField, toField)
+  Object.assign(form, years)
+  return { form, errors }
+}
+
+function mineTopicKeys() {
+  return topics.filter((topic) => topic.mine === true).map((topic) => topic.topic_key)
+}
+
+// The `filters` object of api/research/search.py (`parse_filters`). "My tests" is expanded on
+// this PC into its topic keys for the local search only; it is never sent to the chat.
+function searchFilters(form) {
+  const filters = {}
+  if (form.mine) filters.topics = mineTopicKeys()
+  else if (form.topic) filters.topics = [form.topic]
+  if (form.study_type) filters.study_types = [form.study_type]
+  if (form.kind) filters.kinds = [form.kind]
+  if (form.year_from) filters.year_from = form.year_from
+  if (form.year_to) filters.year_to = form.year_to
+  return filters
+}
+
+// The chat takes at most one topic (review M7) and never "My tests".
+function askFilters(form) {
+  const filters = {}
+  if (form.topic && !form.mine) filters.topics = [form.topic]
+  if (form.study_type) filters.study_types = [form.study_type]
+  if (form.kind) filters.kinds = [form.kind]
+  if (form.year_from) filters.year_from = form.year_from
+  if (form.year_to) filters.year_to = form.year_to
+  return filters
+}
+
+function describeFilters(form) {
+  const parts = []
+  if (form.mine) parts.push("My tests")
+  if (form.topic) parts.push("Topic: " + (text(topicByKey.get(form.topic)?.label) || form.topic))
+  if (form.study_type) parts.push(studyTypeWord(form.study_type))
+  if (form.kind) parts.push(kindWords[form.kind] ?? form.kind)
+  if (form.year_from && form.year_to) parts.push(form.year_from + " to " + form.year_to)
+  else if (form.year_from) parts.push("From " + form.year_from)
+  else if (form.year_to) parts.push("Up to " + form.year_to)
+  return parts.length ? parts.join(" · ") : "None"
+}
+
+function setQueryError(message) {
+  const input = byId("search-q")
+  setText(byId("search-q-error"), message)
+  if (message) input.setAttribute("aria-invalid", "true")
+  else input.removeAttribute("aria-invalid")
+}
+
+function checkFilters() {
+  const { form, errors } = readForm()
+  byId("filter-year-from").removeAttribute("aria-invalid")
+  byId("filter-year-to").removeAttribute("aria-invalid")
+  setText(byId("filter-years-error"), errors.length ? "Enter years between " + minYear + " and " + maxYear + ", with the first year no later than the second." : "")
+  for (const field of errors) field.setAttribute("aria-invalid", "true")
+  return { form, errors }
+}
+
+function submitSearch(event) {
+  event.preventDefault()
+  const input = byId("search-q")
+  const q = input.value.trim()
+  const { form, errors } = checkFilters()
+  if (!q) {
+    setQueryError("Type what you want to search for.")
+    input.focus()
+    return
+  }
+  setQueryError("")
+  if (errors.length) {
+    errors[0].focus()
+    return
+  }
+  lastSearch = { q, form }
+  runSearch()
+}
+
+function showResults(items, emptyText) {
+  const results = byId("results")
+  results.replaceChildren(...items.map((item) => resultRow(item, false)))
+  for (const item of items) syncMarks(item.item_id)
+  const key = byId("results-key")
+  const labels = items.flatMap((item) => itemLabels(item).map(([label]) => label))
+  key.replaceChildren(...[labelKey(labels)].filter(Boolean))
+  const empty = byId("results-empty")
+  empty.hidden = items.length > 0
+  setText(empty, emptyText)
+  setText(byId("results-status"), items.length ? counted(items.length, "result") + "." : "No results.")
+}
+
+async function runSearch() {
+  if (!lastSearch) return
+  const token = ++searchToken
+  if (!byId("item-view").hidden) closeItem(false)
+  const results = byId("results")
+  byId("results-retry").hidden = true
+  byId("results-empty").hidden = true
+  byId("results-mode").hidden = true
+  setText(byId("results-error"), "")
+  const filters = searchFilters(lastSearch.form)
+  if (lastSearch.form.mine && !filters.topics.length) {
+    // No topic matches the owner's tests, so nothing is searched.
+    showResults([], "None of your saved results match a topic yet, so a search limited to My tests finds nothing.")
+    return
+  }
+  setText(byId("results-status"), "Searching on this PC…")
+  results.setAttribute("aria-busy", "true")
+  let data
+  try {
+    data = await request(apiPath + "/search", jsonOptions("POST", { q: lastSearch.q, filters }), searchTimeout)
+  } catch (error) {
+    if (token !== searchToken) return
+    results.removeAttribute("aria-busy")
+    results.replaceChildren()
+    byId("results-key").replaceChildren()
+    setText(byId("results-status"), "")
+    const kind = problem(error)
+    const refused = error.status === 400 || error.status === 422
+    setText(byId("results-error"), refused ? "The search could not be run with these words or filters. Change them and try again."
+      : storageReasons.has(kind) ? problemText[kind]
+        : "The search did not finish. " + problemText[kind])
+    byId("results-retry").hidden = isSetup(kind) || refused
+    return
+  }
+  if (token !== searchToken) return
+  results.removeAttribute("aria-busy")
+  if (!Array.isArray(data.results)) {
+    results.replaceChildren()
+    byId("results-key").replaceChildren()
+    setText(byId("results-status"), "")
+    setText(byId("results-error"), problemText.unreadable)
+    byId("results-retry").hidden = false
+    return
+  }
+  const note = modeNotes.get(text(data.mode)) ?? ""
+  byId("results-mode").hidden = !note
+  setText(byId("results-mode"), note)
+  showResults(usableItems(data.results), status?.last_run == null
+    ? "No daily update has run yet, so there is nothing to search."
+    : "No papers match this search. Try other words or fewer filters. Hidden papers are left out.")
+}
+
+// ----- Item view -----
+
+async function openItem(id, origin) {
+  if (!validId(id)) return
+  const token = ++itemToken
+  // Moving between versions inside the item view keeps the original place to return to.
+  if (!origin?.closest("#item-view")) itemOrigin = origin ?? null
+  openItemId = id
+  byId("results-panel").hidden = true
+  const view = byId("item-view")
+  view.hidden = false
+  byId("item-body").replaceChildren()
+  byId("item-retry").hidden = true
+  setText(byId("item-error"), "")
+  setText(byId("item-status"), "")
+  const title = byId("item-title")
+  setText(title, itemTitles.get(id) ?? "Loading paper…")
+  title.focus()
+  setText(byId("item-status"), "Loading the paper…")
+  let item
+  try {
+    item = await request(apiPath + "/items/" + encodeURIComponent(id))
+  } catch (error) {
+    if (token !== itemToken) return
+    setText(byId("item-status"), "")
+    const kind = problem(error)
+    setText(byId("item-error"), kind === "not-found"
+      ? "This paper is no longer in the research library."
+      : "Could not load the paper. " + problemText[kind])
+    byId("item-retry").hidden = kind === "not-found" || isSetup(kind)
+    return
+  }
+  if (token !== itemToken) return
+  if (!validId(item.item_id)) item.item_id = id
+  setText(byId("item-status"), "")
+  renderItem(item)
+}
+
+function closeItem(restoreFocus = true) {
+  itemToken++
+  openItemId = null
+  byId("item-view").hidden = true
+  byId("results-panel").hidden = false
+  if (!restoreFocus) {
+    itemOrigin = null
+    return
+  }
+  if (itemOrigin?.isConnected && !itemOrigin.closest("[hidden]")) itemOrigin.focus()
+  else byId("results-title").focus()
+  itemOrigin = null
+}
+
+function linkedItemButton(content, id) {
+  const button = element("button", "quiet", content)
+  button.type = "button"
+  button.addEventListener("click", () => openItem(id, button))
+  return button
+}
+
+function itemSection(title) {
+  const section = element("section", "item-section")
+  section.append(element("h3", "", title))
+  return section
+}
+
+function abstractNode(item) {
+  const wrap = element("div", "abstract")
+  // Each is a list of `{section_label, body}` (ui_store._parts), or null.
+  const parts = item.kind === "trial" ? item.trial_summary ?? item.abstract : item.abstract ?? item.trial_summary
+  for (const part of list(parts)) {
+    const body = text(part?.body)
+    if (!body) continue
+    const paragraph = element("p")
+    const label = text(part.section_label)
+    if (label) paragraph.append(element("span", "section-label", label + ". "))
+    paragraph.append(body)
+    wrap.append(paragraph)
+  }
+  if (!wrap.childElementCount) wrap.append(element("p", "missing", "No abstract is available for this record."))
+  return wrap
+}
+
+function safeUrl(value) {
+  try {
+    const url = new URL(text(value))
+    if (url.protocol !== "https:" || !linkHosts.has(url.hostname) || url.username || url.password) return ""
+    return url.href
+  } catch {
+    return ""
+  }
+}
+
+const linkKindWords = { pubmed: "PubMed record", pmc: "PubMed Central", doi: "DOI", ctgov: "ClinicalTrials.gov" }
+
+function sourceLinks(item) {
+  const links = []
+  const add = (label, href) => {
+    const safe = safeUrl(href)
+    if (safe && !links.some((link) => link.href === safe)) links.push({ label, href: safe })
+  }
+  const pmid = String(item.pmid ?? "")
+  if (/^\d{1,9}$/.test(pmid)) add("PubMed record " + pmid, "https://pubmed.ncbi.nlm.nih.gov/" + pmid + "/")
+  const pmcid = text(item.pmcid).toUpperCase()
+  if (/^PMC\d{1,9}$/.test(pmcid)) add("PubMed Central " + pmcid, "https://pmc.ncbi.nlm.nih.gov/articles/" + pmcid + "/")
+  const nct = text(item.nct_id).toUpperCase()
+  if (/^NCT\d{8}$/.test(nct)) add("ClinicalTrials.gov " + nct, "https://clinicaltrials.gov/study/" + nct)
+  const doi = text(item.doi)
+  if (/^10\.\d{4,9}\/\S{1,300}$/.test(doi)) add("DOI " + doi, "https://doi.org/" + doi.split("/").map(encodeURIComponent).join("/"))
+  const extra = Array.isArray(item.links) ? item.links : isObject(item.links)
+    ? Object.entries(item.links).map(([label, url]) => ({ label, url })) : []
+  for (const link of extra) {
+    const label = text(link?.label).slice(0, 80) || linkKindWords[text(link?.kind)] || "Source"
+    add(label, link?.url ?? link?.href)
+  }
+  return links
+}
+
+function sourceList(links) {
+  const ul = element("ul", "source-links")
+  for (const link of links) {
+    const anchor = element("a", "", link.label)
+    anchor.href = link.href
+    anchor.target = "_blank"
+    anchor.rel = "noopener noreferrer"
+    anchor.referrerPolicy = "no-referrer"
+    anchor.append(element("span", "visually-hidden", " (opens in a new tab)"))
+    const li = element("li")
+    li.append(anchor)
+    ul.append(li)
+  }
+  return ul
+}
+
+function attributionFor(item) {
+  const given = Array.isArray(item.attribution) ? item.attribution.map(text).filter(Boolean) : [text(item.attribution)].filter(Boolean)
+  if (given.length) return given
+  if (isPreprint(item)) return [(serverWords[text(item.preprint_server).toLowerCase()] ?? "The preprint server") + " (api.biorxiv.org)"]
+  if (item.kind === "trial") return ["ClinicalTrials.gov, U.S. National Library of Medicine"]
+  return ["Courtesy of the U.S. National Library of Medicine"]
+}
+
+function renderItem(item) {
+  itemTitles.set(item.item_id, itemTitle(item))
+  setText(byId("item-title"), itemTitle(item))
+  const body = byId("item-body")
+  body.replaceChildren()
+  if (isGone(item)) {
+    body.append(element("p", "warning retracted", "This record is marked " + statusWords[item.status].toLowerCase() +
+      ". It no longer appears in results, and its text and summary have been removed."))
+  }
+  const labels = itemLabels(item)
+  body.append(badgeList(labels))
+  const hints = badgeHints(labels.map(([label]) => label))
+  if (hints) body.append(hints)
+  body.append(metaLine(item))
+  // The item route is the freshest source of the mark, unless a change is in flight.
+  if ("mark" in item && !pendingMarks.has(item.item_id)) {
+    marks.set(item.item_id, item.mark === "saved" || item.mark === "hidden" ? item.mark : null)
+  }
+  markOf(item)
+  body.append(markControls(item))
+  const note = element("p", "mark-note")
+  note.dataset.markNote = item.item_id
+  body.append(note)
+  syncMarks(item.item_id)
+
+  const version = object(item.published_version)
+  if (isPreprint(item) && validId(version.item_id)) {
+    const p = element("p", "item-meta", "A journal version of this preprint has been indexed.")
+    body.append(p, linkedItemButton("Open the journal version", version.item_id))
+  }
+  const preprint = object(item.preprint_version)
+  if (!isPreprint(item) && validId(preprint.item_id)) {
+    body.append(linkedItemButton("Open the earlier preprint version", preprint.item_id))
+  }
+
+  if (item.kind !== "trial") body.append(itemSummary(item))
+  body.append(factColumns(item))
+
+  const abstract = itemSection(item.kind === "trial" ? "Registry summary" : "Abstract")
+  abstract.append(abstractNode(item))
+  body.append(abstract)
+
+  const source = itemSection("Source")
+  const links = sourceLinks(item)
+  if (links.length) {
+    source.append(sourceList(links), element("p", "hint", "Links open the source site in a new tab. That site can see which paper you opened."))
+  } else {
+    source.append(element("p", "missing", "No source link is available for this record."))
+  }
+  const facts = element("dl", "facts")
+  addFact(facts, "Credit", attributionFor(item).join(" · "))
+  addFact(facts, "Licence", text(item.licence) || missing("Not stated"))
+  addFact(facts, "Retrieved", formatDay(item.retrieved_at) || formatDay(item.last_seen_at))
+  source.append(facts)
+  const history = list(item.status_history).filter(isObject)
+  if (history.length) {
+    source.append(element("h4", "", "Reported status"))
+    const ul = element("ul", "history")
+    for (const entry of history) {
+      // Only the current status is stored, often with no date (`at: null`): then no date is shown.
+      const source = text(entry.source)
+      const parts = [statusWords[entry.status] ?? text(entry.status), entry.at ? formatDay(entry.at) : "", source ? "reported by " + source : ""]
+      ul.append(element("li", "", parts.filter(Boolean).join(" · ")))
+    }
+    source.append(ul)
+  }
+  body.append(source)
+}
+
+function itemSummary(item) {
+  const section = element("section", "item-section ai-block")
+  const head = element("div", "summary-head")
+  head.append(element("h3", "", summaryHeading))
+  const labels = summaryLabels(item)
+  if (labels.length) head.append(badgeList(labels))
+  section.append(head)
+  const summary = item.summary
+  if (summaryPassed(summary)) {
+    section.append(element("p", "ai-label", summaryNote(summary, false)))
+    section.append(element("p", "", text(summary.plain_summary)))
+  } else if (isObject(summary) && summary.state === "rejected") {
+    section.append(element("p", "unavailable", summaryUnavailable))
+  } else {
+    section.append(element("p", "unavailable", "No AI summary yet. Summaries are written during the daily update."))
+  }
+  return section
+}
+
+function factColumns(item) {
+  const columns = element("div", "fact-columns")
+  const indexed = element("section", "fact-box")
+  indexed.append(element("h3", "", "Indexed facts"))
+  const indexedFacts = element("dl", "facts")
+  addFact(indexedFacts, "Kind", kindWords[item.kind] ?? text(item.kind))
+  addFact(indexedFacts, "Study type", indexedAs(item))
+  addFact(indexedFacts, "Journal", text(item.journal) || (isPreprint(item) ? missing("Not published in a journal") : ""))
+  addFact(indexedFacts, "Published", formatDay(item.published_date))
+  addFact(indexedFacts, "Language", text(item.language))
+  addFact(indexedFacts, "Population", item.population_tag === "animal" ? "Animal study"
+    : item.population_tag === "human" || item.population_tag === "humans" ? "Humans" : missing("Not indexed"))
+  addFact(indexedFacts, "Status", statusWords[item.status] ?? text(item.status))
+  if (item.kind === "trial") {
+    addFact(indexedFacts, "Trial status", text(item.trial_status))
+    addFact(indexedFacts, "Trial phase", text(item.trial_phase))
+  }
+  if (isHijackFlagged(item)) addFact(indexedFacts, "Journal check", "Flagged as possibly hijacked (OpenAlex)")
+  indexed.append(indexedFacts)
+  columns.append(indexed)
+
+  if (item.kind === "trial") return columns
+  const summary = object(item.summary)
+  const basis = summary.basis === "full_text" ? "full text" : "abstract"
+  const machine = element("section", "fact-box machine")
+  machine.append(element("h3", "", "AI-extracted from the " + basis + ". Not checked by a person; may be wrong."))
+  if (!summaryPassed(summary)) {
+    machine.append(element("p", "unavailable", summary.state === "rejected" ? "Unavailable: the extraction did not pass the checks on this PC." : "Not extracted yet."))
+    columns.append(machine)
+    return columns
+  }
+  const facts = element("dl", "facts")
+  const notStated = (value) => text(value) || missing("Not stated in the " + basis)
+  const disagrees = summary.design_disagrees_with_index === true || summary.design_matches_index === false
+  if (disagrees) {
+    const design = element("span")
+    design.append("unclear", element("span", "design-note", designDisagreesNote))
+    addFact(facts, "Design", design)
+  } else {
+    addFact(facts, "Design", notStated(studyTypeWord(summary.design)))
+  }
+  addFact(facts, "Population", notStated(summary.population))
+  const sample = text(summary.sample_size_as_printed)
+  addFact(facts, "Sample size", sample ? sample + " (as printed)" : missing("Not stated in the " + basis))
+  addFact(facts, "Follow-up", notStated(summary.follow_up))
+  addFact(facts, "Intervention studied", notStated(summary.intervention_described))
+  addFact(facts, "Main finding", notStated(summary.main_finding))
+  const limitations = list(summary.limitations).map(text).filter(Boolean)
+  if (limitations.length) {
+    const ul = element("ul")
+    for (const limitation of limitations) ul.append(element("li", "", limitation))
+    addFact(facts, "Stated limitations", ul)
+  } else {
+    addFact(facts, "Stated limitations", missing(summary.limitations_stated === false
+      ? "The authors do not state limitations in the " + basis : "Not extracted"))
+  }
+  machine.append(facts)
+  columns.append(machine)
+  return columns
+}
+
+// ----- Research chat (research_chat.js) -----
+
+// research_chat.js is a separate classic script; a hook is called only if it loaded.
+function notifyChat(name) {
+  const hook = globalThis[name]
+  if (typeof hook === "function") hook()
+}
+
+function startChat() {
+  if (typeof globalThis.chatStart === "function") {
+    globalThis.chatStart()
+    return
+  }
+  byId("chat-compose").hidden = true
+  const note = byId("chat-unavailable")
+  note.hidden = false
+  setText(note, "The research chat could not be loaded on this page. Search still works on this PC.")
+}
+
+// ----- Start -----
+
+function start() {
+  const params = new URLSearchParams(location.search)
+  const topic = params.get("topic")
+  if (topic && topicPattern.test(topic)) initialTopic = topic
+  else if (topic) setText(byId("recent-topic"), "The topic in the address is not a recognised topic.")
+
+  byId("search-form").addEventListener("submit", submitSearch)
+  byId("search-q").addEventListener("input", () => {
+    if (byId("search-q").value.trim()) setQueryError("")
+  })
+  byId("search-form").addEventListener("change", () => notifyChat("chatFiltersChanged"))
+  byId("page-retry").addEventListener("click", () => loadPage(true))
+  byId("results-retry").addEventListener("click", runSearch)
+  byId("item-back").addEventListener("click", () => closeItem(true))
+  byId("item-retry").addEventListener("click", () => openItemId && openItem(openItemId, itemOrigin))
+  byId("topics-retry").addEventListener("click", loadTopics)
+  byId("recent-retry").addEventListener("click", () => selectedTopic && loadRecent(selectedTopic))
+  byId("recent-search").addEventListener("click", () => {
+    if (selectedTopic) byId("filter-topic").value = selectedTopic
+    notifyChat("chatFiltersChanged")
+    byId("search-q").focus()
+  })
+  byId("mine-toggle").addEventListener("click", toggleMine)
+  byId("status-refresh").addEventListener("click", () => refreshStatus(true))
+  startChat()
+  loadPage(false)
+}
+
+start()

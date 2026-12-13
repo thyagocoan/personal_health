@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="x-dns-prefetch-control" content="off">
+    <title>System | Personal Health</title>
+    <script src="/theme.js"></script>
+    <link rel="stylesheet" href="/health-ui.css">
+    <link rel="stylesheet" href="/system.css">
+    <script src="/system.js" defer></script>
+  </head>
+  <body class="health-page sys-page">
+    <a class="health-skip-link" href="#health-content">Skip to content</a>
+    <div class="health-workspace">
+      <aside class="health-sidebar">
+        <div class="health-sidebar-top">
+          <a class="health-wordmark" href="/">Personal Health</a>
+          <button type="button" class="health-menu-toggle" aria-expanded="false" aria-controls="health-nav-panel" hidden>Menu</button>
+        </div>
+        <div class="health-nav-panel" id="health-nav-panel">
+          <nav class="health-category-links" aria-label="Health sections">
+            <a href="/#overview">Overview</a>
+            <a href="/health">Health stats</a>
+            <a href="/#cardiovascular">Cardiovascular</a>
+            <a href="/panels">Blood panels</a>
+            <a href="/#training">Training</a>
+            <a href="/#sleep">Sleep</a>
+            <a href="/#body-composition">Body composition</a>
+            <a href="/nutrition">Nutrition</a>
+            <a href="/records">Medical records</a>
+            <a href="/timeline">Timeline</a>
+            <a href="/medicines">Medicines</a>
+            <a href="/research">Research</a>
+            <a href="/askme">Ask me</a>
+            <a href="/#data-sources">Data sources</a>
+            <a href="/profile">Profile</a>
+            <a href="/system" aria-current="page">System</a>
+          </nav>
+          <div class="health-theme-switch" role="group" aria-labelledby="health-theme-label" aria-describedby="health-theme-note" hidden>
+            <span class="health-theme-label" id="health-theme-label">Appearance</span>
+            <span class="visually-hidden" id="health-theme-note">Auto follows the Windows light or dark setting.</span>
+            <div class="health-theme-options">
+              <button type="button" class="health-theme-option" data-theme-choice="auto" aria-pressed="false">Auto</button>
+              <button type="button" class="health-theme-option" data-theme-choice="light" aria-pressed="false">Light</button>
+              <button type="button" class="health-theme-option" data-theme-choice="dark" aria-pressed="false">Dark</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+      <main class="health-content" id="health-content" tabindex="-1">
+        <div class="intro">
+          <h1 class="health-page-heading" id="page-title" tabindex="-1">System</h1>
+          <p>Services, background jobs, backups, keys and updates for the system on this PC. This page shows codes and counts only, never health values.</p>
+        </div>
+
+        <noscript><p class="health-card">Turn on JavaScript in your browser to see the system status.</p></noscript>
+
+        <p class="feedback" id="page-status" role="status">Loading the system status…</p>
+        <p class="feedback error" id="page-error" role="alert"></p>
+        <button type="button" id="page-retry" hidden>Try again</button>
+        <p class="sys-refresh" id="refresh-note"></p>
+        <p class="visually-hidden" id="announce" role="status"></p>
+
+        <nav class="sys-jump" id="jump" aria-label="On this page" hidden>
+          <a href="#setup" id="jump-setup">Set-up</a>
+          <a href="#migration" id="jump-migration">Data move</a>
+          <a href="#services">Services</a>
+          <a href="#jobs">Jobs</a>
+          <a href="#backups">Backups</a>
+          <a href="#storage">Storage</a>
+          <a href="#keys">OpenRouter keys</a>
+          <a href="#spend">Spend</a>
+          <a href="#askme">Ask me</a>
+          <a href="#sharing">Sharing</a>
+          <a href="#receiver">Receiver</a>
+          <a href="#updates">Updates</a>
+        </nav>
+
+        <div class="sys-banners" id="banners"></div>
+
+        <section class="sys-section" id="setup" aria-labelledby="setup-title" hidden>
+          <h2 id="setup-title" tabindex="-1">Set-up</h2>
+          <p class="hint">Finish step 1 first. The other steps can then be done in any order. This list stays here until every step is done or skipped.</p>
+          <p class="sys-progress-line" id="setup-count"></p>
+          <ol class="sys-steps" id="setup-steps"></ol>
+        </section>
+
+        <section class="sys-section" id="migration" aria-labelledby="migration-title" hidden>
+          <h2 id="migration-title" tabindex="-1">Data move</h2>
+          <p class="hint">Progress of copying the data from the old profile into the new database. The lead runs these steps; there is nothing to do here. Only counts are shown.</p>
+          <div class="sys-table-wrap" id="migration-body"></div>
+        </section>
+
+        <section class="sys-section" id="services" aria-labelledby="services-title" hidden>
+          <h2 id="services-title" tabindex="-1">Services</h2>
+          <p class="hint">A restart asks a service to finish what it is doing and exit; Docker then starts it again. The database and the search index cannot be restarted from here, and a stopped container needs Docker Desktop.</p>
+          <ul class="sys-grid" id="services-list"></ul>
+        </section>
+
+        <section class="sys-section" id="jobs" aria-labelledby="jobs-title" hidden>
+          <h2 id="jobs-title" tabindex="-1">Jobs</h2>
+          <p class="hint" id="jobs-zone"></p>
+          <div id="jobs-body"></div>
+        </section>
+
+        <section class="sys-section" id="backups" aria-labelledby="backups-title" hidden>
+          <h2 id="backups-title" tabindex="-1">Backups</h2>
+          <p class="hint">Backups are encrypted and kept in the backup folder on this PC. A restore drill restores the newest backup into a separate scratch database, checks it, then removes it. Your data is not changed.</p>
+          <div class="health-card sys-card" id="backups-body"></div>
+        </section>
+
+        <section class="sys-section" id="storage" aria-labelledby="storage-title" hidden>
+          <h2 id="storage-title" tabindex="-1">Storage</h2>
+          <p class="hint">Sizes of the databases, the search index and the Docker disk. A size the system does not report is shown as not reported, never as zero.</p>
+          <div class="health-card sys-card" id="storage-body"></div>
+        </section>
+
+        <section class="sys-section" id="keys" aria-labelledby="keys-title" hidden>
+          <h2 id="keys-title" tabindex="-1">OpenRouter keys</h2>
+          <p class="hint">Keys are write-only. After you save a key this page never shows it again: only whether one is set, when, and what OpenRouter said when it was checked. Set a spending limit on each key at openrouter.ai as well.</p>
+          <p class="feedback" id="keys-status" role="status"></p>
+          <p class="feedback error" id="keys-error" role="alert"></p>
+          <button type="button" id="keys-retry" hidden>Try again</button>
+          <div class="sys-banners" id="keys-changed"></div>
+          <div class="sys-grid sys-keys" id="keys-list"></div>
+        </section>
+
+        <section class="sys-section" id="spend" aria-labelledby="spend-title" hidden>
+          <h2 id="spend-title" tabindex="-1">Spend</h2>
+          <p class="hint">AI spend by feature, from the spend records on this PC. Ask me has no cap; its spend is still recorded and shown.</p>
+          <div class="health-card sys-card" id="spend-body"></div>
+          <form class="health-card sys-card sys-form" id="caps-form" novalidate>
+            <h3 id="caps-title">Spending caps</h3>
+            <p class="hint">In US dollars. Research stops making AI requests for the rest of the day or month when a cap is reached.</p>
+            <div class="fields">
+              <div class="field">
+                <label for="cap-daily">Daily cap, all research AI</label>
+                <input id="cap-daily" name="daily_usd" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="cap-daily-error">
+                <p class="field-error" id="cap-daily-error"></p>
+              </div>
+              <div class="field">
+                <label for="cap-monthly">Monthly cap, all research AI</label>
+                <input id="cap-monthly" name="monthly_usd" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="cap-monthly-error">
+                <p class="field-error" id="cap-monthly-error"></p>
+              </div>
+              <div class="field">
+                <label for="cap-ask">Daily cap, Ask AI and chat</label>
+                <input id="cap-ask" name="ask_daily_usd" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="cap-ask-error">
+                <p class="field-error" id="cap-ask-error"></p>
+              </div>
+            </div>
+            <div class="sys-actions">
+              <button type="submit" id="caps-save">Save caps</button>
+            </div>
+            <p class="feedback" id="caps-status" role="status"></p>
+            <p class="feedback error" id="caps-error" role="alert"></p>
+          </form>
+          <form class="health-card sys-card sys-form" id="velocity-form" aria-labelledby="velocity-title" novalidate>
+            <h3 id="velocity-title" tabindex="-1">Ask me sending limits</h3>
+            <p class="hint">These are not spending caps; Ask me has none. They limit how fast Ask me sends questions, and show a note here and on Ask me when its spend in the last hour passes the alert level. Sending carries on after the note. The same settings are used on the Ask me page.</p>
+            <div id="velocity-now"></div>
+            <div class="fields">
+              <div class="field">
+                <label for="vel-gap">Seconds between questions, at least (1 to 60)</label>
+                <input id="vel-gap" name="min_seconds" inputmode="numeric" autocomplete="off" spellcheck="false" aria-describedby="vel-gap-error">
+                <p class="field-error" id="vel-gap-error"></p>
+              </div>
+              <div class="field">
+                <label for="vel-hour">Questions an hour, at most (1 to 600)</label>
+                <input id="vel-hour" name="per_hour" inputmode="numeric" autocomplete="off" spellcheck="false" aria-describedby="vel-hour-error">
+                <p class="field-error" id="vel-hour-error"></p>
+              </div>
+              <div class="field">
+                <label for="vel-alert">Alert level for the last hour, US dollars</label>
+                <input id="vel-alert" name="alert_usd_per_hour" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="vel-alert-error">
+                <p class="field-error" id="vel-alert-error"></p>
+              </div>
+            </div>
+            <div class="sys-actions">
+              <button type="submit" id="velocity-save">Save limits</button>
+              <button type="button" id="velocity-retry" hidden>Try again</button>
+            </div>
+            <p class="feedback" id="velocity-status" role="status"></p>
+            <p class="feedback error" id="velocity-error" role="alert"></p>
+          </form>
+        </section>
+
+        <section class="sys-section" id="askme" aria-labelledby="askme-title" hidden>
+          <h2 id="askme-title" tabindex="-1">Ask me</h2>
+          <p class="hint">Ask me sends your questions to an AI model through OpenRouter and answers from the research library on this PC. With the second switch on, a conversation can also use your own records once you turn Use my health data on in it. Its sending limits are under Spend.</p>
+          <div class="health-card sys-card">
+            <p class="feedback" id="askme-load" role="status">Loading the Ask me switches…</p>
+            <div class="sys-switches" id="askme-switches" hidden>
+              <div class="sys-switch-row">
+                <button type="button" class="sys-switch" id="askme-enabled" aria-pressed="false" aria-describedby="askme-enabled-state askme-enabled-note">Ask me</button>
+                <span class="sys-switch-state" id="askme-enabled-state"></span>
+              </div>
+              <p class="hint" id="askme-enabled-note"></p>
+              <div class="sys-switch-row">
+                <button type="button" class="sys-switch" id="askme-owner-data" aria-pressed="false" aria-describedby="askme-owner-data-state askme-owner-data-note">Allow Ask me to use your health data</button>
+                <span class="sys-switch-state" id="askme-owner-data-state"></span>
+              </div>
+              <p class="hint" id="askme-owner-data-note"></p>
+            </div>
+            <div class="sys-actions">
+              <button type="button" id="askme-retry" hidden>Try again</button>
+            </div>
+            <p class="feedback" id="askme-status" role="status"></p>
+            <p class="feedback error" id="askme-error" role="alert"></p>
+          </div>
+        </section>
+
+        <section class="sys-section" id="sharing" aria-labelledby="sharing-title" hidden>
+          <h2 id="sharing-title" tabindex="-1">Sharing</h2>
+          <p class="hint">One switch for every feature that sends your health data to AI, such as Ask me with Use my health data turned on. A stop takes effect from the next request and lasts through restarts and updates. A restore always leaves sharing stopped.</p>
+          <div class="health-card sys-card">
+            <div id="sharing-body"><p>Loading the sharing state…</p></div>
+            <div class="sys-actions">
+              <button type="button" id="sharing-stop" hidden>Stop all sharing now</button>
+              <button type="button" id="sharing-resume" hidden>Resume sharing…</button>
+              <button type="button" id="sharing-retry" hidden>Try again</button>
+            </div>
+            <p class="feedback" id="sharing-status" role="status"></p>
+            <p class="feedback error" id="sharing-error" role="alert"></p>
+          </div>
+        </section>
+
+        <section class="sys-section" id="receiver" aria-labelledby="receiver-title" hidden>
+          <h2 id="receiver-title" tabindex="-1">Receiver</h2>
+          <p class="hint">The iPad sends Apple Health exports to this address. A new certificate or token has to be set up on the iPad again.</p>
+          <div class="health-card sys-card" id="receiver-body"></div>
+          <div class="health-card sys-card sys-token" id="token-box" hidden>
+            <h3 id="token-title" tabindex="-1">Upload token</h3>
+            <p class="hint">Shown because you asked for it. Hide it when you have copied it to the iPad.</p>
+            <p class="sys-secret"><code id="token-value"></code></p>
+            <div class="sys-actions"><button type="button" id="token-hide">Hide token</button></div>
+          </div>
+        </section>
+
+        <section class="sys-section" id="updates" aria-labelledby="updates-title" hidden>
+          <h2 id="updates-title" tabindex="-1">Updates</h2>
+          <p class="hint">A weekly check looks for new base images, security advisories for the packages in the running images, and new Qdrant releases. It changes nothing by itself. The lead prepares and tests an update in the project folder; it is then applied with the update command below, which makes a backup before anything changes. The previous build stays available to go back to.</p>
+          <div class="health-card sys-card" id="updates-body"></div>
+          <details class="sys-command">
+            <summary>Update command</summary>
+            <p class="hint">Run in PowerShell from the project folder, after the lead has prepared the update.</p>
+            <p><code>$env:PHI_REV = git rev-parse --short=12 HEAD; $env:APT_REFRESH = "$env:PHI_REV-$(Get-Date -Format yyyyMMdd)"; $env:PHI_CHECKOUT = (Get-Location).Path; docker compose --env-file "$env:LOCALAPPDATA\PersonalHealth\platform.env" -f compose.platform.yaml up -d --build --wait</code></p>
+          </details>
+        </section>
+      </main>
+    </div>
+
+    <dialog class="sys-dialog" id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-detail confirm-more">
+      <form class="sys-dialog-body" id="confirm-form" novalidate>
+        <h2 id="confirm-title" tabindex="-1">Confirm</h2>
+        <p id="confirm-detail"></p>
+        <div class="sys-dialog-more" id="confirm-more"></div>
+        <div class="field" id="confirm-typed-field" hidden>
+          <label for="confirm-typed" id="confirm-typed-label"></label>
+          <input type="text" id="confirm-typed" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100" aria-describedby="confirm-typed-error">
+          <p class="field-error" id="confirm-typed-error" role="alert"></p>
+        </div>
+        <p class="feedback error" id="confirm-error" role="alert"></p>
+        <div class="sys-actions">
+          <button type="submit" class="danger" id="confirm-yes">Confirm</button>
+          <button type="button" id="confirm-no">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="sys-dialog" id="run-dialog" aria-labelledby="run-title">
+      <form class="sys-dialog-body" id="run-form" novalidate>
+        <h2 id="run-title" tabindex="-1">Run now</h2>
+        <p class="hint" id="run-note"></p>
+        <div class="fields" id="run-fields"></div>
+        <p class="sys-estimate" id="run-estimate"></p>
+        <p class="feedback error" id="run-error" role="alert"></p>
+        <div class="sys-actions">
+          <button type="submit" id="run-start">Start</button>
+          <button type="button" id="run-cancel">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="sys-dialog" id="schedule-dialog" aria-labelledby="schedule-title">
+      <form class="sys-dialog-body" id="schedule-form" novalidate>
+        <h2 id="schedule-title" tabindex="-1">Edit schedule</h2>
+        <p class="hint" id="schedule-zone"></p>
+        <label class="sys-check"><input type="checkbox" id="schedule-enabled"> Run on a schedule</label>
+        <div class="field">
+          <label for="schedule-time">Time</label>
+          <input type="time" id="schedule-time" required aria-describedby="schedule-time-error">
+          <p class="field-error" id="schedule-time-error"></p>
+        </div>
+        <fieldset class="sys-days" aria-describedby="schedule-days-error">
+          <legend>Days</legend>
+          <div class="sys-day-list" id="schedule-days"></div>
+          <p class="field-error" id="schedule-days-error"></p>
+        </fieldset>
+        <p class="feedback error" id="schedule-error" role="alert"></p>
+        <div class="sys-actions">
+          <button type="submit" id="schedule-save">Save schedule</button>
+          <button type="button" id="schedule-cancel">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="sys-dialog" id="recovery-dialog" aria-labelledby="recovery-title" aria-describedby="recovery-once">
+      <form class="sys-dialog-body" id="recovery-form" novalidate>
+        <h2 id="recovery-title" tabindex="-1">Recovery key</h2>
+        <p class="caution" id="recovery-once">This key is shown once only. After you close this window it cannot be shown again; a new key needs a key rotation. Write it down now and keep it away from this PC and the backup folder.</p>
+        <div id="recovery-current" hidden>
+          <p id="recovery-current-note">A recovery key is in use. A new one is made only after you type the key in use now, from what you wrote down; the health worker checks it first. The new key is then shown once. It is used only after you type it back to confirm it, and until then the key in use now stays in use.</p>
+          <div class="field">
+            <label for="recovery-current-key">Recovery key in use now</label>
+            <input type="password" id="recovery-current-key" autocomplete="off" spellcheck="false" autocapitalize="characters" maxlength="200" aria-describedby="recovery-current-hint recovery-current-error">
+            <p class="hint" id="recovery-current-hint">13 groups of five characters. Spaces and dashes are ignored, O is read as zero and I or L as one. It is passed once to the health worker to check and is not kept by this page.</p>
+            <p class="field-error" id="recovery-current-error"></p>
+          </div>
+        </div>
+        <p class="feedback" id="recovery-status" role="status"></p>
+        <div id="recovery-shown" hidden>
+          <p class="sys-secret sys-recovery" id="recovery-key" aria-label="Recovery key, 13 groups of five characters joined by dashes. The last character of each group is a check character."></p>
+          <div class="field">
+            <label for="recovery-typed">Type the whole key from what you wrote down, to confirm it</label>
+            <input id="recovery-typed" autocomplete="off" spellcheck="false" autocapitalize="characters" maxlength="200" aria-describedby="recovery-typed-hint recovery-typed-error">
+            <p class="hint" id="recovery-typed-hint"></p>
+            <ol class="sys-checks" id="recovery-checks" aria-label="Check characters by group"></ol>
+            <p class="hint" id="recovery-check-summary" aria-live="polite"></p>
+            <p class="field-error" id="recovery-typed-error"></p>
+          </div>
+        </div>
+        <p class="feedback error" id="recovery-error" role="alert"></p>
+        <div class="sys-actions">
+          <button type="submit" id="recovery-rotate" hidden>Check it and make a new key</button>
+          <button type="submit" id="recovery-confirm" hidden>Confirm key</button>
+          <button type="button" id="recovery-close">Close</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="sys-dialog" id="restore-dialog" aria-labelledby="restore-title" aria-describedby="restore-detail">
+      <form class="sys-dialog-body" id="restore-form" novalidate>
+        <h2 id="restore-title" tabindex="-1">Restore from backup</h2>
+        <p id="restore-detail">This fills the empty databases from a backup set in the backup folder, puts back the store key, upload token and certificate from that set, then restarts the dashboard and receiver. It is offered only while the health database is empty.</p>
+        <div class="field">
+          <label for="restore-set">Backup set</label>
+          <select id="restore-set" aria-describedby="restore-set-hint"></select>
+          <p class="hint" id="restore-set-hint">The newest backup set is the latest one in the backup folder when the restore starts.</p>
+        </div>
+        <div class="field">
+          <label for="restore-key">Recovery key</label>
+          <input type="password" id="restore-key" autocomplete="off" spellcheck="false" aria-describedby="restore-key-hint restore-key-error">
+          <p class="hint" id="restore-key-hint">The key you wrote down: 13 groups of five characters. Spaces and dashes are ignored, O is read as zero and I or L as one. It is not shown or kept by this page.</p>
+          <p class="field-error" id="restore-key-error"></p>
+        </div>
+        <p class="feedback error" id="restore-error" role="alert"></p>
+        <div class="sys-actions">
+          <button type="submit" class="danger" id="restore-start">Restore this backup</button>
+          <button type="button" id="restore-cancel">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

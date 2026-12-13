@@ -1,0 +1,71 @@
+{
+  "fixture": "exam-interval-extraction-golden",
+  "fixture_version": 1,
+  "id": "es-04",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "es",
+  "case": "positive",
+  "tags": [
+    "authors_conclusion",
+    "range",
+    "condition_population"
+  ],
+  "description": "Conclusión de los autores: 'cada 6 a 12 meses' en enfermedad inflamatoria intestinal.",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-es-04",
+    "kind": "article",
+    "language": "spa",
+    "title": "Synthetic fixture: Vitamina D en la enfermedad inflamatoria intestinal: metanálisis",
+    "journal": "Revista Sintética de Gastroenterología",
+    "year": 2026,
+    "indexed_study_types": [
+      "journal_article",
+      "meta_analysis",
+      "systematic_review"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Conclusiones",
+        "text": "Este resumen sintético se redactó para pruebas de software. Proponemos medir la vitamina D cada 6 a 12 meses en personas con enfermedad inflamatoria intestinal."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:vitamin_d",
+        "label": "25-OH vitamin D",
+        "terms": [
+          "vitamin d",
+          "25-hydroxyvitamin d",
+          "25(oh)d",
+          "vitamina d"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "mentions": [
+      {
+        "topic_key": "exam:vitamin_d",
+        "statement_kind": "authors_conclusion",
+        "quote": "Proponemos medir la vitamina D cada 6 a 12 meses en personas con enfermedad inflamatoria intestinal.",
+        "interval_as_printed": "cada 6 a 12 meses",
+        "every_low": 6,
+        "every_high": 12,
+        "unit": "months",
+        "population": "people_with_a_condition",
+        "population_span": "personas con enfermedad inflamatoria intestinal"
+      }
+    ],
+    "none_reason": null
+  },
+  "expected_locations": [
+    {
+      "part": "abstract",
+      "part_ordinal": 0,
+      "quote_offset": 60
+    }
+  ]
+}

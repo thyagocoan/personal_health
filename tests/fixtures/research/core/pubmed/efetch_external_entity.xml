@@ -1,0 +1,5 @@
+<?xml version="1.0"?>
+<!DOCTYPE PubmedArticleSet [
+<!ENTITY leak SYSTEM "file:///synthetic/not/read">
+]>
+<PubmedArticleSet><PubmedArticle><MedlineCitation><PMID Version="1">99000001</PMID><Article><ArticleTitle>&leak;</ArticleTitle></Article></MedlineCitation></PubmedArticle></PubmedArticleSet>

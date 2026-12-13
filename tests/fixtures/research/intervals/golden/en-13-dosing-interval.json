@@ -1,0 +1,52 @@
+{
+  "fixture": "exam-interval-extraction-golden",
+  "fixture_version": 1,
+  "id": "en-13",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "en",
+  "case": "negative",
+  "tags": [
+    "dosing_interval"
+  ],
+  "description": "The only interval is how often a treatment was given.",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-en-13",
+    "kind": "article",
+    "language": "eng",
+    "title": "Synthetic fixture: An intravenous iron preparation in adults with low haemoglobin, a randomised trial",
+    "journal": "Synthetic Journal of Haematology Trials",
+    "year": 2026,
+    "indexed_study_types": [
+      "journal_article",
+      "randomized_controlled_trial"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Methods",
+        "text": "This synthetic abstract was written for software testing. Adults with low haemoglobin levels received the study infusion every 4 weeks for 24 weeks or a matching placebo. The primary outcome was the change in haemoglobin concentration from baseline to the end of treatment."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:haemoglobin",
+        "label": "Haemoglobin",
+        "terms": [
+          "hemoglobin concentration",
+          "haemoglobin concentration",
+          "hemoglobin level",
+          "haemoglobin level",
+          "hemoglobin levels",
+          "haemoglobin levels"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "mentions": [],
+    "none_reason": "no_interval_statement"
+  },
+  "expected_locations": []
+}

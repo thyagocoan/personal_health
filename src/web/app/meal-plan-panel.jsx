@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useAsyncAction } from "./lib/use-async-action"
 
 const fixtures = {
   meals: {
@@ -19,21 +20,8 @@ function ReviewForm({ token, request, kind, title }) {
   const [result, setResult] = useState(null)
   const [saved, setSaved] = useState(null)
   const [id, setId] = useState("")
-  const [error, setError] = useState("")
-  const [pending, setPending] = useState(false)
+  const { busy: pending, error, run } = useAsyncAction()
   const supplement = kind === "supplement"
-
-  async function run(operation) {
-    setPending(true)
-    setError("")
-    try {
-      await operation()
-    } catch (failure) {
-      setError(failure.message)
-    } finally {
-      setPending(false)
-    }
-  }
 
   function submit(event) {
     event.preventDefault()
@@ -60,7 +48,7 @@ function ReviewForm({ token, request, kind, title }) {
       <h2 id={`planning-${kind}-title`}>{title}</h2>
       <form onSubmit={submit}>
         <label htmlFor={`planning-${kind}-data`}>Synthetic {supplement ? "supplement entry" : "meal plan"} JSON</label>
-        <textarea id={`planning-${kind}-data`} rows={10} style={{ width: "100%" }} value={draft} required onChange={(event) => setDraft(event.target.value)} />
+        <textarea id={`planning-${kind}-data`} rows={10} value={draft} required onChange={(event) => setDraft(event.target.value)} />
         <button type="submit" disabled={pending}>{supplement ? "Save supplement entry" : "Check plan constraints"}</button>
       </form>
       {supplement && (

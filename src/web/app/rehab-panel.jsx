@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useAsyncAction } from "./lib/use-async-action"
 
 const example = {
   diary: {
@@ -24,9 +25,7 @@ export default function RehabPanel({ token, request }) {
   const [text, setText] = useState(() => pretty(example))
   const [id, setId] = useState("")
   const [record, setRecord] = useState(null)
-  const [pending, setPending] = useState(false)
-  const [notice, setNotice] = useState("")
-  const [error, setError] = useState("")
+  const { busy: pending, notice, error, setNotice, setError, run } = useAsyncAction()
 
   function show(saved) {
     const { diary, plan_review: plan } = saved.payload
@@ -36,19 +35,6 @@ export default function RehabPanel({ token, request }) {
       diary: { synthetic: true, consent: diary.consent, entries: diary.entries },
       plan_review: { synthetic: true, consent: plan.consent, plan: plan.plan, ...(plan.review ? { review: plan.review } : {}) },
     }))
-  }
-
-  async function run(operation) {
-    setPending(true)
-    setNotice("")
-    setError("")
-    try {
-      await operation()
-    } catch (failure) {
-      setError(failure.message)
-    } finally {
-      setPending(false)
-    }
   }
 
   function save(event) {
@@ -121,7 +107,7 @@ export default function RehabPanel({ token, request }) {
       <div className="capture-forms">
         <form onSubmit={save}>
           <label htmlFor="rehab-record-input">Synthetic rehab JSON</label>
-          <textarea id="rehab-record-input" style={{ width: "100%", minHeight: "18rem", font: "inherit" }}
+          <textarea id="rehab-record-input" className="tall-input"
             value={text} spellCheck="false" required onChange={(event) => setText(event.target.value)} />
           <button type="submit" className="primary" disabled={pending}>Save rehab record</button>
           {record && <button type="button" disabled={pending} onClick={prepareReview}>Prepare synthetic reviewer fixture</button>}
@@ -143,7 +129,7 @@ export default function RehabPanel({ token, request }) {
           )}
         </div>
       </div>
-      {(pending || notice) && <p role="status">{pending ? "Working with the rehab record…" : notice}</p>}
+      <p role="status">{pending ? "Working with the rehab record…" : notice}</p>
       {error && <p className="error" role="alert">{error}</p>}
     </section>
   )

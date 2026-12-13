@@ -1,6 +1,8 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
+import { CatalogNotice } from "./nutrition-catalog"
+import { localToday } from "./lib/dates"
 
 const methods = {
   manual: "Manual food entry",
@@ -13,26 +15,17 @@ const fluids = ["water", "coffee", "tea", "milk", "sports_drink", "other"]
 const statusMessages = { 422: "Check the synthetic fixture, selected food and amount." }
 const defaultAmount = "1"
 
-export default function NutritionCapturePanel({ token, request, onFood, diaryFull }) {
+export default function NutritionCapturePanel({ token, request, catalog: sharedCatalog, onFood, diaryFull }) {
+  const catalog = sharedCatalog.foods ?? []
   const [method, setMethod] = useState("manual")
-  const [catalog, setCatalog] = useState([])
   const [saved, setSaved] = useState([])
   const [next, setNext] = useState(null)
   const [recordId, setRecordId] = useState("")
-  const [day, setDay] = useState(() => new Date().toISOString().slice(0, 10))
+  const [day, setDay] = useState(localToday)
   const [draft, setDraft] = useState(null)
   const [confirmed, setConfirmed] = useState(null)
   const [pending, setPending] = useState("")
   const [error, setError] = useState("")
-
-  useEffect(() => {
-    const controller = new AbortController()
-    request(token, "/v1/nutrition/catalog", { signal: controller.signal })
-      .then((response) => response.json())
-      .then((data) => { if (!controller.signal.aborted) setCatalog(data) })
-      .catch((failure) => { if (!controller.signal.aborted) setError(failure.message) })
-    return () => controller.abort()
-  }, [token, request])
 
   async function submit(path, payload, message, requestMethod = "POST") {
     setPending(message)
@@ -115,6 +108,7 @@ export default function NutritionCapturePanel({ token, request, onFood, diaryFul
 
   return (
     <div className="workspace">
+      <CatalogNotice catalog={sharedCatalog} />
       <section className="panel access-panel" aria-labelledby="capture-draft-title">
         <h2 id="capture-draft-title">Create a nutrition draft</h2>
         <p className="muted">Photo and voice fixtures use metadata IDs only.</p>

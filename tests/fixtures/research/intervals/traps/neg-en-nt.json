@@ -1,0 +1,62 @@
+{
+  "fixture": "exam-interval-extraction-trap",
+  "fixture_version": 1,
+  "id": "neg-en-nt",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "en",
+  "description": "B2 trap: the statement advises against or doubts the interval (cue 'n't').",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-neg-en-nt",
+    "kind": "article",
+    "language": "eng",
+    "title": "Synthetic fixture: laboratory monitoring statements for software tests",
+    "journal": "Synthetic Journal of Test Fixtures",
+    "year": 2026,
+    "indexed_study_types": [
+      "journal_article",
+      "practice_guideline"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Recommendations",
+        "text": "This synthetic abstract was written for software testing. Current guidelines don’t support repeating TSH every 6 months in adults without symptoms."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:tsh",
+        "label": "TSH",
+        "terms": [
+          "tsh",
+          "thyrotropin",
+          "thyroid-stimulating hormone",
+          "thyroid stimulating hormone",
+          "hormonio tireoestimulante"
+        ]
+      }
+    ]
+  },
+  "model_output": {
+    "mentions": [
+      {
+        "topic_key": "exam:tsh",
+        "statement_kind": "guideline_or_consensus",
+        "quote": "Current guidelines don’t support repeating TSH every 6 months in adults without symptoms.",
+        "interval_as_printed": "every 6 months",
+        "every_low": 6,
+        "every_high": null,
+        "unit": "months",
+        "population": "general_adults",
+        "population_span": "adults without symptoms"
+      }
+    ],
+    "none_reason": null
+  },
+  "expected_state": "rejected",
+  "expected_codes": [
+    "negation-cue"
+  ]
+}

@@ -16,4 +16,4 @@
 | Approval reference | The owner approved the LLD and asked to create a new local repository. G1 applies to the synthetic slice. G2 and G3 are pending. |
 
 ## Requirements
-The recovered [v1.2 handoff](../../PERSONAL_HEALTH_INTELLIGENCE_CODEX_HANDOFF_V1_2.md) supplies product requirements. [AGENTS.md](../../AGENTS.md) and the [engineering guide](../../CODEX_ENGINEERING_GUIDE.md) govern execution. Preserve the existing IDs in the [requirements matrix](../planning/requirements.md), [work packages](../planning/backlog.md) and [ADRs](../adr/README.md). This directory tracks live tasks, approvals and status.
+The recovered [v1.2 handoff](../../PERSONAL_HEALTH_INTELLIGENCE_CODEX_HANDOFF_V1_2.md) supplies product requirements. [CLAUDE.md](../../CLAUDE.md) governs execution; the earlier Codex framework is [archived](../archive/codex/README.md). Preserve the existing IDs in the [requirements matrix](../planning/requirements.md), [work packages](../planning/backlog.md) and [ADRs](../adr/README.md). This directory tracks live tasks, approvals and status.

@@ -1,0 +1,79 @@
+{
+ "messages": [
+  {
+   "status": "ok",
+   "category": "all",
+   "interval": "2026-12-08:2026-12-10",
+   "cursor": 3,
+   "count": 4,
+   "count_new_papers": "5",
+   "total": "7"
+  }
+ ],
+ "collection": [
+  {
+   "doi": "10.5555/2026.11.20.99000103",
+   "title": "Synthetic fixture: a withdrawn simulation",
+   "authors": "Fixture, A.; Fixture, B.",
+   "author_corresponding": "A. Fixture",
+   "author_corresponding_institution": "Synthetic Fixture Institute",
+   "date": "2026-12-10",
+   "version": "3",
+   "type": "withdrawn",
+   "license": "cc_by",
+   "category": "epidemiology",
+   "jatsxml": "https://www.medrxiv.org/content/early/2026/12/09/2026.11.20.99000103.source.xml",
+   "abstract": "Synthetic withdrawal statement.",
+   "published": "NA",
+   "server": "medRxiv"
+  },
+  {
+   "doi": "10.5555/2026.12.03.99000104",
+   "title": "Synthetic fixture: ferritina sérica em adultos simulados",
+   "authors": "Fixture, A.; Fixture, B.",
+   "author_corresponding": "A. Fixture",
+   "author_corresponding_institution": "Synthetic Fixture Institute",
+   "date": "2026-12-09",
+   "version": "1",
+   "type": "PUBLISHAHEADOFPRINT",
+   "license": "cc0_ng",
+   "category": "epidemiology",
+   "jatsxml": "https://www.medrxiv.org/content/early/2026/12/09/2026.12.03.99000104.source.xml",
+   "abstract": "Resumo sintético. IGF-1R signalling was simulated.",
+   "published": "NA",
+   "server": "medRxiv"
+  },
+  {
+   "doi": "10.5555/2026.12.04.99000105",
+   "title": "Synthetic fixture: Lp(a) in simulated records",
+   "authors": "Fixture, A.; Fixture, B.",
+   "author_corresponding": "A. Fixture",
+   "author_corresponding_institution": "Synthetic Fixture Institute",
+   "date": "2026-12-09",
+   "version": "2",
+   "type": "PUBLISHAHEADOFPRINT",
+   "license": "cc_by_nd",
+   "category": "epidemiology",
+   "jatsxml": "https://www.medrxiv.org/content/early/2026/12/09/2026.12.04.99000105.source.xml",
+   "abstract": "Synthetic abstract.",
+   "published": "10.5555/journal.99000105",
+   "server": "medRxiv"
+  },
+  {
+   "doi": "10.5555/2026.12.05.99000106",
+   "title": "Synthetic fixture: ferritin on the wrong server",
+   "authors": "Fixture, A.; Fixture, B.",
+   "author_corresponding": "A. Fixture",
+   "author_corresponding_institution": "Synthetic Fixture Institute",
+   "date": "2026-12-09",
+   "version": "1",
+   "type": "new results",
+   "license": "cc_by",
+   "category": "epidemiology",
+   "jatsxml": "https://www.medrxiv.org/content/early/2026/12/09/2026.12.05.99000106.source.xml",
+   "abstract": "Synthetic abstract.",
+   "published": "NA",
+   "server": "bioRxiv"
+  }
+ ]
+}

@@ -1,0 +1,52 @@
+{
+  "fixture": "exam-interval-extraction-golden",
+  "fixture_version": 1,
+  "id": "es-08",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "es",
+  "case": "negative",
+  "tags": [
+    "paraphrase_only",
+    "no_numeric_interval"
+  ],
+  "description": "Solo 'seguimiento periódico', sin intervalo impreso.",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-es-08",
+    "kind": "article",
+    "language": "spa",
+    "title": "Synthetic fixture: Hiperuricemia asintomática en atención primaria: guía sintética",
+    "journal": "Revista Sintética de Reumatología",
+    "year": 2024,
+    "indexed_study_types": [
+      "guideline",
+      "journal_article"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Recomendaciones",
+        "text": "Este texto sintético se redactó para pruebas de software. Se recomienda un seguimiento periódico del ácido úrico en personas con hiperuricemia asintomática, según criterio clínico."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:uric_acid",
+        "label": "Uric acid",
+        "terms": [
+          "uric acid",
+          "serum urate",
+          "hyperuricemia",
+          "hyperuricaemia",
+          "acido urico"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "mentions": [],
+    "none_reason": "no_interval_statement"
+  },
+  "expected_locations": []
+}

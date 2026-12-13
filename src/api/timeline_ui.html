@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="x-dns-prefetch-control" content="off">
+    <title>Timeline | Personal Health</title>
+    <script src="/theme.js"></script>
+    <link rel="stylesheet" href="/health-ui.css">
+    <link rel="stylesheet" href="/timeline.css">
+    <noscript><style>#timeline-status { display: none; }</style></noscript>
+    <script src="/timeline.js" defer></script>
+  </head>
+  <body class="health-page tl-page">
+    <a class="health-skip-link" href="#timeline-content">Skip to content</a>
+    <div class="health-workspace">
+      <aside class="health-sidebar">
+        <div class="health-sidebar-top">
+          <a class="health-wordmark" href="/">Personal Health</a>
+          <button type="button" class="health-menu-toggle" aria-expanded="false" aria-controls="health-nav-panel" hidden>Menu</button>
+        </div>
+        <div class="health-nav-panel" id="health-nav-panel">
+          <nav class="health-category-links" aria-label="Health sections">
+            <a href="/#overview">Overview</a>
+            <a href="/health">Health stats</a>
+            <a href="/#cardiovascular">Cardiovascular</a>
+            <a href="/panels">Blood panels</a>
+            <a href="/#training">Training</a>
+            <a href="/#sleep">Sleep</a>
+            <a href="/#body-composition">Body composition</a>
+            <a href="/nutrition">Nutrition</a>
+            <a href="/records">Medical records</a>
+            <a href="/timeline" aria-current="page">Timeline</a>
+            <a href="/medicines">Medicines</a>
+            <a href="/research">Research</a>
+            <a href="/askme">Ask me</a>
+            <a href="/#data-sources">Data sources</a>
+            <a href="/profile">Profile</a>
+            <a href="/system">System</a>
+          </nav>
+          <div class="health-theme-switch" role="group" aria-labelledby="health-theme-label" aria-describedby="health-theme-note" hidden>
+            <span class="health-theme-label" id="health-theme-label">Appearance</span>
+            <span class="visually-hidden" id="health-theme-note">Auto follows the Windows light or dark setting.</span>
+            <div class="health-theme-options">
+              <button type="button" class="health-theme-option" data-theme-choice="auto" aria-pressed="false">Auto</button>
+              <button type="button" class="health-theme-option" data-theme-choice="light" aria-pressed="false">Light</button>
+              <button type="button" class="health-theme-option" data-theme-choice="dark" aria-pressed="false">Dark</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+      <main class="health-content" id="timeline-content" tabindex="-1">
+        <div class="intro">
+          <h1 class="health-page-heading" id="page-title" tabindex="-1">Timeline</h1>
+          <p>Lab reports, documents, workouts, the medicines you entered and your own notes, by day, newest first. Anything without a date is not shown here; it stays in Medical records or Medicines.</p>
+          <p class="tl-privacy">Your notes stay on this PC.</p>
+        </div>
+
+        <noscript><p class="health-card">Turn on JavaScript in your browser to see your timeline and add notes.</p></noscript>
+
+        <details class="health-card tl-composer" id="composer" open>
+          <summary id="composer-summary">Add a note</summary>
+          <form class="tl-form" id="composer-form" novalidate>
+            <p class="hint">Your own words, kept as you write them.</p>
+            <div class="tl-form-row">
+              <div class="field">
+                <label for="note-date">Date</label>
+                <input id="note-date" type="date" min="1900-01-01" aria-describedby="note-date-field-error" required>
+                <p class="field-error" id="note-date-field-error"></p>
+              </div>
+              <div class="field">
+                <label for="note-time">Time <span class="tl-optional">optional</span></label>
+                <input id="note-time" type="time" aria-describedby="note-time-field-error">
+                <p class="field-error" id="note-time-field-error"></p>
+              </div>
+            </div>
+            <div class="field">
+              <label for="note-text">Note</label>
+              <textarea id="note-text" rows="4" maxlength="4000" aria-describedby="note-text-count note-text-field-error" required></textarea>
+              <p class="hint" id="note-text-count">Up to 4,000 characters.</p>
+              <p class="field-error" id="note-text-field-error"></p>
+            </div>
+            <div class="field tl-tags-field">
+              <label for="note-tag">Tags <span class="tl-optional">optional, up to 8</span></label>
+              <div class="tl-tag-entry">
+                <input id="note-tag" type="text" maxlength="32" list="tag-suggestions" autocomplete="off" spellcheck="false" aria-describedby="note-tag-hint note-tag-field-error">
+                <button type="button" id="note-tag-add">Add tag</button>
+              </div>
+              <p class="hint" id="note-tag-hint">Letters, numbers, spaces and hyphens. Press Enter or Add tag after each one.</p>
+              <p class="field-error" id="note-tag-field-error"></p>
+              <ul class="tl-tag-chips" id="note-tags" aria-label="Tags on this note"></ul>
+            </div>
+            <p class="feedback" id="composer-status" role="status"></p>
+            <div class="tl-form-actions">
+              <button type="submit" id="composer-save">Save note</button>
+            </div>
+          </form>
+        </details>
+        <datalist id="tag-suggestions"></datalist>
+
+        <section class="tl-controls" aria-label="What to show">
+          <div class="tl-chip-scroll">
+            <div class="tl-chips" id="kind-chips" role="group" aria-label="Show">
+              <button type="button" class="tl-chip" data-filter="all" aria-pressed="true">All</button>
+              <button type="button" class="tl-chip" data-filter="results" aria-pressed="false">Results</button>
+              <button type="button" class="tl-chip" data-filter="documents" aria-pressed="false">Documents</button>
+              <button type="button" class="tl-chip" data-filter="workouts" aria-pressed="false">Workouts</button>
+              <button type="button" class="tl-chip" data-filter="medicines" aria-pressed="false">Medicines</button>
+              <button type="button" class="tl-chip" data-filter="journal" aria-pressed="false">Journal</button>
+            </div>
+          </div>
+          <div class="tl-range-row">
+            <div class="tl-chips tl-range" id="range-chips" role="group" aria-label="Period">
+              <button type="button" class="tl-chip" data-range="30" aria-pressed="false">30 days</button>
+              <button type="button" class="tl-chip" data-range="90" aria-pressed="true">90 days</button>
+              <button type="button" class="tl-chip" data-range="365" aria-pressed="false">1 year</button>
+              <button type="button" class="tl-chip" data-range="custom" aria-pressed="false">Custom</button>
+            </div>
+            <button type="button" class="tl-chip tl-hide-toggle" id="hide-notes" aria-pressed="false">Hide note text</button>
+          </div>
+          <form class="tl-custom" id="custom-range" novalidate hidden>
+            <div class="field">
+              <label for="range-first">From</label>
+              <input id="range-first" type="date" min="1900-01-01" aria-describedby="range-field-error">
+            </div>
+            <div class="field">
+              <label for="range-last">To</label>
+              <input id="range-last" type="date" min="1900-01-01" aria-describedby="range-field-error">
+            </div>
+            <button type="submit" id="range-apply">Show period</button>
+            <p class="field-error tl-range-error" id="range-field-error"></p>
+          </form>
+          <p class="tl-period" id="period-line"></p>
+        </section>
+
+        <p class="feedback" id="timeline-status" role="status">Loading your timeline…</p>
+        <p class="feedback error" id="timeline-error" role="alert"></p>
+        <button type="button" id="timeline-retry" hidden>Try again</button>
+        <p class="health-card tl-empty" id="timeline-empty" tabindex="-1" hidden></p>
+        <ol class="tl-days" id="timeline-days" aria-label="Timeline, newest first"></ol>
+        <button type="button" id="timeline-more" hidden>Show earlier</button>
+      </main>
+    </div>
+
+    <dialog class="tl-dialog" id="note-editor" aria-labelledby="note-editor-title">
+      <form class="tl-form" id="note-editor-form" novalidate>
+        <h2 id="note-editor-title" tabindex="-1">Edit note</h2>
+        <p class="feedback error" id="note-editor-error" role="alert"></p>
+        <button type="button" id="note-editor-reload" hidden>Reload timeline</button>
+        <div class="tl-form-row">
+          <div class="field">
+            <label for="edit-date">Date</label>
+            <input id="edit-date" type="date" min="1900-01-01" aria-describedby="edit-date-field-error" required>
+            <p class="field-error" id="edit-date-field-error"></p>
+          </div>
+          <div class="field">
+            <label for="edit-time">Time <span class="tl-optional">optional</span></label>
+            <input id="edit-time" type="time" aria-describedby="edit-time-field-error">
+            <p class="field-error" id="edit-time-field-error"></p>
+          </div>
+        </div>
+        <div class="field">
+          <label for="edit-text">Note</label>
+          <textarea id="edit-text" rows="6" maxlength="4000" aria-describedby="edit-text-field-error" required></textarea>
+          <p class="field-error" id="edit-text-field-error"></p>
+        </div>
+        <div class="field tl-tags-field">
+          <label for="edit-tag">Tags <span class="tl-optional">optional, up to 8</span></label>
+          <div class="tl-tag-entry">
+            <input id="edit-tag" type="text" maxlength="32" list="tag-suggestions" autocomplete="off" spellcheck="false" aria-describedby="edit-tag-field-error">
+            <button type="button" id="edit-tag-add">Add tag</button>
+          </div>
+          <p class="field-error" id="edit-tag-field-error"></p>
+          <ul class="tl-tag-chips" id="edit-tags" aria-label="Tags on this note"></ul>
+        </div>
+        <div class="tl-form-actions">
+          <button type="submit" id="note-editor-save">Save note</button>
+          <button type="button" id="note-editor-cancel">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="tl-dialog tl-confirm" id="note-confirm" aria-labelledby="note-confirm-title" aria-describedby="note-confirm-detail">
+      <div class="tl-form">
+        <h2 id="note-confirm-title" tabindex="-1">Delete this note?</h2>
+        <p id="note-confirm-detail"></p>
+        <p class="feedback error" id="note-confirm-error" role="alert"></p>
+        <div class="tl-form-actions">
+          <button type="button" class="danger" id="note-confirm-delete">Delete note</button>
+          <button type="button" id="note-confirm-cancel">Cancel</button>
+        </div>
+      </div>
+    </dialog>
+  </body>
+</html>

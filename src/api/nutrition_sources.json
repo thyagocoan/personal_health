@@ -1,0 +1,320 @@
+{
+  "schema_version": 1,
+  "register_version": "2026-12-11.1",
+  "checked_on": "2026-12-11",
+  "checked_by": "research-analyst (NUT-01)",
+  "design": "docs/architecture/NUTRITION_AND_CALENDAR.md sections 2 and 4.1",
+  "notes_document": "docs/research/nutrition-sources.md",
+  "sha256_basis": "Computed by research-analyst from files downloaded on the checked_on date. No publisher checksums are published for any file below.",
+  "sources": [
+    {
+      "id": "afcd",
+      "name": "Australian Food Composition Database",
+      "publisher": "Food Standards Australia New Zealand (FSANZ)",
+      "release": "Release 3",
+      "release_date": "2025-12",
+      "priority": 1,
+      "role": "primary",
+      "landing_url": "https://www.foodstandards.gov.au/science-data/food-nutrient-databases/afcd",
+      "download_page_url": "https://www.foodstandards.gov.au/science-data/food-nutrient-databases/afcd/australian-food-composition-database-download-excel-files",
+      "download_page_last_updated": "2025-12-23",
+      "licence": {
+        "summary": "Two FSANZ instruments are published. The AFCD-specific Data User Licence Agreement (based on CC BY-SA 3.0 AU, with extra terms) and the site-wide copyright statement (CC BY 4.0 unless expressly noted otherwise). The stricter one, the Data User Licence, is followed.",
+        "instruments": [
+          {
+            "name": "FSANZ Data User Licence Agreement (based on CC BY-SA 3.0 Australia)",
+            "identifier": "LicenseRef-FSANZ-AFCD-DUL",
+            "url": "https://www.foodstandards.gov.au/science-data/monitoringnutrients/afcd/datauserlicenceagreement",
+            "page_last_updated": "2025-02-25",
+            "read_on": "2026-12-11"
+          },
+          {
+            "name": "Creative Commons Attribution 4.0 (FSANZ website copyright statement)",
+            "identifier": "CC-BY-4.0",
+            "url": "https://www.foodstandards.gov.au/legal-policies/copyright",
+            "page_last_updated": "2026-10-29",
+            "read_on": "2026-12-11"
+          }
+        ],
+        "local_personal_use_permitted": true,
+        "redistribution": "Only under the Data User Licence: same licence for derivative works, licence link, Limitation of Data Statement, the Australian-data statement, notices kept and changes marked. Not done by this app.",
+        "nut02_gate": "pass_local_personal_use"
+      },
+      "attribution": "Food data: Australian Food Composition Database - Release 3, © Food Standards Australia New Zealand. Used under the FSANZ Data User Licence Agreement; values were converted and selected by this app. FSANZ does not endorse this app.",
+      "licence_link_text": "FSANZ Data User Licence Agreement",
+      "required_notices": [
+        "There are limitations associated with food composition databases. Food composition data used in the database or databases may represent an average of the nutrient content of a particular sample of foods and ingredients, determined at a particular time. The nutrient composition of foods and ingredients can vary substantially between batches and brands because of a number of factors, including changes in season, processing practices and ingredient source, and methods of calculation.",
+        "This work is based on Australian data, and Australian data may not be appropriate for use in other countries."
+      ],
+      "files": [
+        {
+          "role": "food_details",
+          "file_name": "AFCD Release 3 - Food Details.xlsx",
+          "url": "https://www.foodstandards.gov.au/sites/default/files/2025-12/AFCD%20Release%203%20-%20Food%20Details.xlsx",
+          "format": "xlsx",
+          "build_input": true,
+          "bytes": 1137444,
+          "uncompressed_bytes": 2737145,
+          "members": 32,
+          "sha256": "69aa096c45cb0699db60a9c544442312e9ff09af587b99c42dc78bc26f689629",
+          "publisher_checksum": null,
+          "retrieved_on": "2026-12-11"
+        },
+        {
+          "role": "nutrient_profiles",
+          "file_name": "AFCD Release 3 - Nutrient profiles.xlsx",
+          "url": "https://www.foodstandards.gov.au/sites/default/files/2025-12/AFCD%20Release%203%20-%20Nutrient%20profiles.xlsx",
+          "format": "xlsx",
+          "build_input": true,
+          "bytes": 2107021,
+          "uncompressed_bytes": 13145032,
+          "members": 36,
+          "sha256": "14cb3e73dbf58987b440e6299624c0fefd7a4e61591fc1f753995d9534e0efc9",
+          "publisher_checksum": null,
+          "retrieved_on": "2026-12-11"
+        },
+        {
+          "role": "recipes",
+          "file_name": "AFCD Release 3 - Recipes.xlsx",
+          "url": "https://www.foodstandards.gov.au/sites/default/files/2025-12/AFCD%20Release%203%20-%20Recipes.xlsx",
+          "format": "xlsx",
+          "build_input": true,
+          "bytes": 109100,
+          "uncompressed_bytes": 465753,
+          "members": 33,
+          "sha256": "81925cd790b4d914e9016fe71e273e4b5823cbcea7d6aafc277ebbc160e762ef",
+          "publisher_checksum": null,
+          "retrieved_on": "2026-12-11"
+        },
+        {
+          "role": "nutrient_details",
+          "file_name": "AFCD Release 3 - Nutrient details.xlsx",
+          "url": "https://www.foodstandards.gov.au/sites/default/files/2025-12/AFCD%20Release%203%20-%20Nutrient%20details.xlsx",
+          "format": "xlsx",
+          "build_input": true,
+          "bytes": 107383,
+          "uncompressed_bytes": 386598,
+          "members": 53,
+          "sha256": "7c455129a90e65d29840ecd188fa223cca8bdf0729b21efebc286884d69fafaa",
+          "publisher_checksum": null,
+          "retrieved_on": "2026-12-11"
+        },
+        {
+          "role": "food_group_information",
+          "file_name": "AFCD Release 3 - Food group information.xlsx",
+          "url": "https://www.foodstandards.gov.au/sites/default/files/2025-12/AFCD%20Release%203%20-%20Food%20group%20information.xlsx",
+          "format": "xlsx",
+          "build_input": true,
+          "bytes": 904432,
+          "uncompressed_bytes": 1315284,
+          "members": 34,
+          "sha256": "e2d0507394ce5c2abe1f186d36058affa6d532c0d50ea18cf98908e368e17e90",
+          "publisher_checksum": null,
+          "retrieved_on": "2026-12-11"
+        },
+        {
+          "role": "reference_list",
+          "file_name": "AFCD Release 3 - Reference List.xlsx",
+          "url": "https://www.foodstandards.gov.au/sites/default/files/2025-12/AFCD%20Release%203%20-%20Reference%20List.xlsx",
+          "format": "xlsx",
+          "build_input": false,
+          "bytes": 69194,
+          "uncompressed_bytes": 151964,
+          "members": 32,
+          "sha256": "970bd41a4a85f172ca152c61561027c7970c70ed179e757a7b3c541e02497160",
+          "publisher_checksum": null,
+          "retrieved_on": "2026-12-11"
+        },
+        {
+          "role": "documentation",
+          "file_name": "About the Australian Food Composition Database - Release 3.pdf",
+          "url": "https://www.foodstandards.gov.au/sites/default/files/2025-12/About%20the%20Australian%20Food%20Composition%20Database%20-%20Release%203.pdf",
+          "format": "pdf",
+          "build_input": false,
+          "bytes": 208275,
+          "uncompressed_bytes": null,
+          "members": null,
+          "sha256": "4bab2ee27256e0f4976038c912697a35e55edd0387759c05d551baf621e1a78a",
+          "publisher_checksum": null,
+          "retrieved_on": "2026-12-11"
+        }
+      ]
+    },
+    {
+      "id": "fdc_foundation",
+      "name": "USDA FoodData Central - Foundation Foods",
+      "publisher": "U.S. Department of Agriculture, Agricultural Research Service, Beltsville Human Nutrition Research Center",
+      "release": "October 2026",
+      "release_date": "2026-10-29",
+      "priority": 3,
+      "role": "fallback",
+      "landing_url": "https://fdc.nal.usda.gov/",
+      "download_page_url": "https://fdc.nal.usda.gov/download-datasets/",
+      "download_page_last_updated": null,
+      "licence": {
+        "summary": "Public domain, published under CC0 1.0 Universal. No permission needed; FoodData Central asks to be listed as the source.",
+        "instruments": [
+          {
+            "name": "CC0 1.0 Universal (FoodData Central licensing statement)",
+            "identifier": "CC0-1.0",
+            "url": "https://fdc.nal.usda.gov/",
+            "page_last_updated": null,
+            "read_on": "2026-12-11"
+          }
+        ],
+        "local_personal_use_permitted": true,
+        "redistribution": "Permitted (public domain). Citation requested.",
+        "nut02_gate": "pass"
+      },
+      "attribution": "U.S. Department of Agriculture, Agricultural Research Service, Beltsville Human Nutrition Research Center. FoodData Central: Foundation Foods, October 2026. Public domain (CC0 1.0). Available from https://fdc.nal.usda.gov/.",
+      "licence_link_text": "CC0 1.0 Universal",
+      "required_notices": [],
+      "files": [
+        {
+          "role": "dataset_csv",
+          "file_name": "FoodData_Central_foundation_food_csv_2026-10-29.zip",
+          "url": "https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_foundation_food_csv_2026-10-29.zip",
+          "format": "zip-csv",
+          "build_input": true,
+          "bytes": 4209875,
+          "uncompressed_bytes": 36546410,
+          "members": 26,
+          "sha256": "c3158a5d1b758f56ef20ec76d93603d2bf872e739d51f5f3079e3ef46181351a",
+          "publisher_checksum": null,
+          "retrieved_on": "2026-12-11"
+        }
+      ]
+    },
+    {
+      "id": "fdc_sr_legacy",
+      "name": "USDA FoodData Central - SR Legacy",
+      "publisher": "U.S. Department of Agriculture, Agricultural Research Service, Beltsville Human Nutrition Research Center",
+      "release": "April 2018 (final release; not updated)",
+      "release_date": "2018-04",
+      "priority": 2,
+      "role": "fallback",
+      "landing_url": "https://fdc.nal.usda.gov/",
+      "download_page_url": "https://fdc.nal.usda.gov/download-datasets/",
+      "download_page_last_updated": null,
+      "licence": {
+        "summary": "Public domain, published under CC0 1.0 Universal. No permission needed; FoodData Central asks to be listed as the source.",
+        "instruments": [
+          {
+            "name": "CC0 1.0 Universal (FoodData Central licensing statement)",
+            "identifier": "CC0-1.0",
+            "url": "https://fdc.nal.usda.gov/",
+            "page_last_updated": null,
+            "read_on": "2026-12-11"
+          }
+        ],
+        "local_personal_use_permitted": true,
+        "redistribution": "Permitted (public domain). Citation requested.",
+        "nut02_gate": "pass"
+      },
+      "attribution": "U.S. Department of Agriculture, Agricultural Research Service, Beltsville Human Nutrition Research Center. FoodData Central: SR Legacy, April 2018. Public domain (CC0 1.0). Available from https://fdc.nal.usda.gov/.",
+      "licence_link_text": "CC0 1.0 Universal",
+      "required_notices": [],
+      "files": [
+        {
+          "role": "dataset_csv",
+          "file_name": "FoodData_Central_sr_legacy_food_csv_2018-04.zip",
+          "url": "https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_csv_2018-04.zip",
+          "format": "zip-csv",
+          "build_input": true,
+          "bytes": 6074592,
+          "uncompressed_bytes": 39791883,
+          "members": 19,
+          "sha256": "b80817294b8850530aaedf2e515c02593b1824f763a0ff356e5c2081643e6fd0",
+          "publisher_checksum": null,
+          "retrieved_on": "2026-12-11"
+        }
+      ]
+    }
+  ],
+  "reference_items": [
+    {
+      "id": "nrv_amdr_adults",
+      "name": "Acceptable Macronutrient Distribution Ranges (AMDR), adults",
+      "publisher": "National Health and Medical Research Council (NHMRC) and New Zealand Ministry of Health",
+      "edition": "Nutrient Reference Values for Australia and New Zealand (2006)",
+      "primary_url": "https://www.eatforhealth.gov.au/nutrient-reference-values/chronic-disease/macronutrient-balance",
+      "verification": "secondary_only",
+      "primary_checked": false,
+      "primary_check_note": "eatforhealth.gov.au returned 403 or HTTP/2 errors and nhmrc.gov.au sent no response on 2026-12-11.",
+      "page_reference": null,
+      "values_reported": {
+        "protein_pct_energy": [15, 25],
+        "fat_pct_energy": [20, 35],
+        "carbohydrate_pct_energy": [45, 65]
+      },
+      "values_source": {
+        "name": "Australian Bureau of Statistics, Usual nutrient intakes, 2023 (released 2026-03-17), which cites the NHMRC page above",
+        "url": "https://www.abs.gov.au/statistics/health/food-and-nutrition/usual-nutrient-intakes/latest-release",
+        "read_on": "2026-12-11"
+      },
+      "matches_design": true,
+      "usable_as_bound": false,
+      "licence": {
+        "status": "not_verified",
+        "note": "NHMRC and Eat For Health copyright pages could not be opened on 2026-12-11."
+      }
+    },
+    {
+      "id": "nrv_protein_adults",
+      "name": "Protein, Recommended Dietary Intake and Estimated Average Requirement, adults by sex",
+      "publisher": "National Health and Medical Research Council (NHMRC) and New Zealand Ministry of Health",
+      "edition": "Nutrient Reference Values for Australia and New Zealand (2006)",
+      "primary_url": "https://www.eatforhealth.gov.au/nutrient-reference-values/nutrients/protein",
+      "verification": "unavailable",
+      "primary_checked": false,
+      "primary_check_note": "eatforhealth.gov.au returned 403 on 2026-12-11.",
+      "page_reference": null,
+      "values_reported": null,
+      "values_source": null,
+      "matches_design": null,
+      "usable_as_bound": false,
+      "licence": {
+        "status": "not_verified",
+        "note": "NHMRC and Eat For Health copyright pages could not be opened on 2026-12-11."
+      }
+    },
+    {
+      "id": "nrv_fibre_adults",
+      "name": "Dietary fibre, Adequate Intake and Suggested Dietary Target, adults by sex",
+      "publisher": "National Health and Medical Research Council (NHMRC) and New Zealand Ministry of Health",
+      "edition": "Nutrient Reference Values for Australia and New Zealand (2006)",
+      "primary_url": "https://www.eatforhealth.gov.au/nutrient-reference-values/nutrients/dietary-fibre",
+      "verification": "unavailable",
+      "primary_checked": false,
+      "primary_check_note": "eatforhealth.gov.au timed out on 2026-12-11.",
+      "page_reference": null,
+      "values_reported": null,
+      "values_source": null,
+      "matches_design": null,
+      "usable_as_bound": false,
+      "licence": {
+        "status": "not_verified",
+        "note": "NHMRC and Eat For Health copyright pages could not be opened on 2026-12-11."
+      }
+    },
+    {
+      "id": "adg_2013",
+      "name": "Australian Dietary Guidelines",
+      "publisher": "National Health and Medical Research Council (NHMRC)",
+      "edition": "2013",
+      "primary_url": "https://www.eatforhealth.gov.au/",
+      "verification": "unavailable",
+      "primary_checked": false,
+      "primary_check_note": "eatforhealth.gov.au and nhmrc.gov.au could not be opened on 2026-12-11. Edition and any current revision not confirmed.",
+      "page_reference": null,
+      "values_reported": null,
+      "values_source": null,
+      "matches_design": null,
+      "usable_as_bound": false,
+      "licence": {
+        "status": "not_verified",
+        "note": "NHMRC and Eat For Health copyright pages could not be opened on 2026-12-11."
+      }
+    }
+  ]
+}

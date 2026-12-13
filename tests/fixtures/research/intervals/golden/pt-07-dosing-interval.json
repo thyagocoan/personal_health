@@ -1,0 +1,50 @@
+{
+  "fixture": "exam-interval-extraction-golden",
+  "fixture_version": 1,
+  "id": "pt-07",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "pt",
+  "case": "negative",
+  "tags": [
+    "dosing_interval"
+  ],
+  "description": "O único intervalo é o da infusão do tratamento.",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-pt-07",
+    "kind": "article",
+    "language": "por",
+    "title": "Synthetic fixture: Ferro intravenoso em adultos com deficiência de ferro: ensaio randomizado",
+    "journal": "Revista Sintética de Hematologia",
+    "year": 2025,
+    "indexed_study_types": [
+      "journal_article",
+      "randomized_controlled_trial"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Métodos",
+        "text": "Este resumo sintético foi escrito para testes de software. Os participantes com deficiência de ferro receberam a infusão do estudo a cada 4 semanas, durante 12 semanas."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:iron_studies",
+        "label": "Iron studies",
+        "terms": [
+          "iron studies",
+          "iron status",
+          "iron deficiency",
+          "deficiencia de ferro"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "mentions": [],
+    "none_reason": "no_interval_statement"
+  },
+  "expected_locations": []
+}

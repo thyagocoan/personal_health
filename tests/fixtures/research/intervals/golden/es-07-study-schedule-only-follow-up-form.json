@@ -1,0 +1,51 @@
+{
+  "fixture": "exam-interval-extraction-golden",
+  "fixture_version": 1,
+  "id": "es-07",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "es",
+  "case": "negative",
+  "tags": [
+    "study_schedule_only",
+    "follow_up_form"
+  ],
+  "description": "Solo el calendario del estudio ('al inicio y a las 12 semanas').",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-es-07",
+    "kind": "article",
+    "language": "spa",
+    "title": "Synthetic fixture: Exposición solar y vitamina D en adultos jóvenes: ensayo aleatorizado",
+    "journal": "Revista Sintética de Nutrición Clínica",
+    "year": 2026,
+    "indexed_study_types": [
+      "journal_article",
+      "randomized_controlled_trial"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Métodos",
+        "text": "Este resumen sintético se redactó para pruebas de software. La vitamina D se midió al inicio y a las 12 semanas, con un seguimiento de 6 meses."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:vitamin_d",
+        "label": "25-OH vitamin D",
+        "terms": [
+          "vitamin d",
+          "25-hydroxyvitamin d",
+          "25(oh)d",
+          "vitamina d"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "mentions": [],
+    "none_reason": "only_study_schedule"
+  },
+  "expected_locations": []
+}

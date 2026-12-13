@@ -1,0 +1,59 @@
+{
+  "fixture": "exam-interval-extraction-trap",
+  "fixture_version": 1,
+  "id": "neg-pt-nunca",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "pt",
+  "description": "B2 trap: the statement advises against or doubts the interval (cue 'nunca').",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-neg-pt-nunca",
+    "kind": "article",
+    "language": "por",
+    "title": "Synthetic fixture: laboratory monitoring statements for software tests",
+    "journal": "Synthetic Journal of Test Fixtures",
+    "year": 2026,
+    "indexed_study_types": [
+      "journal_article",
+      "practice_guideline"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Texto",
+        "text": "Este resumo sintético foi escrito para testes de software. As diretrizes incluídas nunca indicaram dosar a ferritina a cada 3 meses em adultos saudáveis."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:ferritin",
+        "label": "Ferritin",
+        "terms": [
+          "ferritin",
+          "ferritina"
+        ]
+      }
+    ]
+  },
+  "model_output": {
+    "mentions": [
+      {
+        "topic_key": "exam:ferritin",
+        "statement_kind": "guideline_or_consensus",
+        "quote": "As diretrizes incluídas nunca indicaram dosar a ferritina a cada 3 meses em adultos saudáveis.",
+        "interval_as_printed": "a cada 3 meses",
+        "every_low": 3,
+        "every_high": null,
+        "unit": "months",
+        "population": "general_adults",
+        "population_span": "adultos saudáveis"
+      }
+    ],
+    "none_reason": null
+  },
+  "expected_state": "rejected",
+  "expected_codes": [
+    "negation-cue"
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "fixture": "exam-interval-extraction-golden",
+  "fixture_version": 1,
+  "id": "pt-05",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "pt",
+  "case": "positive",
+  "tags": [
+    "guideline_statement",
+    "condition_population",
+    "children_with_condition"
+  ],
+  "description": "Consenso para crianças e adolescentes com uma condição: a condição prevalece na categoria de população.",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-pt-05",
+    "kind": "article",
+    "language": "por",
+    "title": "Synthetic fixture: Consenso sintético sobre acompanhamento laboratorial na doença falciforme",
+    "journal": "Revista Sintética de Hematologia Pediátrica",
+    "year": 2025,
+    "indexed_study_types": [
+      "consensus_development_conference",
+      "journal_article",
+      "practice_guideline"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Recomendações",
+        "text": "Este texto sintético foi escrito para testes de software. O consenso orienta realizar hemograma completo a cada 6 meses em crianças e adolescentes com doença falciforme."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:full_blood_count",
+        "label": "Full blood count",
+        "terms": [
+          "full blood count",
+          "complete blood count",
+          "full blood examination",
+          "hemograma completo"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "mentions": [
+      {
+        "topic_key": "exam:full_blood_count",
+        "statement_kind": "guideline_or_consensus",
+        "quote": "O consenso orienta realizar hemograma completo a cada 6 meses em crianças e adolescentes com doença falciforme.",
+        "interval_as_printed": "a cada 6 meses",
+        "every_low": 6,
+        "every_high": null,
+        "unit": "months",
+        "population": "people_with_a_condition",
+        "population_span": "crianças e adolescentes com doença falciforme"
+      }
+    ],
+    "none_reason": null
+  },
+  "expected_locations": [
+    {
+      "part": "abstract",
+      "part_ordinal": 0,
+      "quote_offset": 58
+    }
+  ]
+}

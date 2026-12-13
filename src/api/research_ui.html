@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Research | Personal Health</title>
+    <script src="/theme.js"></script>
+    <link rel="stylesheet" href="/health-ui.css">
+    <link rel="stylesheet" href="/research.css">
+    <noscript><style>#research-status-line, #page-status { display: none; }</style></noscript>
+    <script src="/research-chat.js" defer></script>
+    <script src="/research.js" defer></script>
+  </head>
+  <body class="health-page">
+    <a class="health-skip-link" href="#research-content">Skip to content</a>
+    <div class="health-workspace">
+      <aside class="health-sidebar">
+        <div class="health-sidebar-top">
+          <a class="health-wordmark" href="/">Personal Health</a>
+          <button type="button" class="health-menu-toggle" aria-expanded="false" aria-controls="health-nav-panel" hidden>Menu</button>
+        </div>
+        <div class="health-nav-panel" id="health-nav-panel">
+          <nav class="health-category-links" aria-label="Health sections">
+            <a href="/#overview">Overview</a>
+            <a href="/health">Health stats</a>
+            <a href="/#cardiovascular">Cardiovascular</a>
+            <a href="/panels">Blood panels</a>
+            <a href="/#training">Training</a>
+            <a href="/#sleep">Sleep</a>
+            <a href="/#body-composition">Body composition</a>
+            <a href="/nutrition">Nutrition</a>
+            <a href="/records">Medical records</a>
+            <a href="/timeline">Timeline</a>
+            <a href="/medicines">Medicines</a>
+            <a href="/research" aria-current="page">Research</a>
+            <a href="/askme">Ask me</a>
+            <a href="/#data-sources">Data sources</a>
+            <a href="/profile">Profile</a>
+            <a href="/system">System</a>
+          </nav>
+          <div class="health-theme-switch" role="group" aria-labelledby="health-theme-label" aria-describedby="health-theme-note" hidden>
+            <span class="health-theme-label" id="health-theme-label">Appearance</span>
+            <span class="visually-hidden" id="health-theme-note">Auto follows the Windows light or dark setting.</span>
+            <div class="health-theme-options">
+              <button type="button" class="health-theme-option" data-theme-choice="auto" aria-pressed="false">Auto</button>
+              <button type="button" class="health-theme-option" data-theme-choice="light" aria-pressed="false">Light</button>
+              <button type="button" class="health-theme-option" data-theme-choice="dark" aria-pressed="false">Dark</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+    <main class="health-content" id="research-content" tabindex="-1">
+      <div class="intro">
+        <h1 class="health-page-heading">Research</h1>
+        <p>Search public studies about the tests, activities and goals this dashboard covers. Searching happens on this PC.</p>
+      </div>
+
+      <aside class="notice" aria-labelledby="notice-title">
+        <p><strong id="notice-title">Public research, not advice.</strong> These publications were found by an automatic daily search of public databases for this topic. They were not chosen for your results and have not been checked for quality or for relevance to you. Talk to your clinician about any question they raise.</p>
+      </aside>
+
+      <noscript><p class="health-card">Turn on JavaScript in your browser to search research.</p></noscript>
+      <p class="feedback" id="page-status" role="status">Loading research…</p>
+      <p class="feedback error" id="page-error" role="alert"></p>
+      <button type="button" id="page-retry" hidden>Try again</button>
+
+      <section class="health-card setup-panel" id="setup-panel" aria-labelledby="setup-title" hidden>
+        <h2 id="setup-title" tabindex="-1">Research is not set up yet</h2>
+        <p id="setup-text">Research is not set up yet on this PC. Nothing has been downloaded, and this page sends nothing off this PC.</p>
+      </section>
+
+      <div class="research-layout" id="research-layout" hidden>
+        <div class="research-main">
+          <section class="health-card" aria-labelledby="search-title">
+            <h2 id="search-title">Search</h2>
+            <p class="update-line" id="research-status-line"></p>
+            <form id="search-form" novalidate>
+              <div class="field">
+                <label for="search-q">Search public research</label>
+                <div class="search-row">
+                  <input id="search-q" type="search" name="q" maxlength="300" autocomplete="off" spellcheck="false" aria-describedby="search-q-hint search-q-error">
+                  <button type="submit" id="search-submit">Search</button>
+                </div>
+                <p class="hint" id="search-q-hint">Search runs on this PC: your words are not sent anywhere, saved or put in the address bar. The research chat, below, has its own question box and uses the filters chosen here.</p>
+                <p class="field-error" id="search-q-error"></p>
+              </div>
+              <fieldset class="filters">
+                <legend>Filters</legend>
+                <div class="filter-fields">
+                  <div class="field">
+                    <label for="filter-topic">Topic</label>
+                    <select id="filter-topic" name="topic">
+                      <option value="">All topics</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="filter-study-type">Study type</label>
+                    <select id="filter-study-type" name="study_type">
+                      <option value="">Any</option>
+                      <option value="systematic_review">Systematic review</option>
+                      <option value="meta_analysis">Meta-analysis</option>
+                      <option value="randomized_controlled_trial">Randomized controlled trial</option>
+                      <option value="guideline">Guideline</option>
+                      <option value="practice_guideline">Practice guideline</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="filter-kind">Kind</label>
+                    <select id="filter-kind" name="kind">
+                      <option value="">Any</option>
+                      <option value="article">Journal article</option>
+                      <option value="preprint">Preprint</option>
+                      <option value="trial">Trial registration</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="filter-year-from">From year</label>
+                    <input id="filter-year-from" type="number" name="year_from" min="1900" max="2100" step="1" inputmode="numeric" aria-describedby="filter-years-error">
+                  </div>
+                  <div class="field">
+                    <label for="filter-year-to">To year</label>
+                    <input id="filter-year-to" type="number" name="year_to" min="1900" max="2100" step="1" inputmode="numeric" aria-describedby="filter-years-error">
+                  </div>
+                </div>
+                <p class="field-error" id="filter-years-error"></p>
+              </fieldset>
+            </form>
+          </section>
+
+          <section class="health-card ask-panel chat-panel" id="chat-panel" aria-labelledby="chat-title">
+            <h2 id="chat-title">Ask about research <span class="tag sends">Sends your question off this PC</span></h2>
+            <p class="lede">Ask about public research, with follow-up questions. Each answer is drafted by AI from public abstracts, with a citation on every sentence. Questions about your own health or asking for a clinical decision are not answered, and a draft that fails this PC's checks is withheld. Nothing is sent until you check what will be sent and press Send, for every question.</p>
+            <p class="memory-note" id="chat-memory">This conversation is kept only in this open page. It is not saved on this PC or in the browser and is not put in the address bar. Reloading, closing or leaving the page ends it, and it cannot be brought back.</p>
+            <p class="feedback blocked is-off" id="chat-unavailable" tabindex="-1">Loading the research chat…</p>
+
+            <ol class="chat-log" id="chat-log" aria-label="This conversation"></ol>
+
+            <div class="chat-compose" id="chat-compose" hidden>
+              <section class="chat-budget" id="chat-budget" aria-labelledby="chat-budget-title">
+                <h3 id="chat-budget-title">Question budget</h3>
+                <dl class="chat-budget-lines" id="chat-budget-lines"></dl>
+                <p class="chat-budget-note" id="chat-budget-note"></p>
+                <p class="chat-budget-note" id="chat-budget-shared" hidden>The monthly limit is shared with the daily paper summaries.</p>
+              </section>
+              <p class="empty" id="chat-empty">No questions in this conversation yet.</p>
+              <div class="field chat-field">
+                <label for="chat-q" id="chat-q-label">Your question</label>
+                <textarea id="chat-q" name="chat-q" rows="3" maxlength="300" autocomplete="off" spellcheck="false" aria-describedby="chat-q-hint chat-q-error"></textarea>
+                <p class="hint" id="chat-q-hint">Ask in general terms. Do not include your own results, conditions, symptoms, medicines, age, dates or names, or anyone else's. The filters chosen under Search apply.</p>
+                <p class="field-error" id="chat-q-error"></p>
+              </div>
+              <p class="feedback" id="chat-limit"></p>
+              <div class="actions">
+                <button type="button" id="chat-check" aria-describedby="chat-limit chat-budget-note">Check what will be sent</button>
+                <button type="button" class="quiet" id="chat-new" aria-disabled="true">New conversation</button>
+              </div>
+              <div class="chat-new-confirm" id="chat-new-confirm" role="group" aria-labelledby="chat-new-question" hidden>
+                <p id="chat-new-question">Start a new conversation? The questions and answers above are cleared from this page and cannot be brought back.</p>
+                <div class="actions">
+                  <button type="button" id="chat-new-yes">Clear and start again</button>
+                  <button type="button" class="quiet" id="chat-new-no">Keep this conversation</button>
+                </div>
+              </div>
+
+              <section class="review" id="chat-review" aria-labelledby="chat-review-title" hidden>
+                <h3 id="chat-review-title" tabindex="-1">This will be sent to OpenRouter</h3>
+                <p class="consent-line" id="chat-notice"></p>
+                <dl class="facts" id="chat-preview"></dl>
+                <p class="check-summary" id="chat-check-summary" role="status"></p>
+                <ul class="check-list" id="chat-check-list"></ul>
+                <div class="actions">
+                  <button type="button" class="primary" id="chat-send" aria-describedby="chat-notice chat-check-summary">Send to OpenRouter</button>
+                  <button type="button" id="chat-edit">Edit the question</button>
+                  <button type="button" id="chat-cancel">Cancel</button>
+                </div>
+              </section>
+            </div>
+
+            <p class="feedback" id="chat-status" role="status"></p>
+            <p class="hint" id="chat-progress-note" hidden>These steps are timed on this page. The dashboard reports only the finished answer.</p>
+            <p class="feedback error" id="chat-error" role="alert"></p>
+          </section>
+
+          <section class="health-card" id="results-panel" aria-labelledby="results-title">
+            <h2 id="results-title" tabindex="-1">Results</h2>
+            <p class="mode-note" id="results-mode" hidden></p>
+            <p class="feedback" id="results-status" role="status"></p>
+            <p class="feedback error" id="results-error" role="alert"></p>
+            <button type="button" id="results-retry" hidden>Search again</button>
+            <p class="empty" id="results-empty">Search above, or choose a topic to see its newest publications.</p>
+            <ol class="items" id="results" aria-labelledby="results-title"></ol>
+            <div id="results-key"></div>
+          </section>
+
+          <section class="health-card item-view" id="item-view" aria-labelledby="item-title" hidden>
+            <button type="button" class="quiet back" id="item-back">Back to results</button>
+            <p class="feedback" id="item-status" role="status"></p>
+            <p class="feedback error" id="item-error" role="alert"></p>
+            <button type="button" id="item-retry" hidden>Try loading the paper again</button>
+            <h2 id="item-title" tabindex="-1"></h2>
+            <div id="item-body"></div>
+          </section>
+        </div>
+
+        <div class="research-side">
+          <section class="health-card" id="recent-panel" aria-labelledby="recent-title">
+            <h2 id="recent-title" tabindex="-1">Recent publications</h2>
+            <p class="hint" id="recent-topic">Choose a topic to see its newest indexed publications.</p>
+            <p class="feedback" id="recent-status" role="status"></p>
+            <p class="feedback error" id="recent-error" role="alert"></p>
+            <button type="button" id="recent-retry" hidden>Try again</button>
+            <p class="empty" id="recent-empty" hidden></p>
+            <ol class="items compact" id="recent" aria-labelledby="recent-title"></ol>
+            <button type="button" class="quiet" id="recent-search" hidden>Search within this topic</button>
+          </section>
+
+          <section class="health-card" aria-labelledby="topics-title">
+            <h2 id="topics-title">Topics</h2>
+            <p class="hint">The daily update searches every topic below the same way, whatever your results.</p>
+            <div class="actions">
+              <button type="button" class="toggle" id="mine-toggle" aria-pressed="false" aria-describedby="mine-hint">My tests</button>
+            </div>
+            <p class="hint" id="mine-hint">Shows only topics for tests in your saved results. This is worked out on this PC and is not sent anywhere.</p>
+            <p class="feedback" id="topics-status" role="status"></p>
+            <p class="feedback error" id="topics-error" role="alert"></p>
+            <button type="button" id="topics-retry" hidden>Try loading topics again</button>
+            <p class="empty" id="topics-empty" hidden></p>
+            <div class="topic-groups" id="topic-groups"></div>
+          </section>
+
+          <section class="health-card" aria-labelledby="status-title">
+            <h2 id="status-title">Research status</h2>
+            <p class="feedback warning" id="status-warning" hidden></p>
+            <dl class="facts" id="status-facts"></dl>
+            <h3 id="hosts-title">Requests off this PC, last 30 days</h3>
+            <p class="hint">The daily update sends the same fixed searches every day. Nothing in them comes from your records.</p>
+            <ul class="host-list" id="status-hosts" aria-labelledby="hosts-title"></ul>
+            <h3>AI spend</h3>
+            <dl class="facts" id="status-spend"></dl>
+            <button type="button" class="quiet" id="status-refresh">Refresh status</button>
+            <p class="feedback" id="status-refresh-status" role="status"></p>
+          </section>
+        </div>
+      </div>
+      <p class="visually-hidden" id="mark-live" role="status"></p>
+      <p class="visually-hidden" id="mark-alert" role="alert"></p>
+    </main>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,232 @@
+/* Research page. Tokens, the workspace shell and the shared controls come from health-ui.css,
+   so the page follows the light and dark themes. */
+.notice {
+  max-width: 78ch;
+  margin-bottom: 1.25rem;
+  padding: .75rem .95rem;
+  border-left: .25rem solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent-tint);
+  color: var(--text);
+}
+.notice p { margin: 0; }
+
+.research-layout { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.research-main, .research-side { display: grid; gap: 1.25rem; min-width: 0; }
+@media (max-width: 64rem) { .research-layout { grid-template-columns: minmax(0, 1fr); } }
+
+.health-card { overflow-wrap: anywhere; }
+.health-card > p { margin-top: .5rem; }
+.health-card > .lede { color: var(--text-muted); }
+.setup-panel { border-left: .3rem solid var(--status-attention); }
+.setup-panel > p, .setup-panel > h2 + p { color: var(--text); }
+noscript > .health-card { margin: 0 0 1rem; }
+
+.empty { margin-top: .6rem; color: var(--text-muted); }
+.update-line { color: var(--text-muted); font-size: .9rem; }
+.update-line:empty { display: none; }
+
+form { margin-top: 1rem; }
+.search-row { display: flex; gap: .5rem; min-width: 0; }
+.search-row input { flex: 1 1 auto; }
+.search-row button { flex: 0 0 auto; margin-top: 0; }
+fieldset.filters { min-width: 0; margin: 1rem 0 0; padding: 0; border: 0; }
+fieldset.filters legend { margin-bottom: .4rem; padding: 0; font-size: .95rem; font-weight: var(--weight-semibold); }
+.filter-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: .6rem .75rem; }
+
+button { margin-top: .75rem; }
+/* An outlined button for secondary actions inside lists. */
+button.quiet { border-color: var(--border-strong); background: var(--surface); color: var(--accent-ink); }
+button.quiet:hover { background: var(--surface-3); }
+/* Toggles keep a fixed name; the pressed state is the filled one, with a tick. */
+.research-layout button[aria-pressed="false"] { border-color: var(--border-strong); background: var(--surface); color: var(--text); }
+.research-layout button[aria-pressed="false"]:hover { background: var(--surface-3); }
+.research-layout button[aria-pressed="true"], .research-layout button[aria-pressed="true"]:hover { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-ink); }
+.research-layout button[aria-pressed="true"]::before { content: "✓" / ""; }
+.research-layout button[aria-pressed][aria-disabled="true"], .research-layout button[aria-pressed][aria-disabled="true"]:hover { border-color: transparent; background: var(--surface-3); color: var(--text-muted); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .6rem; }
+
+.tag { vertical-align: .15em; letter-spacing: 0; }
+.tag.sends { border-color: var(--status-attention); background: var(--status-attention-tint); color: var(--text); }
+.badges { display: flex; flex-wrap: wrap; gap: .3rem; margin: .45rem 0 0; padding: 0; list-style: none; }
+.badges li { padding: .08rem .55rem; border: 1px solid transparent; border-radius: var(--radius-pill); background: var(--cat-neutral-tint); color: var(--text); font-size: .78rem; font-weight: var(--weight-semibold); }
+.badges .caution { border-color: var(--status-attention); background: var(--status-attention-tint); }
+.badges .concern { border-color: var(--status-error); background: var(--status-error-tint); }
+.badges .ai { border-style: dashed; border-color: var(--border-control); background: var(--surface); }
+
+/* Result and recent lists. */
+.items { margin: .6rem 0 0; padding: 0; list-style: none; }
+.items > li { padding: 1rem 0; border-top: 1px solid var(--border); }
+.items > li:first-child { border-top: 0; }
+.items.compact > li { padding: .75rem 0; }
+.item-open {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: .15rem 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--accent-ink);
+  font-size: 1.02rem;
+  font-weight: var(--weight-semibold);
+  line-height: 1.35;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  text-decoration-thickness: 1px;
+}
+:where(.health-page) button.item-open:hover { background: none; color: var(--text); }
+.compact .item-open { font-size: .95rem; }
+.item-meta { margin-top: .3rem; color: var(--text-muted); font-size: .875rem; }
+.snippet { margin-top: .4rem; font-size: .94rem; }
+.item-topics { margin-top: .3rem; color: var(--text-muted); font-size: .84rem; }
+.marks { display: flex; flex-wrap: wrap; gap: 0 .5rem; }
+.marks button { min-height: 2.4rem; margin-top: .55rem; padding: .35rem .85rem; font-size: .85rem; }
+.mark-note { margin-top: .35rem; color: var(--text-muted); font-size: .86rem; }
+.mark-note:empty { display: none; }
+.mark-note.error { color: var(--status-error); }
+li.is-hidden > :not(.marks):not(.mark-note) { opacity: .6; }
+.mode-note { margin-top: .5rem; padding: .5rem .75rem; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); font-size: .9rem; }
+
+/* AI summaries, collapsed in results and open in the item view. They stay dashed and labelled. */
+details.ai-summary { margin-top: .55rem; }
+details.ai-summary > summary { border: 1px dashed var(--border-control); background: var(--surface); color: var(--text); font-size: .85rem; }
+details.ai-summary > summary:hover, details.ai-summary[open] > summary { background: var(--surface-2); }
+.ai-block { margin-top: .55rem; padding: .8rem .95rem; border: 1px dashed var(--border-control); border-radius: var(--radius-md); background: var(--surface-2); }
+.ai-block > * + * { margin-top: .45rem; }
+.ai-label { color: var(--text-muted); font-size: .875rem; }
+.ai-label strong { color: var(--text); }
+.unavailable { color: var(--text-muted); font-style: italic; }
+/* Labels that sit beside an AI summary heading (review L6): inline in a collapsed summary,
+   a badge list beside the heading in the item view. */
+.badge-inline { display: inline-block; margin: .15rem 0 0 .1rem; padding: .02rem .5rem; border: 1px solid transparent; border-radius: var(--radius-pill); background: var(--cat-neutral-tint); color: var(--text); font-size: .76rem; font-weight: var(--weight-semibold); }
+.badge-inline.caution { border-color: var(--status-attention); background: var(--status-attention-tint); }
+.badge-inline.concern { border-color: var(--status-error); background: var(--status-error-tint); }
+.summary-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .6rem; }
+.summary-head h3 { margin: 0; }
+.summary-head .badges { margin: 0; }
+.badge-hints { margin-top: .35rem; }
+.badge-hints p + p { margin-top: .15rem; }
+.label-key { margin-top: .75rem; }
+.label-key > summary { font-size: .85rem; }
+.label-key .facts > div { grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); }
+@media (max-width: 30rem) { .label-key .facts > div { grid-template-columns: minmax(0, 1fr); } }
+.design-note { display: block; margin-top: .2rem; color: var(--text-muted); font-size: .86rem; }
+
+/* Item view. */
+.item-view h2 { margin-top: .75rem; font-size: clamp(1.25rem, 2.4vw, 1.5rem); }
+.item-view .back { margin-top: 0; }
+.item-section { margin-top: 1.25rem; }
+.item-section > h3 + * { margin-top: .45rem; }
+.fact-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem; margin-top: 1.25rem; }
+.fact-box { min-width: 0; padding: .85rem .95rem; border: 1px solid var(--border); border-radius: var(--radius-md); }
+.fact-box.machine { border-style: dashed; border-color: var(--border-control); background: var(--surface-2); }
+.facts { display: grid; gap: .45rem; margin-top: .55rem; }
+.facts > div { display: grid; grid-template-columns: minmax(0, 9rem) minmax(0, 1fr); gap: .1rem .75rem; }
+.facts dt { color: var(--text-muted); font-size: .86rem; font-weight: var(--weight-semibold); }
+.facts dd { font-size: .92rem; }
+.facts dd ul { padding-left: 1.1rem; }
+.missing { color: var(--text-muted); font-style: italic; }
+@media (max-width: 30rem) { .facts > div { grid-template-columns: minmax(0, 1fr); } }
+.abstract p + p { margin-top: .5rem; }
+.abstract .section-label { font-weight: var(--weight-semibold); }
+.source-links { padding-left: 1.1rem; }
+.source-links li + li { margin-top: .2rem; }
+.history { padding-left: 1.1rem; font-size: .9rem; }
+.retracted { margin-top: .8rem; }
+
+/* The question review and labels shared with the chat (formerly Ask AI). */
+.ask-panel .consent-line { margin-top: .75rem; padding: .75rem .9rem; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--reference-tint); color: var(--text); }
+/* The chat switched off is a setting, not a problem: a neutral note rather than the caution style. */
+:where(.health-page) .ask-panel p.blocked.is-off { border-left-color: var(--border-strong); background: var(--surface-2); }
+.spend { margin-top: .6rem; color: var(--text-muted); font-size: .9rem; }
+.spend:empty { display: none; }
+.review { margin-top: 1rem; padding: 1rem 1.1rem; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--reference-tint); }
+.review h3:focus, .item-view h2:focus, #recent-title:focus, #results-title:focus, #setup-title:focus { outline-offset: .3rem; }
+.review .facts dd { white-space: pre-wrap; }
+.check-summary { margin-top: .8rem; font-weight: var(--weight-semibold); }
+.check-summary.problem { color: var(--status-error); }
+.check-list { margin: .35rem 0 0; padding-left: 1.2rem; }
+.check-list:empty { display: none; }
+.check-list li + li { margin-top: .25rem; }
+.review > .hint { margin-top: .5rem; }
+.ask-terms .terms { display: flex; flex-wrap: wrap; gap: .3rem; margin: .35rem 0 0; padding: 0; list-style: none; }
+.ask-terms .terms li { padding: .05rem .55rem; border: 1px dashed var(--border-control); border-radius: var(--radius-pill); background: var(--surface); font-size: .82rem; }
+.citations .source-links { margin-top: .3rem; font-size: .88rem; }
+.cite { margin-left: .2rem; font-size: .85em; font-weight: var(--weight-semibold); }
+.citations { margin: .4rem 0 0; padding-left: 1.4rem; }
+.citations li + li { margin-top: .5rem; }
+.citations li:focus { outline: .16rem solid var(--status-attention); outline-offset: .2rem; }
+
+/* Research chat (research_chat.js). Questions sit in a plain box, AI answers in the dashed AI
+   block, refusals and withheld drafts in a solid neutral box. No warning colours. */
+.memory-note { margin-top: .6rem; padding: .5rem .8rem; border-left: .25rem solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); font-size: .9rem; }
+#chat-unavailable:focus { outline-offset: .2rem; }
+.chat-log { display: grid; gap: 1.1rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+.chat-log:empty { display: none; }
+.chat-turn { min-width: 0; }
+.chat-asked { padding: .6rem .85rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.chat-turn-title { margin: 0; color: var(--text-muted); font-size: .82rem; font-weight: var(--weight-semibold); }
+.chat-q-text { margin-top: .15rem; white-space: pre-wrap; }
+.chat-answer { margin-top: .5rem; padding: .9rem 1rem; border: 1px dashed var(--border-control); border-radius: var(--radius-md); background: var(--surface-2); }
+.chat-answer:not([data-state="answered"]) { border-style: solid; border-color: var(--border-strong); background: var(--surface); }
+.chat-answer-title { margin: 0; font-size: 1rem; }
+.chat-answer-title:focus, #chat-review-title:focus { outline-offset: .3rem; }
+.chat-answer > .ai-label { margin-top: .35rem; }
+.chat-answer-body { margin-top: .6rem; }
+.chat-answer-body p + p { margin-top: .45rem; }
+.chat-answer-extra > :first-child { margin-top: .85rem; }
+.chat-answer-extra > * + * { margin-top: .6rem; }
+.chat-answer h5 { font-size: .92rem; }
+.chat-answer .citations, .chat-answer .chat-papers { margin-top: .35rem; }
+.chat-sent, .chat-cost { margin-top: .4rem; color: var(--text-muted); font-size: .88rem; }
+.chat-budget { margin-top: 1rem; padding: .75rem .9rem; border: 1px solid var(--border); border-radius: var(--radius-md); }
+.chat-budget h3 { margin: 0; font-size: .95rem; }
+.chat-budget-lines { display: grid; gap: .35rem; margin: .5rem 0 0; }
+.chat-budget-lines > div { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); gap: .1rem .75rem; align-items: center; }
+.chat-budget-lines dt { color: var(--text-muted); font-size: .86rem; font-weight: var(--weight-semibold); }
+.chat-budget-lines dd { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; font-size: .92rem; font-variant-numeric: tabular-nums; }
+@media (max-width: 30rem) { .chat-budget-lines > div { grid-template-columns: minmax(0, 1fr); } }
+/* A neutral bar: how much of the limit is used, never a good or bad colour. */
+.chat-meter { display: inline-block; flex: 1 1 5rem; max-width: 10rem; height: .55rem; overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: var(--surface); }
+.chat-meter > span { display: block; height: 100%; background: var(--text-muted); }
+.chat-budget-note { margin-top: .5rem; font-size: .9rem; }
+.chat-budget-note:empty { display: none; }
+.chat-field { margin-top: 1rem; }
+.chat-field textarea { min-height: 4.5rem; resize: vertical; }
+.chat-new-confirm { margin-top: .75rem; padding: .75rem .9rem; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface-2); }
+.chat-preview-list { margin: 0; padding-left: 1.2rem; }
+.chat-preview-list li + li { margin-top: .2rem; }
+.chat-preview-sentences > summary { font-size: .85rem; }
+.chat-preview-sentences .chat-preview-list { margin-top: .4rem; }
+
+/* Topics. */
+.toggle { margin-top: .6rem; }
+.topic-groups { display: grid; gap: .4rem; margin-top: .75rem; }
+.topic-groups details > summary { width: 100%; padding: .45rem .6rem; border-radius: var(--radius-sm); background: none; color: var(--text); font-size: .92rem; }
+.topic-groups details > summary:hover, .topic-groups details[open] > summary { background: var(--surface-2); }
+.topic-list { display: grid; gap: .3rem; margin: .3rem 0 0; padding: 0 0 .4rem; list-style: none; }
+.topic-list button {
+  display: grid;
+  justify-items: start;
+  width: 100%;
+  min-height: 2.5rem;
+  margin: 0;
+  padding: .4rem .75rem;
+  border-radius: var(--radius-md);
+  font-weight: var(--weight-semibold);
+  text-align: left;
+}
+.topic-list .topic-extra { color: var(--text-muted); font-size: .8rem; font-weight: var(--weight-medium); }
+.research-layout .topic-list button[aria-pressed="true"] .topic-extra { color: var(--accent-ink); }
+.research-layout .topic-list button[aria-pressed="true"]::before { content: none; }
+
+/* Status. */
+.host-list { display: grid; gap: .25rem; margin: .45rem 0 0; padding: 0; list-style: none; font-size: .9rem; }
+.host-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .1rem .8rem; padding: .35rem 0; border-bottom: 1px solid var(--border); }
+.host-list .count { font-variant-numeric: tabular-nums; font-weight: var(--weight-semibold); }
+.research-side h3 { margin-top: 1.1rem; }
+.research-side .facts > div { grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr); }
+@media (max-width: 22rem) { .research-side .facts > div { grid-template-columns: minmax(0, 1fr); } }

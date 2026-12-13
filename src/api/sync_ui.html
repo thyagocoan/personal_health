@@ -1,0 +1,1185 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Personal Health</title>
+    <script src="/theme.js"></script>
+    <link rel="stylesheet" href="/health-ui.css">
+    <style>
+      body.overview {
+        /* The body explorer stage stays dark in both themes. */
+        --canvas-ink: #f3faf7;
+        --canvas-muted: #bcd6cd;
+        --canvas-bg: #0e2421;
+        --overview-panel: var(--surface);
+        --overview-border: var(--border);
+        --overview-chart: var(--accent);
+        --series-color: var(--accent);
+        --hero-glow: var(--accent-tint);
+      }
+      .overview h1, .overview h2, .overview h3, .overview p, .overview dl, .overview dd, .overview figure { margin: 0; }
+      .overview h1 { font-size: var(--text-display); line-height: 1.08; letter-spacing: -.03em; font-weight: var(--weight-bold); }
+      .overview h2 { font-size: clamp(1.18rem, 2vw, 1.38rem); line-height: 1.2; letter-spacing: -.02em; font-weight: var(--weight-bold); }
+      .overview h3 { letter-spacing: -.01em; }
+      .overview main { padding-block: clamp(1.25rem, 3vw, 2.25rem) 3.5rem; }
+      .overview main [id] { scroll-margin-block-start: 1rem; }
+      .overview .panel {
+        min-width: 0;
+        border: 1px solid var(--card-border);
+        border-radius: var(--radius-lg);
+        background: var(--surface);
+        box-shadow: var(--shadow-card);
+      }
+      .overview .intro { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 1rem 2rem; margin-bottom: 1.5rem; }
+      .overview .intro p { margin-top: .36rem; color: var(--text-muted); }
+      .top-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem 1rem; }
+      .favorite-empty {
+        padding: .85rem 1.05rem;
+        border: 1px dashed var(--border-strong);
+        border-radius: var(--radius-lg);
+        color: var(--text-muted);
+        font-size: .92rem;
+      }
+      #goal-empty { margin-block-end: 1.5rem; }
+      .favorite-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; align-items: stretch; }
+      .favorite-grid > :not(dl) { grid-column: 1 / -1; }
+      .favorite-grid > dl { min-width: 0; }
+      .favorite-grid > dl > div { height: 100%; }
+      .favorite-grid > :is(.dashboard-section, .trend) { margin-top: 0; }
+      .favorite-grid > .favorite-indicator { position: relative; grid-column: auto; }
+      #favorite-widgets .summary-sparkline { display: none; }
+      /* A daily total starred onto Overview matches the other reading cards there. */
+      #favorite-widgets .metric { min-height: 8.1rem; padding: 1rem 1.1rem; }
+      #favorite-widgets .metric dt { color: var(--metric-ink, var(--text-muted)); font-size: .86rem; }
+      #favorite-widgets .metric dt::before { display: none; }
+      #favorite-widgets .metric strong { display: inline-block; margin-top: .3rem; font-size: clamp(1.45rem, 3vw, 2.05rem); line-height: 1.08; }
+      #favorite-widgets .metric small { margin-left: .4rem; font-size: .78rem; }
+      #favorite-widgets .metric span { margin-top: .35rem; }
+      #favorite-widgets #daily-steps { --metric-ink: var(--metric-steps-ink); }
+      #favorite-widgets #daily-exercise_minutes { --metric-ink: var(--metric-exercise-ink); }
+      #favorite-widgets #daily-active_energy_kcal { --metric-ink: var(--metric-active-ink); }
+      #favorite-widgets #daily-basal_energy_kcal { --metric-ink: var(--metric-basal-ink); }
+      #favorite-widgets #daily-distance { --metric-ink: var(--metric-distance-ink); }
+      #favorite-trends #weekly-trend > .favorite-toggle { display: none; }
+      .favorite-section:not([hidden]) + .favorite-section, .category-section + .favorite-empty, .category-section + .favorite-empty + .favorite-section, .category-section + .favorite-section { margin-block-start: 2rem; }
+      .favorite-section > h2, .category-section > h2 { margin-block-end: .8rem; }
+      .favorite-trends-grid, .favorite-trend-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; align-items: start; }
+      .favorite-trends-grid > :is(.dashboard-section, .trend) { grid-column: 1 / -1; margin-top: 0; }
+      .favorite-trend-group { grid-column: 1 / -1; min-width: 0; }
+      .favorite-trend-group:empty { display: none; }
+      .favorite-trend-card {
+        min-width: 0;
+        padding: clamp(.95rem, 2vw, 1.2rem);
+        border: 1px solid var(--card-border);
+        border-radius: var(--radius-lg);
+        background: var(--surface);
+        box-shadow: var(--shadow-card);
+      }
+      .favorite-trend-card h3 { font-size: .98rem; font-weight: var(--weight-semibold); }
+
+      /* Series colours: daily metrics follow the goal ring colours; other charts their category. */
+      .weekly-trend, .metric, .favorite-trend-card { --series-color: var(--metric-steps); }
+      [data-metric="steps"], #daily-steps { --series-color: var(--metric-steps); }
+      [data-metric="sleep_hours"] { --series-color: var(--metric-sleep); }
+      [data-metric="exercise_minutes"], #daily-exercise_minutes { --series-color: var(--metric-exercise); }
+      [data-metric="active_energy_kcal"], #daily-active_energy_kcal { --series-color: var(--metric-active); }
+      [data-metric="basal_energy_kcal"], #daily-basal_energy_kcal { --series-color: var(--metric-basal); }
+      [data-metric="distance_km"], #daily-distance { --series-color: var(--metric-distance); }
+      [data-metric="weight"] { --series-color: var(--cat-body); }
+      .favorite-trend-card[data-category] { --series-color: var(--cat); }
+
+      .trend-line-chart { margin-block-start: .75rem; }
+      .trend-line-graphic { display: block; width: 100%; height: clamp(5rem, 11vw, 6.8rem); overflow: visible; }
+      .weekly-trend .trend-line-graphic { height: clamp(6.5rem, 12vw, 9.5rem); }
+      .trend-line-graphic :is(line, path) { vector-effect: non-scaling-stroke; }
+      .trend-line-grid { stroke: var(--border); stroke-width: 1; }
+      .trend-line-area { stroke: none; }
+      .trend-fill-top { stop-color: var(--series-color); stop-opacity: .26; }
+      .trend-fill-bottom { stop-color: var(--series-color); stop-opacity: 0; }
+      .trend-line-series { fill: none; stroke: var(--series-color); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+      .trend-line-point { stroke: var(--series-color); stroke-width: 6; stroke-linecap: round; }
+      .trend-line-point.is-latest { stroke-width: 10; }
+      .trend-line-reference-mark { stroke: var(--reference-mark); stroke-width: 1; stroke-dasharray: 5 3; }
+      .trend-line-reference-band { fill: var(--reference-band); }
+      .trend-line-values {
+        display: grid;
+        grid-template-columns: repeat(var(--trend-days, 7), minmax(0, 1fr));
+        margin: .3rem 0 0;
+        padding: 0;
+        list-style: none;
+      }
+      .trend-line-values li { min-width: 0; text-align: center; }
+      .trend-line-values strong { display: block; overflow-wrap: anywhere; font-size: .78rem; font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
+      .trend-line-values time { display: block; margin-top: .15rem; color: var(--text-muted); font-size: .69rem; }
+      .trend-reference {
+        margin-block-start: .75rem;
+        padding: .6rem .75rem;
+        border-radius: var(--radius-md);
+        background: var(--reference-tint);
+        color: var(--text);
+        font-size: .78rem;
+        line-height: 1.45;
+      }
+      .trend-reference p + p { margin-top: .32rem; }
+      .trend-reference a { color: var(--text); text-underline-offset: .16em; }
+      .body-bmi-reference:not(:empty) { margin-bottom: .65rem; }
+      @media (max-width: 420px) {
+        .trend-line-values strong { font-size: .71rem; }
+        .trend-line-values time { font-size: .62rem; }
+      }
+
+      [data-favorite-widget] { position: relative; }
+      /* The star covers the top corner of a card. The label row keeps clear of it and is at
+         least as tall, so a wide value on the next row never runs underneath. */
+      [data-favorite-widget]:is(.summary-card, .metric) dt, .favorite-indicator h3 { min-height: 1.95rem; padding-inline-end: 2rem; }
+      [data-favorite-widget] > .section-heading,
+      [data-favorite-widget] > .activity-heading,
+      [data-favorite-widget] > figcaption,
+      .body-stage .stage-heading,
+      .region-panel .region-panel-head,
+      .setup-widget summary { padding-inline-end: 2.7rem; }
+      .favorite-toggle {
+        position: absolute;
+        z-index: 3;
+        inset: .45rem .45rem auto auto;
+        display: grid;
+        place-items: center;
+        width: 2.2rem;
+        min-height: 2.2rem;
+        padding: 0;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-pill);
+        background: var(--surface-2);
+        color: var(--accent-ink);
+        font: inherit;
+        font-size: 1.1rem;
+        line-height: 1;
+        cursor: pointer;
+        transition: background-color var(--motion-fast) ease;
+      }
+      .favorite-toggle:hover { background: var(--surface-3); }
+      .favorite-toggle[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-tint); }
+
+      /* Hero: today's goal rings with large numbers. Ring colours follow the metric. */
+      .goal-card {
+        padding: clamp(1.1rem, 2.6vw, 1.75rem);
+        margin-block-end: 1.5rem;
+        background: radial-gradient(130% 150% at 0% 0%, var(--hero-glow), transparent 58%), var(--surface);
+      }
+      .overview .goal-card.panel { background: radial-gradient(130% 150% at 0% 0%, var(--hero-glow), transparent 58%), var(--surface); }
+      .goal-card .section-heading a { font-size: .88rem; font-weight: var(--weight-semibold); }
+      #goal-day { color: var(--text-muted); font-size: .9rem; }
+      .goal-layout { display: grid; grid-template-columns: minmax(8.5rem, 13.5rem) minmax(0, 1fr); gap: clamp(1.25rem, 4vw, 3rem); align-items: center; margin-top: 1.1rem; }
+      .goal-rings { display: block; width: 100%; height: auto; }
+      .goal-rings circle { fill: none; stroke-width: 10; }
+      .goal-ring-1 { --ring: var(--metric-steps); --ring-ink: var(--metric-steps-ink); --ring-lap: var(--metric-steps-lap); }
+      .goal-ring-2 { --ring: var(--metric-active); --ring-ink: var(--metric-active-ink); --ring-lap: var(--metric-active-lap); }
+      .goal-ring-3 { --ring: var(--metric-exercise); --ring-ink: var(--metric-exercise-ink); --ring-lap: var(--metric-exercise-lap); }
+      .goal-ring-4 { --ring: var(--metric-sleep); --ring-ink: var(--metric-sleep-ink); --ring-lap: var(--metric-sleep-lap); }
+      [data-goal="steps"] { --ring: var(--metric-steps); --ring-ink: var(--metric-steps-ink); --ring-lap: var(--metric-steps-lap); }
+      [data-goal="active_energy_kcal"] { --ring: var(--metric-active); --ring-ink: var(--metric-active-ink); --ring-lap: var(--metric-active-lap); }
+      [data-goal="exercise_minutes"] { --ring: var(--metric-exercise); --ring-ink: var(--metric-exercise-ink); --ring-lap: var(--metric-exercise-lap); }
+      [data-goal="sleep_hours"] { --ring: var(--metric-sleep); --ring-ink: var(--metric-sleep-ink); --ring-lap: var(--metric-sleep-lap); }
+      [data-goal="distance_km"] { --ring: var(--metric-distance); --ring-ink: var(--metric-distance-ink); --ring-lap: var(--metric-distance-lap); }
+      [data-goal="basal_energy_kcal"] { --ring: var(--metric-basal); --ring-ink: var(--metric-basal-ink); --ring-lap: var(--metric-basal-lap); }
+      .goal-rings .goal-track { stroke: var(--ring); opacity: .2; }
+      .goal-rings .goal-track[data-missing] { stroke: var(--text-muted); opacity: .8; stroke-width: 2; stroke-dasharray: 3 5; }
+      .goal-rings .goal-arc { stroke: var(--ring); stroke-linecap: round; }
+      .goal-rings .goal-lap { stroke: var(--ring-lap); stroke-linecap: round; }
+      .goal-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 1rem 1.75rem; min-width: 0; }
+      .goal-legend dt { display: flex; align-items: center; gap: .45rem; color: var(--ring-ink); font-size: .88rem; font-weight: var(--weight-semibold); }
+      .goal-swatch { flex: none; width: .65rem; height: .65rem; border-radius: 50%; background: var(--ring); }
+      .goal-legend dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .45rem; margin-top: .1rem; font-variant-numeric: tabular-nums; }
+      .goal-legend dd strong { font-family: var(--font-display); font-size: clamp(1.55rem, 3vw, 2.05rem); line-height: 1.1; letter-spacing: -.03em; font-weight: var(--weight-bold); }
+      .goal-legend dd span { color: var(--text-muted); font-size: .88rem; }
+      .goal-legend dd .goal-percent { margin-inline-start: auto; color: var(--ring-ink); font-weight: var(--weight-bold); }
+      .goal-legend dd .goal-planned { flex-basis: 100%; color: var(--accent-ink); font-size: .78rem; font-weight: var(--weight-semibold); }
+      .goal-week .goal-planned-mark { width: .32rem; height: .32rem; border-radius: 50%; background: var(--accent); }
+      .goal-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .25rem; margin: 1.25rem 0 0; padding: 1rem 0 0; border-top: 1px solid var(--border); list-style: none; }
+      .goal-week button {
+        display: grid;
+        justify-items: center;
+        gap: .25rem;
+        width: 100%;
+        min-height: 2.75rem;
+        padding: .45rem .1rem;
+        border: 1px solid transparent;
+        border-radius: var(--radius-md);
+        background: none;
+        color: var(--text-muted);
+        font: inherit;
+        font-size: .72rem;
+        line-height: 1.2;
+        text-align: center;
+        cursor: pointer;
+        transition: background-color var(--motion-fast) ease;
+      }
+      .goal-week button:hover { background: var(--surface-2); }
+      .goal-week button[aria-pressed="true"] { border-color: var(--border-control); background: var(--surface-2); color: var(--text); font-weight: var(--weight-semibold); }
+      .goal-week .goal-rings { width: min(100%, 2.4rem); }
+      .goal-card:has(~ .goal-plan:not([hidden])) { margin-block-end: .8rem; }
+      .goal-plan { margin-block-end: 1.75rem; }
+      .goal-plan-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+      .goal-plan-saved-note { color: var(--text-muted); font-size: .86rem; }
+      .goal-plan-panel { margin-top: .8rem; padding: clamp(1rem, 2.5vw, 1.5rem); }
+      .goal-plan :is(.goal-plan-intro, .goal-plan-basis, .goal-plan-setup) { margin-top: .55rem; max-width: 72ch; color: var(--text-muted); font-size: .9rem; }
+      .goal-plan-setup { padding: .6rem .75rem; border-radius: var(--radius-md); background: var(--reference-tint); }
+      .goal-plan .goal-plan-setup { color: var(--text); }
+      .goal-plan-start { margin-top: .9rem; }
+      .goal-plan .goal-plan-loading { margin-top: .5rem; color: var(--text-muted); font-size: .86rem; }
+      .goal-plan-panel .error { margin: .5rem 0 0; }
+      .goal-plan-days { display: grid; margin: .8rem 0 0; padding: 0; list-style: none; }
+      .goal-plan-day { min-width: 0; padding: 1rem 0; border-top: 1px solid var(--border); }
+      .goal-plan-day-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .8rem; }
+      .goal-plan-day h3 { font-size: 1rem; font-weight: var(--weight-semibold); }
+      .goal-plan .goal-plan-meta { margin-top: .1rem; color: var(--text-muted); font-size: .84rem; overflow-wrap: anywhere; }
+      .goal-plan-day-saved { color: var(--accent-ink); font-size: .84rem; font-weight: var(--weight-semibold); }
+      .goal-plan-day-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7rem; }
+      .goal-plan-goals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr)); gap: .8rem 1rem; margin-top: .75rem; }
+      .goal-plan-goal { display: grid; align-content: start; gap: .3rem; min-width: 0; }
+      .goal-plan-goal label { font-size: .86rem; font-weight: var(--weight-semibold); }
+      .goal-plan-value { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; }
+      .goal-plan-value input {
+        width: 8.5rem;
+        min-width: 0;
+        max-width: 100%;
+        min-height: 2.45rem;
+        padding: .3rem .55rem;
+        border: 1px solid var(--border-control);
+        border-radius: var(--radius-sm);
+        background: var(--surface-2);
+        color: var(--text);
+        font: inherit;
+        font-variant-numeric: tabular-nums;
+      }
+      .goal-plan-value input[aria-invalid="true"] { border-color: var(--status-error); box-shadow: 0 0 0 1px var(--status-error); }
+      .goal-plan-tag { padding: .08rem .5rem; border-radius: var(--radius-pill); background: var(--status-attention-tint); color: var(--text); font-size: .75rem; font-weight: var(--weight-semibold); }
+      .goal-plan-why { color: var(--text-muted); font-size: .8rem; overflow-wrap: anywhere; }
+      .goal-plan-bed { color: var(--text); font-size: .8rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+      .goal-plan-field-error { color: var(--status-error); font-size: .8rem; font-weight: var(--weight-semibold); }
+      .goal-plan-field-error:empty { display: none; }
+      .goal-plan-actions { display: flex; flex-wrap: wrap; gap: .6rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+      .overview .button-quiet.goal-plan-primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+      .overview .button-quiet.goal-plan-primary:hover:not(:disabled) { background: var(--accent-ink); border-color: var(--accent-ink); }
+      @media (max-width: 33rem) {
+        .goal-layout { grid-template-columns: 1fr; }
+        #goal-figure { width: 100%; max-width: 11.5rem; margin-inline: auto; }
+      }
+
+      /* Category cards: one headline reading per health category. */
+      .category-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16.5rem), 1fr)); gap: .75rem; }
+      .category-card {
+        position: relative;
+        display: grid;
+        align-content: start;
+        gap: .3rem;
+        min-width: 0;
+        padding: 1rem 1.1rem 1.05rem;
+        border: 1px solid var(--card-border);
+        border-radius: var(--radius-lg);
+        background: var(--surface);
+        box-shadow: var(--shadow-card);
+        transition: box-shadow var(--motion-base) var(--ease-out), transform var(--motion-base) var(--ease-out);
+      }
+      .category-card:hover { box-shadow: var(--shadow-raised); transform: translateY(-1px); }
+      .category-card:has(a:focus-visible) { outline: .16rem solid var(--focus); outline-offset: .2rem; }
+      .category-card a:focus-visible { outline: none; }
+      .category-head { display: flex; align-items: center; gap: .55rem; min-width: 0; }
+      .category-head .health-icon-chip { width: 1.7rem; height: 1.7rem; border-radius: .5rem; }
+      .category-head .health-icon-chip svg { width: 1.05rem; height: 1.05rem; }
+      .category-title { min-width: 0; font-size: .95rem; font-weight: var(--weight-bold); line-height: 1.25; }
+      .category-title a { color: var(--cat-ink); text-decoration: none; }
+      /* The whole card follows the heading's link. */
+      .category-title a::after { position: absolute; inset: 0; z-index: 1; border-radius: inherit; content: ""; }
+      .category-chevron { display: inline-flex; margin-inline-start: auto; color: var(--text-muted); }
+      .category-chevron svg { width: 1rem; height: 1rem; }
+      .category-label { margin-top: .35rem; color: var(--text-muted); font-size: .82rem; font-weight: var(--weight-semibold); }
+      .category-body { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .5rem 1rem; min-width: 0; }
+      .category-reading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .35rem; min-width: 0; font-variant-numeric: tabular-nums; }
+      .category-reading [data-value] { font-family: var(--font-display); font-size: clamp(1.75rem, 3.4vw, 2.15rem); line-height: 1.05; letter-spacing: -.03em; font-weight: var(--weight-bold); }
+      .category-reading [data-unit] { color: var(--text-muted); font-size: .9rem; font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
+      .category-card[data-empty="true"] .category-reading [data-value] { color: var(--text-muted); font-weight: var(--weight-medium); }
+      /* A small basis so a wide reading keeps its chart beside it rather than below. */
+      .category-chart { flex: 1 1 5.5rem; min-width: 5.5rem; max-width: 8.5rem; color: var(--cat); }
+      .category-sparkline { display: block; width: 100%; height: 2.6rem; overflow: visible; }
+      .category-sparkline :is(path, line) { vector-effect: non-scaling-stroke; }
+      .category-sparkline .trend-line-series { stroke: currentColor; stroke-width: 2.25; }
+      .category-sparkline .trend-line-point { stroke: currentColor; stroke-width: 7; }
+      .category-sparkline .trend-fill-top { stop-color: currentColor; stop-opacity: .22; }
+      .category-sparkline .trend-fill-bottom { stop-color: currentColor; stop-opacity: 0; }
+      .category-meta { color: var(--text-muted); font-size: .78rem; overflow-wrap: anywhere; }
+
+      .source-sync { padding: 1.1rem; }
+      .source-sync h2 { padding-inline-end: 2.7rem; }
+      .source-sync-state { margin-top: .7rem; }
+      .summary-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: .75rem;
+      }
+      .overview .summary-grid { margin-top: .75rem; }
+      .summary-card, .favorite-indicator {
+        min-width: 0;
+        min-height: 8.1rem;
+        padding: 1rem 1.1rem;
+        border: 1px solid var(--card-border);
+        border-radius: var(--radius-lg);
+        background: var(--surface);
+        box-shadow: var(--shadow-card);
+      }
+      :is([id^="summary-"], [id^="cardio-"]) { --series-color: var(--cat-heart); --label-ink: var(--cat-heart-ink); }
+      #summary-sleep { --series-color: var(--cat-sleep); --label-ink: var(--cat-sleep-ink); }
+      #summary-weight, [data-favorite-summary="weight-trend"] { --series-color: var(--cat-body); --label-ink: var(--cat-body-ink); }
+      .summary-card dt, .favorite-indicator h3 { color: var(--label-ink, var(--text-muted)); font-size: .86rem; font-weight: var(--weight-semibold); }
+      .summary-card dd { min-width: 0; }
+      .summary-reading { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: .4rem; margin-top: .3rem; }
+      .summary-reading [data-value], .favorite-indicator strong.summary-reading { font-family: var(--font-display); font-size: clamp(1.45rem, 3vw, 2.05rem); line-height: 1.08; letter-spacing: -.03em; font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; }
+      .summary-card[data-empty="true"] [data-value] { color: var(--text-muted); font-weight: var(--weight-medium); }
+      .summary-reading [data-unit] { color: var(--text-muted); font-size: .78rem; font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
+      .summary-meta { display: block; margin-top: .35rem; color: var(--text-muted); font-size: .75rem; overflow-wrap: anywhere; }
+      .summary-sparkline { display: block; width: 100%; height: 2rem; margin-top: .3rem; color: var(--series-color); }
+      .cardio-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .cardio-grid .summary-card { min-height: 6.25rem; }
+      .lab-summary { padding: clamp(.95rem, 2.5vw, 1.45rem); }
+      .lab-summary .section-heading a { font-size: .82rem; font-weight: var(--weight-semibold); }
+      .lab-summary h2 { color: var(--text); }
+      .lab-summary-list { display: grid; margin: .6rem 0 0; padding: 0; list-style: none; }
+      .lab-summary-list:empty { display: none; }
+      .lab-summary-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, auto);
+        grid-template-areas: "name range value" "meta meta meta";
+        align-items: center;
+        gap: .2rem .8rem;
+        padding: .7rem 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .lab-summary-row:last-child { border-bottom: 0; padding-bottom: 0; }
+      .lab-summary-name { grid-area: name; font-size: .9rem; font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
+      .lab-summary-value { grid-area: value; justify-self: end; font-size: .95rem; font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+      .lab-summary-meta { grid-area: meta; color: var(--text-muted); font-size: .75rem; overflow-wrap: anywhere; }
+      /* Position on the printed range. Neutral colours: the position is not a judgement. */
+      .lab-range { grid-area: range; position: relative; height: .4rem; border-radius: var(--radius-pill); background: var(--range-track); }
+      .lab-range-marker { position: absolute; top: 50%; left: var(--lab-marker-position); width: .7rem; height: .7rem; transform: translate(-50%, -50%); border: 2px solid var(--surface); border-radius: 50%; background: var(--text); }
+      .sync-state {
+        display: inline-flex;
+        align-items: center;
+        gap: .45rem;
+        min-height: 2.15rem;
+        padding: .26rem .75rem;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-pill);
+        background: var(--surface-2);
+        color: var(--text);
+        font-size: .8rem;
+        font-weight: var(--weight-semibold);
+      }
+      .sync-state::before { width: .5rem; height: .5rem; border-radius: 50%; background: var(--status-attention); content: ""; }
+      .sync-state[data-state="ready"]::before { background: var(--status-success); }
+      .sync-state[data-state="error"]::before { background: var(--status-error); }
+      .overview #last-upload { margin: .35rem 0 0; color: var(--text-muted); font-size: .76rem; }
+      .overview #last-upload:empty { display: none; }
+      .overview .error { display: block; margin: 0 0 .8rem; color: var(--status-error); }
+      .overview #refresh-error { margin-bottom: 1.25rem; padding: .65rem .9rem; border-radius: var(--radius-md); background: var(--status-error-tint); }
+      .overview .error:empty { display: none; }
+      .overview .button-quiet, .date-controls button, .copy button {
+        min-height: 2.45rem;
+        padding: .4rem .95rem;
+        border: 1px solid transparent;
+        border-radius: var(--radius-pill);
+        background: var(--accent-tint);
+        color: var(--accent-ink);
+        font: inherit;
+        font-size: .85rem;
+        font-weight: var(--weight-semibold);
+        cursor: pointer;
+        transition: background-color var(--motion-fast) ease;
+      }
+      .overview .button-quiet:hover:not(:disabled), .date-controls button:hover:not(:disabled), .copy button:hover:not(:disabled) { background: var(--accent-tint-hover); }
+      .overview .button-quiet:disabled, .date-controls button:disabled, .copy button:disabled { color: var(--text-muted); background: var(--surface-3); cursor: default; }
+      .explorer-layout { display: grid; grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr); gap: .9rem; }
+      .body-stage {
+        position: relative;
+        min-width: 0;
+        overflow: hidden;
+        isolation: isolate;
+        border-radius: var(--radius-lg);
+        background: var(--canvas-bg);
+        color: var(--canvas-ink);
+        box-shadow: var(--shadow-card);
+      }
+      .body-stage::before {
+        position: absolute;
+        z-index: -1;
+        inset: 0;
+        pointer-events: none;
+        content: "";
+        background:
+          radial-gradient(ellipse at 50% 44%, #335c52 0, #1f453d 29%, transparent 70%),
+          linear-gradient(135deg, #0f2a25, #10231f 70%, #17332c);
+      }
+      .stage-heading { position: relative; z-index: 1; padding: 1.12rem 1.2rem 0; pointer-events: none; }
+      .stage-heading p { margin-top: .25rem; color: var(--canvas-muted); font-size: .8rem; }
+      .body-viewport {
+        position: relative;
+        height: clamp(19rem, 28vw, 23rem);
+        margin-top: -.08rem;
+        isolation: isolate;
+      }
+      .body-viewport::before {
+        position: absolute;
+        z-index: -1;
+        inset: 2% 0 0;
+        opacity: .31;
+        pointer-events: none;
+        content: "";
+        background:
+          repeating-linear-gradient(0deg, transparent 0 31px, #b2d7c22a 31px 32px),
+          repeating-linear-gradient(90deg, transparent 0 31px, #b2d7c22a 31px 32px);
+        mask-image: radial-gradient(ellipse at center, #000 1%, transparent 77%);
+      }
+      #body-reference { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: pan-y; }
+      [data-body-render="webgl"] #body-reference, [data-body-render="canvas"] #body-reference { cursor: grab; }
+      #body-reference:active { cursor: grabbing; }
+      .body-placeholder {
+        position: absolute;
+        inset: 44% 29% auto;
+        color: var(--canvas-muted);
+        font-size: .79rem;
+        text-align: center;
+      }
+      .body-marker {
+        --point-y: 50%;
+        position: absolute;
+        z-index: 1;
+        top: clamp(1.2rem, var(--point-y), calc(100% - 1.15rem));
+        inset-inline-start: 5.4%;
+        transform: translateY(-50%);
+        display: grid;
+        grid-template-columns: auto minmax(0, auto);
+        align-items: center;
+        text-align: start;
+        gap: .44rem;
+        min-height: 2.17rem;
+        padding: .36rem .62rem;
+        color: var(--canvas-ink);
+        background: #183e32f0;
+        border: 1px solid #789f8d99;
+        border-radius: var(--radius-pill);
+        font: inherit;
+        font-size: .75rem;
+        font-weight: var(--weight-semibold);
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .body-marker[data-side="right"] { inset-inline-start: auto; inset-inline-end: 5.4%; }
+      .body-marker::before {
+        width: .44rem;
+        height: .44rem;
+        border: 1px solid #a8c1b3;
+        border-radius: 50%;
+        content: "";
+      }
+      .body-marker[data-coverage="recorded"]::before { background: #83dbb2; border-color: #83dbb2; }
+      .body-marker[data-coverage="partial"]::before { background: #d1c0f2; border-color: #d1c0f2; }
+      .body-marker:hover, .body-marker[aria-pressed="true"] { background: #dcf3e6; color: #133b2e; border-color: #dcf3e6; }
+      .body-marker[aria-pressed="true"] { box-shadow: 0 0 0 3px #a4d9bb39; }
+      .body-marker:hover::before,.body-marker[aria-pressed="true"]::before { border-color: #40846a; }
+      .body-marker[aria-pressed="true"][data-coverage="recorded"]::before { background: #22795a; }
+      .body-marker[aria-pressed="true"][data-coverage="partial"]::before { background: #6e5089; }
+      .body-marker:focus-visible,.stage-controls button:focus-visible { outline-color: #eaf9e8; }
+      .stage-foot {
+        position: relative;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: .55rem .8rem;
+        padding: .72rem 1.2rem 1.08rem;
+        border-top: 1px solid #e3ffef24;
+      }
+      .stage-foot p { font-size: .78rem; color: var(--canvas-muted); }
+      .stage-controls { display: flex; align-items: center; gap: .35rem; }
+      .stage-controls button { min-height: 2rem; min-width: 2rem; padding: .27rem .55rem; background: #204539; border: 1px solid #9dc4b081; color: #eaf8ed; border-radius: var(--radius-pill); font: inherit; font-weight: var(--weight-semibold); font-size: .8rem; line-height: 1; cursor: pointer; }
+      .stage-controls button:hover { background: #d9efdd; color: #173c2d; }
+      .region-panel { display: flex; flex-direction: column; min-width: 0; padding: clamp(1rem, 2.1vw, 1.45rem); }
+      .region-panel-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .55rem 1rem; }
+      .region-panel-head p { margin-top: .32rem; font-size: .87rem; color: var(--text-muted); }
+      .region-panel-count { flex: none; padding: .19rem .6rem; background: var(--cat-body-tint); color: var(--cat-body-ink); font-size: .75rem; font-weight: var(--weight-semibold); border-radius: var(--radius-pill); }
+      .reading-list { list-style: none; display: grid; margin: .95rem 0 .85rem; padding: 0; }
+      .region-reading {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+        align-items: center;
+        gap: .5rem;
+        min-height: 3.3rem;
+        padding: .43rem 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .region-reading:first-child { border-top: 1px solid var(--border); }
+      .reading-title { font-size: .9rem; font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
+      .reading-detail { display: block; max-width: 100%; overflow-wrap: anywhere; font-size: .73rem; color: var(--text-muted); }
+      .reading-value { font-size: 1.06rem; text-align: right; font-weight: var(--weight-bold); letter-spacing: -.02em; color: var(--text); font-variant-numeric: tabular-nums; }
+      .reading-value small { font-size: .76rem; color: var(--text-muted); font-weight: var(--weight-medium); letter-spacing: normal; }
+      .reading-missing { font-size: .8rem; color: var(--text-muted); }
+      .region-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem 1rem; margin-top: auto; font-size: .84rem; font-weight: var(--weight-semibold); }
+      .region-actions a { text-underline-offset: .28em; }
+      .dashboard-section { margin-top: 1.6rem; }
+      .section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .45rem .7rem; }
+      .section-heading p { color: var(--text-muted); font-size: .88rem; }
+      .weekly-trend { padding: clamp(.95rem, 2.5vw, 1.45rem); }
+      .weekly-trend h2 { margin: 0; }
+      .weekly-select { display: grid; gap: .18rem; color: var(--text-muted); font-size: .8rem; }
+      .weekly-select select {
+        min-height: 2.35rem;
+        padding: .38rem .55rem;
+        border: 1px solid var(--border-control);
+        border-radius: var(--radius-sm);
+        color: var(--text);
+        background: var(--surface-2);
+        font: inherit;
+      }
+      .weekly-hidden-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        clip-path: inset(50%);
+        overflow: hidden;
+        white-space: nowrap;
+      }
+      .date-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+      .date-controls label { color: var(--text-muted); font-size: .8rem; }
+      .date-controls input {
+        min-width: 0;
+        max-width: 100%;
+        min-height: 2.35rem;
+        padding: .22rem .5rem;
+        border: 1px solid var(--border-control);
+        border-radius: var(--radius-sm);
+        background: var(--surface);
+        color: var(--text);
+        font: inherit;
+        font-size: .82rem;
+      }
+      .date-controls button { min-height: 2.35rem; padding: .22rem .8rem; font-size: .82rem; }
+      .metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .75rem; margin-top: .75rem; }
+      .metric dt {
+        display: flex;
+        align-items: flex-start;
+        gap: .45em;
+      }
+      .metric dt::before {
+        flex: none;
+        width: .6em;
+        height: .6em;
+        margin-top: .42em;
+        border-radius: 50%;
+        background: var(--series-color);
+        content: "";
+      }
+      .metric {
+        min-width: 0;
+        min-height: 6.6rem;
+        padding: .9rem 1rem;
+        border: 1px solid var(--card-border);
+        border-radius: var(--radius-lg);
+        background: var(--surface);
+        box-shadow: var(--shadow-card);
+        overflow-wrap: anywhere;
+      }
+      .metric dt { color: var(--text-muted); font-size: .82rem; font-weight: var(--weight-semibold); }
+      .metric strong { font-family: var(--font-display); font-size: clamp(1.45rem, 3vw, 2rem); line-height: 1.25; letter-spacing: -.03em; font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; }
+      .metric strong[data-empty="true"] { color: var(--text-muted); font-weight: var(--weight-medium); }
+      .metric small { color: var(--text-muted); margin-left: .25rem; font-weight: var(--weight-semibold); }
+      .metric span { display: block; color: var(--text-muted); font-size: .75rem; }
+      .overview .trend { margin-top: .75rem; padding: 1.1rem; border: 1px solid var(--card-border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-card); }
+      .trend h3 { font-size: 1rem; }
+      .trend canvas { display: block; width: 100%; height: 7rem; margin-top: .5rem; }
+      #weight-chart { color: var(--cat-body); }
+      .trend-axis { display: flex; justify-content: space-between; gap: 1rem; color: var(--text-muted); font-size: .78rem; }
+      .activity, .catalog { padding: 1.1rem; }
+      .activity-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .35rem; }
+      .activity-heading span, .empty { color: var(--text-muted); font-size: .88rem; }
+      .overview .empty { margin-top: .5rem; }
+      /* Training workouts: one row per workout, linked to its detail page when the list API gave
+         a detail ref. Stats sit under the name and move to the right when the list is wide. */
+      .workouts { list-style: none; padding: 0; margin: .65rem 0 0; container-type: inline-size; }
+      .workouts > li { border-top: 1px solid var(--border); }
+      .workouts > li:focus { outline: none; }
+      .workout-row {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-areas: "icon main chevron" "icon stats chevron";
+        align-items: center;
+        gap: .3rem .75rem;
+        padding: .7rem .4rem;
+        border-radius: var(--radius-md);
+        color: var(--text);
+        text-decoration: none;
+        overflow-wrap: anywhere;
+        transition: background-color var(--motion-fast) ease;
+      }
+      .workout-row > .workout-chip { grid-area: icon; align-self: start; }
+      a.workout-row:hover { background: var(--surface-2); }
+      .workout-main { grid-area: main; display: grid; gap: .1rem; min-width: 0; }
+      .workout-title { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .45rem; min-width: 0; }
+      .workout-name { font-weight: var(--weight-semibold); }
+      .workout-when { color: var(--text-muted); font-size: .8rem; }
+      .workout-stats { grid-area: stats; display: flex; flex-wrap: wrap; gap: .1rem .9rem; min-width: 0; font-size: .84rem; font-variant-numeric: tabular-nums; }
+      .workout-stat { white-space: nowrap; }
+      .workout-stat.workout-missing { white-space: normal; font-size: .8rem; }
+      .workout-stat:not(.workout-missing) { font-weight: var(--weight-semibold); }
+      .workout-stat.duration:not(.workout-missing) { color: var(--cat-activity-ink); }
+      .workout-stat-prefix { color: var(--text-muted); font-weight: var(--weight-regular); }
+      .workout-chevron { grid-area: chevron; display: inline-flex; color: var(--text-muted); }
+      .workout-chevron svg { width: 1rem; height: 1rem; }
+      @container (min-width: 38rem) {
+        .workout-row { grid-template-areas: "icon main stats chevron"; grid-template-columns: auto minmax(0, 1fr) auto auto; }
+        .workout-row > .workout-chip { align-self: center; }
+        .workout-stats { justify-content: flex-end; text-align: end; max-width: 26rem; }
+      }
+      .workout-paging { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; margin-top: .6rem; }
+      .workout-paging-status { color: var(--text-muted); font-size: .82rem; }
+      #workout-more[aria-disabled="true"] { color: var(--text-muted); background: var(--surface-3); cursor: progress; }
+      /* Latest workout: the newest workout as a card. It shows no map or route on any view. */
+      .latest-workout-body { display: grid; gap: .9rem; margin-top: .75rem; min-width: 0; }
+      .latest-workout-head { display: flex; align-items: center; gap: .75rem; min-width: 0; }
+      .latest-workout-head > div { display: grid; gap: .1rem; min-width: 0; overflow-wrap: anywhere; }
+      .latest-workout-name { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .45rem; font-size: 1.05rem; font-weight: var(--weight-semibold); }
+      .latest-workout-when { color: var(--text-muted); font-size: .84rem; }
+      .latest-workout-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.25rem), 1fr)); gap: .6rem 1rem; }
+      .latest-workout-stats > div { min-width: 0; }
+      .latest-workout-stats dt { color: var(--text-muted); font-size: .78rem; font-weight: var(--weight-semibold); }
+      .latest-workout-stats dd { margin: .1rem 0 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+      .latest-workout-stats dd strong { font-family: var(--font-display); font-size: clamp(1.25rem, 2.6vw, 1.55rem); line-height: 1.15; letter-spacing: -.02em; font-weight: var(--weight-bold); }
+      .latest-workout-stats dd small { margin-inline-start: .25rem; color: var(--text-muted); font-size: .78rem; font-weight: var(--weight-semibold); }
+      .latest-workout-stats [data-stat="duration"] strong { color: var(--cat-activity-ink); }
+      .latest-workout-stats .workout-missing { display: block; font-size: .84rem; }
+      .latest-workout-link { display: inline-flex; align-items: center; gap: .3rem; justify-self: start; min-height: 2.25rem; font-size: .88rem; font-weight: var(--weight-semibold); }
+      .latest-workout-link svg { width: .95rem; height: .95rem; }
+      .catalog label { display: block; margin-top: .75rem; font-size: .85rem; font-weight: var(--weight-semibold); }
+      .catalog input {
+        width: min(100%, 25rem);
+        min-height: 2.45rem;
+        margin-top: .2rem;
+        padding: .35rem .6rem;
+        border: 1px solid var(--border-control);
+        border-radius: var(--radius-sm);
+        background: var(--surface-2);
+        color: var(--text);
+        font: inherit;
+      }
+      .catalog table { width: 100%; margin-top: .65rem; border-collapse: collapse; text-align: left; }
+      .catalog th, .catalog td { padding: .6rem .35rem .6rem 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+      .catalog thead th, .catalog small { color: var(--text-muted); font-size: .8rem; }
+      .catalog tbody th, .catalog td { font-size: .88rem; }
+      .catalog td { font-variant-numeric: tabular-nums; }
+      .catalog td:last-child, .catalog thead th:last-child { text-align: right; white-space: nowrap; }
+      .catalog small { display: block; }
+      .coverage { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .55rem; }
+      .coverage div { display: flex; align-items: baseline; gap: .4rem; border-radius: var(--radius-pill); padding: .25rem .65rem; background: var(--surface-2); }
+      .coverage dt { font-size: .84rem; font-weight: var(--weight-semibold); }
+      .coverage dd { color: var(--text-muted); font-size: .8rem; }
+      .overview summary { border-radius: var(--radius-lg); padding: .95rem 1.1rem; font-size: 1.03rem; font-weight: var(--weight-semibold); cursor: pointer; }
+      .overview details[open] summary { border-bottom: 1px solid var(--border); border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+      .setup { padding: 1.05rem; overflow-wrap: anywhere; font-size: .87rem; }
+      .setup ol { margin: 0; padding-left: 1.2rem; }
+      .setup li + li { margin-top: .6rem; }
+      .setup label { display: block; font-weight: var(--weight-semibold); margin-top: .85rem; }
+      .setup-links { margin-top: .6rem; display: flex; flex-wrap: wrap; gap: .45rem .8rem; }
+      .copy { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .4rem; margin-top: .2rem; }
+      .copy input { width: 100%; min-width: 0; background: var(--surface-2); border: 1px solid var(--border-control); border-radius: var(--radius-sm); color: var(--text); padding: .32rem .5rem; font: .76rem/1.3 var(--font-mono); }
+      .overview .note { color: var(--text-muted); margin-top: .5rem; font-size: .82rem; }
+      .overview .note:empty { display: none; }
+      @media (max-width: 67rem) { .metrics, .cardio-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+      @media (max-width: 50rem) {
+        .explorer-layout { grid-template-columns: 1fr; }
+        .favorite-trends-grid, .favorite-trend-group { grid-template-columns: 1fr; }
+        .body-viewport { height: clamp(17.5rem, 55vw, 22rem); }
+      }
+      @media (max-width: 33rem) {
+        .overview .intro { margin-bottom: 1rem; gap: .7rem; }
+        .top-actions { gap: .6rem; justify-content: space-between; width: 100%; }
+        .top-actions #refresh { margin-inline-start: auto; }
+        .overview #last-upload { max-width: 13rem; }
+        .summary-grid, .favorite-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+        .summary-card { min-height: 7.1rem; padding: .75rem .8rem; }
+        .category-card { padding: .9rem .95rem; }
+        .lab-summary-row { grid-template-columns: minmax(0, 1fr) minmax(0, auto); grid-template-areas: "name value" "range range" "meta meta"; }
+        .lab-range { width: min(100%, 16rem); margin-block: .3rem; }
+        .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+        .metric { min-height: 0; padding: .75rem; }
+        .stage-heading { padding: .95rem .85rem 0; }
+        .stage-foot { padding: .55rem .8rem .7rem; }
+        .body-marker { inset-inline-start: 3%; gap: .26rem; min-height: 2.15rem; padding: .2rem .4rem; font-size: .68rem; }
+        .body-marker[data-side="right"] { inset-inline-start: auto; inset-inline-end: 3%; }
+        .stage-controls button { min-width: 2.55rem; min-height: 2.55rem; }
+      }
+    </style>
+    <script src="/body-explorer.js" defer></script>
+    <script src="/workout-icons.js" defer></script>
+    <script src="/sync.js" defer></script>
+  </head>
+  <body class="overview">
+    <a class="health-skip-link" href="#health-main">Skip to content</a>
+    <div class="health-workspace">
+      <aside class="health-sidebar">
+        <div class="health-sidebar-top">
+          <a class="health-wordmark" href="/">Personal Health</a>
+          <button type="button" class="health-menu-toggle" aria-expanded="false" aria-controls="health-nav-panel" hidden>Menu</button>
+        </div>
+        <div class="health-nav-panel" id="health-nav-panel">
+          <nav class="health-category-links" aria-label="Health sections">
+            <a href="/#overview" aria-current="page">Overview</a>
+            <a href="/health">Health stats</a>
+            <a href="/#cardiovascular">Cardiovascular</a>
+            <a href="/panels">Blood panels</a>
+            <a href="/#training">Training</a>
+            <a href="/#sleep">Sleep</a>
+            <a href="/#body-composition">Body composition</a>
+            <a href="/nutrition">Nutrition</a>
+            <a href="/records">Medical records</a>
+            <a href="/timeline">Timeline</a>
+            <a href="/medicines">Medicines</a>
+            <a href="/research">Research</a>
+            <a href="/askme">Ask me</a>
+            <a href="/#data-sources">Data sources</a>
+            <a href="/profile">Profile</a>
+            <a href="/system">System</a>
+          </nav>
+          <div class="health-theme-switch" role="group" aria-labelledby="health-theme-label" aria-describedby="health-theme-note" hidden>
+            <span class="health-theme-label" id="health-theme-label">Appearance</span>
+            <span class="visually-hidden" id="health-theme-note">Auto follows the Windows light or dark setting.</span>
+            <div class="health-theme-options">
+              <button type="button" class="health-theme-option" data-theme-choice="auto" aria-pressed="false">Auto</button>
+              <button type="button" class="health-theme-option" data-theme-choice="light" aria-pressed="false">Light</button>
+              <button type="button" class="health-theme-option" data-theme-choice="dark" aria-pressed="false">Dark</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+    <main class="health-content" id="health-main" tabindex="-1">
+        <header class="intro">
+          <h1 id="health-view-title" tabindex="-1">Overview</h1>
+          <div class="top-actions" id="health-view-controls">
+            <div class="date-controls" id="health-date-controls" hidden>
+              <label for="activity-date">Activity date</label>
+              <input id="activity-date" type="date" min="2000-01-01" disabled>
+              <button id="activity-today" type="button" disabled>Today</button>
+            </div>
+            <button type="button" class="button-quiet" id="refresh">Refresh</button>
+          </div>
+        </header>
+        <p id="refresh-error" class="error" role="alert"></p>
+
+      <section data-health-view="overview" data-view-title="Overview" id="overview" aria-labelledby="health-view-title">
+        <section class="goal-card panel" id="goal-rings" aria-labelledby="goal-title" hidden>
+          <div class="section-heading">
+            <div>
+              <h2 id="goal-title">Goals</h2>
+              <p id="goal-day"></p>
+            </div>
+            <a href="/profile#goals">Edit goals</a>
+          </div>
+          <div class="goal-layout">
+            <div id="goal-figure"></div>
+            <dl class="goal-legend" id="goal-legend"></dl>
+          </div>
+          <ol class="goal-week" id="goal-week" aria-label="Goal progress for each day in this period"></ol>
+        </section>
+        <p class="favorite-empty" id="goal-empty" hidden><a href="/profile#goals">Set daily goals</a> to see progress rings here.</p>
+        <div class="goal-plan" id="goal-plan" hidden>
+          <div class="goal-plan-bar">
+            <button type="button" class="button-quiet" id="goal-plan-open" aria-expanded="false" aria-controls="goal-plan-panel">Plan next week’s goals</button>
+            <p class="goal-plan-saved-note" id="goal-plan-saved" role="status"></p>
+          </div>
+          <section class="goal-plan-panel panel" id="goal-plan-panel" aria-labelledby="goal-plan-title" hidden>
+            <div class="section-heading">
+              <h2 id="goal-plan-title" tabindex="-1">Plan next week’s goals</h2>
+              <button type="button" class="button-quiet" id="goal-plan-dismiss">Dismiss</button>
+            </div>
+            <p class="goal-plan-intro">These values are calculated from your weekly routine, training plan and your own recent data. They are not recommendations and do not take account of illness, injury, recovery or how you feel. Change any value before you accept it. A blank value keeps your everyday goal for that day. A rest day in your training plan has no exercise goal unless you enter one.</p>
+            <p class="goal-plan-basis" id="goal-plan-basis" hidden></p>
+            <p class="goal-plan-setup" id="goal-plan-setup" hidden></p>
+            <div class="date-controls goal-plan-start">
+              <label for="goal-plan-start">Week starting</label>
+              <input id="goal-plan-start" type="date">
+              <button type="button" id="goal-plan-load">Show suggestions</button>
+            </div>
+            <p class="goal-plan-loading" id="goal-plan-loading" role="status"></p>
+            <p class="error" id="goal-plan-error" role="alert"></p>
+            <form id="goal-plan-form" novalidate hidden>
+              <ol class="goal-plan-days" id="goal-plan-days"></ol>
+              <div class="goal-plan-actions">
+                <button type="submit" class="button-quiet goal-plan-primary" id="goal-plan-accept-all">Accept all</button>
+                <button type="button" class="button-quiet" id="goal-plan-dismiss-end">Dismiss</button>
+              </div>
+            </form>
+          </section>
+        </div>
+        <section class="category-section" id="health-categories" aria-labelledby="category-title">
+          <h2 id="category-title">Health categories</h2>
+          <div class="category-grid" id="category-cards"></div>
+        </section>
+        <p class="favorite-empty" id="favorite-empty">Choose a section in the menu and use its stars to add readings or charts here.</p>
+        <section class="favorite-section" id="favorite-latest-section" aria-labelledby="favorite-latest-title" hidden>
+          <h2 id="favorite-latest-title">Latest readings</h2>
+          <div class="favorite-grid" id="favorite-widgets"></div>
+        </section>
+        <section class="favorite-section" id="favorite-trends-section" aria-labelledby="favorite-trends-title" hidden>
+          <h2 id="favorite-trends-title">Last 7 days</h2>
+          <div class="favorite-trends-grid" id="favorite-trends"></div>
+        </section>
+      </section>
+
+      <section data-health-view="cardiovascular" data-view-title="Cardiovascular" hidden aria-labelledby="health-view-title">
+        <div class="section-heading" id="cardiovascular">
+          <h2 id="cardiovascular-title">Heart and respiratory readings</h2>
+          <a href="#data-sources">See all readings</a>
+        </div>
+        <dl class="summary-grid cardio-grid">
+            <div class="summary-card" id="summary-resting-heart-rate" data-favorite-widget="resting-heart-rate" data-favorite-title="Resting heart rate">
+              <dt>Resting heart rate</dt>
+              <dd>
+                <div class="summary-reading"><strong data-value>&mdash;</strong><span data-unit></span></div>
+                <canvas class="summary-sparkline" width="200" height="50" aria-hidden="true" hidden></canvas>
+                <span class="summary-meta" data-meta>Loading&hellip;</span>
+                <div data-vitals="history" data-vitals-family="resting_heart_rate" hidden></div>
+              </dd>
+            </div>
+            <div class="summary-card" id="summary-blood-pressure" data-vitals="card" data-vitals-family="blood_pressure" data-favorite-widget="blood-pressure" data-favorite-title="Blood pressure" hidden>
+              <dt>Blood pressure</dt>
+              <dd>
+                <div class="summary-reading"><strong data-value>&mdash;</strong><span data-unit></span></div>
+                <span class="summary-meta vitals-meta">Loading&hellip;</span>
+                <span class="summary-meta vitals-count"></span>
+                <span class="summary-meta vitals-note"></span>
+                <div data-vitals="history" data-vitals-family="blood_pressure" hidden></div>
+              </dd>
+            </div>
+            <div class="summary-card" id="summary-hrv" data-favorite-widget="hrv" data-favorite-title="Heart rate variability">
+              <dt>Heart rate variability</dt>
+              <dd>
+                <div class="summary-reading"><strong data-value>&mdash;</strong><span data-unit></span></div>
+                <canvas class="summary-sparkline" width="200" height="50" aria-hidden="true" hidden></canvas>
+                <span class="summary-meta" data-meta>Loading&hellip;</span>
+                <div data-vitals="history" data-vitals-family="hrv_sdnn" hidden></div>
+              </dd>
+            </div>
+            <div class="summary-card" id="summary-vo2-max" data-favorite-widget="vo2-max" data-favorite-title="VO2 max">
+              <dt>VO₂ max</dt>
+              <dd>
+                <div class="summary-reading"><strong data-value>&mdash;</strong><span data-unit></span></div>
+                <canvas class="summary-sparkline" width="200" height="50" aria-hidden="true" hidden></canvas>
+                <span class="summary-meta" data-meta>Loading&hellip;</span>
+                <div data-vitals="history" data-vitals-family="vo2_max" hidden></div>
+              </dd>
+            </div>
+            <div class="summary-card" id="summary-cardio-recovery" data-favorite-widget="cardio-recovery" data-favorite-title="Cardio recovery">
+              <dt>Cardio recovery</dt>
+              <dd>
+                <div class="summary-reading"><strong data-value>&mdash;</strong><span data-unit></span></div>
+                <canvas class="summary-sparkline" width="200" height="50" aria-hidden="true" hidden></canvas>
+                <span class="summary-meta" data-meta>Loading&hellip;</span>
+              </dd>
+            </div>
+            <div class="summary-card" id="cardio-heart-rate" data-favorite-widget="heart-rate" data-favorite-title="Heart rate">
+              <dt>Heart rate</dt>
+              <dd>
+                <div class="summary-reading"><strong data-value>&mdash;</strong><span data-unit></span></div>
+                <span class="summary-meta" data-meta>Loading&hellip;</span>
+              </dd>
+            </div>
+            <div class="summary-card" id="cardio-blood-oxygen" data-favorite-widget="blood-oxygen" data-favorite-title="Blood oxygen">
+              <dt>Blood oxygen</dt>
+              <dd>
+                <div class="summary-reading"><strong data-value>&mdash;</strong><span data-unit></span></div>
+                <span class="summary-meta" data-meta>Loading&hellip;</span>
+              </dd>
+            </div>
+            <div class="summary-card" id="cardio-respiratory-rate" data-favorite-widget="respiratory-rate" data-favorite-title="Respiratory rate">
+              <dt>Respiratory rate</dt>
+              <dd>
+                <div class="summary-reading"><strong data-value>&mdash;</strong><span data-unit></span></div>
+                <span class="summary-meta" data-meta>Loading&hellip;</span>
+                <div data-vitals="history" data-vitals-family="respiratory_rate" hidden></div>
+              </dd>
+            </div>
+            <div class="summary-card" id="cardio-ecg" data-favorite-widget="ecg" data-favorite-title="ECG recordings">
+              <dt>ECG recordings</dt>
+              <dd>
+                <div class="summary-reading"><strong data-value>&mdash;</strong><span data-unit></span></div>
+                <span class="summary-meta" data-meta>Loading&hellip;</span>
+              </dd>
+            </div>
+        </dl>
+      </section>
+
+      <section data-health-view="lab-summary" data-view-title="Blood panels" hidden aria-labelledby="health-view-title">
+        <section class="dashboard-section panel lab-summary" id="lab-summary" aria-labelledby="lab-summary-title" data-favorite-widget="lab-results" data-favorite-title="Latest lab results">
+          <div class="section-heading">
+            <h2 id="lab-summary-title">Latest lab results</h2>
+            <a href="/panels">See all blood panels</a>
+          </div>
+          <p class="note" id="lab-summary-status" role="status">Loading lab results&hellip;</p>
+          <ul class="lab-summary-list" id="lab-summary-rows"></ul>
+        </section>
+      </section>
+
+      <section data-health-view="training" data-view-title="Training" hidden aria-labelledby="health-view-title">
+        <section aria-labelledby="daily-title">
+          <h2 id="daily-title">Imported daily activity</h2>
+
+        <dl class="metrics">
+            <div class="metric" id="daily-steps" data-favorite-widget="steps" data-favorite-title="Steps" data-favorite-calendar>
+              <dt>Steps</dt>
+              <dd><strong data-empty="true">&mdash;</strong><small></small><span>No readings</span></dd>
+            </div>
+            <div class="metric" id="daily-exercise_minutes" data-favorite-widget="exercise-time" data-favorite-title="Exercise time" data-favorite-calendar>
+              <dt>Exercise time</dt>
+              <dd><strong data-empty="true">&mdash;</strong><small></small><span>No readings</span></dd>
+            </div>
+            <div class="metric" id="daily-active_energy_kcal" data-favorite-widget="active-energy" data-favorite-title="Active energy" data-favorite-calendar>
+              <dt>Active energy</dt>
+              <dd><strong data-empty="true">&mdash;</strong><small></small><span>No readings</span></dd>
+            </div>
+            <div class="metric" id="daily-basal_energy_kcal" data-favorite-widget="resting-energy" data-favorite-title="Resting energy" data-favorite-calendar>
+              <dt>Resting energy</dt>
+              <dd><strong data-empty="true">&mdash;</strong><small></small><span>No readings</span></dd>
+            </div>
+            <div class="metric" id="daily-distance" data-favorite-widget="distance" data-favorite-title="Walking and running distance" data-favorite-calendar>
+              <dt>Walking + running distance</dt>
+              <dd><strong data-empty="true">&mdash;</strong><small></small><span>No readings</span></dd>
+            </div>
+        </dl>
+          <p class="note">Daily summaries take priority. If individual readings cannot be safely combined, the total is unavailable.</p>
+        </section>
+
+        <section class="dashboard-section panel activity plan-comparison" id="plan-comparison" aria-labelledby="plan-comparison-title">
+          <div class="activity-heading">
+            <h2 id="plan-comparison-title">Planned and recorded, by week</h2>
+            <a href="/profile#training-plan">Edit training plan</a>
+          </div>
+          <p class="note">Your weekly training plan beside the Apple Health workouts on this PC, by session type. Weeks run Monday to Sunday. Strava workouts are not counted.</p>
+          <p class="plan-comparison-status" id="plan-comparison-status" role="status"></p>
+          <div class="plan-comparison-weeks" id="plan-comparison-weeks"></div>
+        </section>
+
+        <section class="dashboard-section panel activity latest-workout" id="latest-workout" aria-labelledby="latest-workout-title" data-favorite-widget="latest-workout" data-favorite-title="Latest workout">
+          <div class="activity-heading">
+            <h2 id="latest-workout-title">Latest workout</h2>
+          </div>
+          <p class="empty" id="latest-workout-status">Loading&hellip;</p>
+          <div class="latest-workout-body" id="latest-workout-body" hidden></div>
+        </section>
+
+        <section class="dashboard-section panel activity" id="training" aria-labelledby="workout-title" data-favorite-widget="workouts" data-favorite-title="Workouts">
+          <div class="activity-heading">
+            <h2 id="workout-title">Workouts</h2>
+            <span id="workout-count" hidden></span>
+          </div>
+          <p class="empty" id="workout-empty">Loading&hellip;</p>
+          <ul class="workouts" id="workouts" hidden></ul>
+          <div class="workout-paging">
+            <button type="button" class="button-quiet" id="workout-more" hidden>Show more</button>
+            <p class="workout-paging-status" id="workout-paging-status" role="status"></p>
+          </div>
+          <p class="note" id="workout-unmapped"></p>
+          <p class="note" id="workout-conflicts" role="status"></p>
+        </section>
+      </section>
+
+      <section data-health-view="sleep" data-view-title="Sleep" hidden aria-labelledby="health-view-title">
+        <dl class="summary-grid">
+            <div class="summary-card" id="summary-sleep" data-favorite-widget="sleep-duration" data-favorite-title="Sleep duration" data-favorite-calendar>
+              <dt>Sleep</dt>
+              <dd>
+                <div class="summary-reading"><strong data-value>&mdash;</strong><span data-unit></span></div>
+                <canvas class="summary-sparkline" width="200" height="50" aria-hidden="true" hidden></canvas>
+                <span class="summary-meta" data-meta>Loading&hellip;</span>
+              </dd>
+            </div>
+        </dl>
+
+        <section class="dashboard-section panel vitals-sleep" id="sleep-stages" aria-labelledby="sleep-stages-title" data-vitals="sleep" data-favorite-widget="sleep-stages" data-favorite-title="Sleep stages" data-favorite-calendar hidden>
+          <div class="section-heading">
+            <div>
+              <h2 id="sleep-stages-title">Sleep stages</h2>
+              <p class="vitals-night"></p>
+            </div>
+          </div>
+          <p class="vitals-status" role="status"></p>
+          <div class="vitals-sleep-night"></div>
+          <div data-vitals="history" data-vitals-family="sleep_stage" data-vitals-periods="30" hidden></div>
+        </section>
+
+        <section class="dashboard-section panel weekly-trend" id="weekly-trend" aria-labelledby="weekly-title" data-favorite-widget="weekly-trend" data-favorite-title="7-day trend" data-favorite-calendar>
+          <div class="section-heading" id="sleep">
+            <div>
+              <h2 id="weekly-title">7-day trend</h2>
+              <p id="weekly-range"></p>
+            </div>
+            <label class="weekly-select" for="weekly-metric">Trend metric
+              <select id="weekly-metric" disabled>
+                <option value="steps">Steps</option>
+                <option value="sleep_hours" selected>Sleep</option>
+                <option value="exercise_minutes">Exercise time</option>
+                <option value="active_energy_kcal">Active energy</option>
+                <option value="basal_energy_kcal">Resting energy</option>
+                <option value="distance_km">Walking + running distance</option>
+              </select>
+            </label>
+          </div>
+          <p class="note" id="weekly-empty" role="status">Loading daily totals…</p>
+          <div id="weekly-chart"></div>
+        </section>
+      </section>
+
+      <section data-health-view="body-composition" data-view-title="Body composition" hidden aria-labelledby="health-view-title">
+        <dl class="summary-grid">
+            <div class="summary-card" id="summary-weight" data-favorite-widget="weight" data-favorite-title="Weight">
+              <dt>Weight</dt>
+              <dd>
+                <div class="summary-reading"><strong data-value>&mdash;</strong><span data-unit></span></div>
+                <canvas class="summary-sparkline" width="200" height="50" aria-hidden="true" hidden></canvas>
+                <span class="summary-meta" data-meta>Loading&hellip;</span>
+                <div data-vitals="history" data-vitals-family="body_mass" hidden></div>
+              </dd>
+            </div>
+            <div class="summary-card" id="summary-body-fat" data-vitals="card" data-vitals-family="body_fat" data-favorite-widget="body-fat" data-favorite-title="Body fat" hidden>
+              <dt>Body fat</dt>
+              <dd>
+                <div class="summary-reading"><strong data-value>&mdash;</strong><span data-unit></span></div>
+                <span class="summary-meta vitals-meta">Loading&hellip;</span>
+                <span class="summary-meta vitals-count"></span>
+                <span class="summary-meta vitals-note"></span>
+                <div data-vitals="history" data-vitals-family="body_fat" hidden></div>
+              </dd>
+            </div>
+        </dl>
+
+        <section class="dashboard-section explorer-layout" id="body-composition" aria-labelledby="body-explorer-title" data-favorite-widget="body-explorer" data-favorite-title="Body explorer" data-favorite-calendar>
+          <div class="body-stage" id="body-stage">
+            <div class="stage-heading">
+              <h2 id="body-explorer-title">Body explorer</h2>
+              <p>Reference model</p>
+            </div>
+            <div class="body-viewport">
+              <canvas id="body-reference" aria-hidden="true"></canvas>
+              <p class="body-placeholder" id="body-placeholder" hidden>Use the body regions to explore your readings.</p>
+              <div role="group" aria-label="Body regions">
+                <button type="button" class="body-marker" data-region="head" data-side="right" style="--point-y: 14%" aria-controls="region-panel" aria-pressed="false">Head &amp; sleep</button>
+                <button type="button" class="body-marker" data-region="chest" style="--point-y: 34%" aria-controls="region-panel" aria-pressed="false">Heart &amp; lungs</button>
+                <button type="button" class="body-marker" data-region="torso" data-side="right" style="--point-y: 51%" aria-controls="region-panel" aria-pressed="true">Body</button>
+                <button type="button" class="body-marker" data-region="legs" style="--point-y: 74%" aria-controls="region-panel" aria-pressed="false">Movement</button>
+              </div>
+            </div>
+            <div class="stage-foot">
+              <p id="body-drag-help">Drag horizontally to rotate.</p>
+              <div class="stage-controls" id="stage-controls" role="group" aria-label="Rotate reference body">
+                <button type="button" id="body-turn-left" aria-label="Rotate left">&#x21BA;</button>
+                <button type="button" id="body-turn-right" aria-label="Rotate right">&#x21BB;</button>
+                <button type="button" id="body-reset">Reset</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel region-panel" id="region-panel" role="region" aria-labelledby="region-title">
+            <div class="region-panel-head">
+              <div>
+                <h2 id="region-title" aria-live="polite">Body measurements</h2>
+                <p id="region-description">Latest readings from Apple Health or your profile.</p>
+              </div>
+              <span class="region-panel-count" id="region-count" hidden></span>
+            </div>
+            <ul class="reading-list" id="region-readings"></ul>
+            <div class="body-bmi-reference" id="body-bmi-reference"></div>
+            <div class="region-actions">
+              <a href="/profile" id="region-profile">Update profile</a>
+              <a href="#readings-title">All readings</a>
+              <a href="#setup" id="region-sync" hidden>Apple Health sync</a>
+            </div>
+          </div>
+        </section>
+
+        <figure class="trend" id="weight-trend" hidden data-favorite-widget="weight-trend" data-favorite-title="Weight trend">
+            <figcaption>
+              <h3>Weight trend</h3>
+              <p id="weight-trend-description" class="note"></p>
+            </figcaption>
+            <canvas id="weight-chart" aria-hidden="true"></canvas>
+            <div class="trend-axis" aria-hidden="true">
+              <span id="weight-start"></span><span id="weight-end"></span>
+            </div>
+        </figure>
+      </section>
+
+      <section data-health-view="data-sources" data-view-title="Data sources" hidden aria-labelledby="health-view-title">
+        <section class="panel source-sync" aria-labelledby="sync-title" data-favorite-widget="sync-status" data-favorite-title="Apple Health sync">
+          <h2 id="sync-title">Apple Health sync</h2>
+          <div class="source-sync-state">
+            <span class="sync-state" id="sync-state" data-state="loading" role="status">Connecting to Apple Health</span>
+            <p id="last-upload"></p>
+            <p class="note" id="upload-unread"></p>
+            <p class="note" id="certificate-warning"></p>
+          </div>
+        </section>
+
+        <section class="dashboard-section panel catalog" id="data-sources" aria-labelledby="readings-title" data-favorite-widget="all-readings" data-favorite-title="All readings and downloads">
+          <div class="section-heading">
+            <h2 id="readings-title">All readings</h2>
+            <p>Latest value per metric</p>
+          </div>
+          <label for="metric-filter">Find a metric</label>
+          <input id="metric-filter" type="search" placeholder="For example, heart rate">
+          <p class="note" id="reading-status" role="status">Readings appear here after your first upload.</p>
+          <table id="reading-table" hidden>
+            <thead><tr><th scope="col">Metric</th><th scope="col">Latest</th><th scope="col">Samples</th></tr></thead>
+            <tbody id="reading-rows"></tbody>
+          </table>
+          <p class="note" id="reading-vitals-note"></p>
+          <section id="coverage" aria-labelledby="coverage-title" hidden>
+            <h3 class="note" id="coverage-title">Imported data downloads</h3>
+            <dl class="coverage" id="coverage-list"></dl>
+          </section>
+        </section>
+
+        <section class="dashboard-section panel vitals-units" id="vitals-units" aria-labelledby="vitals-units-title" data-vitals="units" hidden>
+          <h2 id="vitals-units-title">Units</h2>
+          <p class="note">Readings with an unrecognised unit are kept and shown as received, but not drawn.</p>
+          <p class="vitals-status" role="status"></p>
+          <div class="vitals-units-list"></div>
+        </section>
+
+        <div class="dashboard-section setup-widget" data-favorite-widget="sync-setup" data-favorite-title="Daily iPad sync setup">
+          <details class="panel" id="setup" open>
+            <summary>Set up daily iPad sync</summary>
+            <div class="setup">
+              <ol>
+                <li>Join the computer’s Wi-Fi. Transfer and install the downloaded receiver certificate on the iPad. Turn on trust under <strong>Settings → General → About → Certificate Trust Settings</strong>.</li>
+                <li>Create a separate <strong>REST API</strong> automation in Health Auto Export for each data type you want. Select <strong>JSON</strong>, enter the receiver URL below, and add the <code>Authorization</code> header. Its value is <code>Bearer</code>, a space, and the contents of the Windows file <code>%LOCALAPPDATA%\PersonalHealthSync\upload-token</code>.</li>
+                <li>For <strong>Health Metrics</strong>, select the available readings you want and turn off summarization for individual readings. Use <strong>Version 2</strong> for workouts. Create separate automations for any available symptoms, medications, ECG, heart-rate notifications, State of Mind, or cycle tracking data you want to sync.</li>
+                <li>For each automation, choose <strong>Date Range → Default</strong> to include yesterday and today. Turn on <strong>Batch Requests</strong>. Set <strong>Sync Frequency</strong> to <strong>1 Day</strong>, enable it, and tap <strong>Run Now</strong> for the first upload.</li>
+                <li>For daily activity totals, create a separate <strong>Health Metrics</strong> automation with <code>/daily</code> at the end of the receiver URL. Select steps, walking and running distance, active and resting energy, and exercise time. Turn on <strong>Summarize Data</strong>, choose <strong>Days</strong>, and set the date range to <strong>Yesterday</strong>.</li>
+              </ol>
+              <label for="receiver-url">Receiver URL</label>
+              <div class="copy">
+                <input type="text" id="receiver-url" readonly>
+                <button type="button" id="copy-url" disabled>Copy URL</button>
+              </div>
+              <div class="setup-links">
+                <a href="/sync-ca.cer" download>Download receiver certificate</a>
+                <a href="https://help.healthyapps.dev/en/health-auto-export/automations/rest-api/" target="_blank" rel="noreferrer">HealthyApps instructions</a>
+              </div>
+              <p class="note">Enable Background App Refresh for Health Auto Export. iPadOS chooses when background runs happen, and the iPad must be unlocked when Health data is read.</p>
+              <p id="copy-notice" class="note" role="status"></p>
+            </div>
+          </details>
+        </div>
+      </section>
+    </main>
+    </div>
+  </body>
+</html>

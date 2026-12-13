@@ -1,0 +1,71 @@
+{
+  "fixture": "exam-interval-extraction-golden",
+  "fixture_version": 1,
+  "id": "pt-02",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "pt",
+  "case": "positive",
+  "tags": [
+    "review_finding",
+    "semestral",
+    "treatment_population"
+  ],
+  "description": "Revisão sistemática: dosagem 'semestral' do TSH em uso de amiodarona.",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-pt-02",
+    "kind": "article",
+    "language": "por",
+    "title": "Synthetic fixture: Monitorização da função tireoidiana durante o uso de amiodarona: revisão sistemática de diretrizes",
+    "journal": "Revista Sintética de Farmacologia Clínica",
+    "year": 2025,
+    "indexed_study_types": [
+      "journal_article",
+      "systematic_review"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Resultados",
+        "text": "Este resumo sintético foi escrito para testes de software. Foram incluídas 8 diretrizes. Nas diretrizes incluídas, a dosagem semestral do TSH foi indicada para pessoas em uso de amiodarona."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:tsh",
+        "label": "TSH",
+        "terms": [
+          "tsh",
+          "thyrotropin",
+          "thyroid-stimulating hormone",
+          "thyroid stimulating hormone",
+          "hormonio tireoestimulante"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "mentions": [
+      {
+        "topic_key": "exam:tsh",
+        "statement_kind": "review_finding",
+        "quote": "Nas diretrizes incluídas, a dosagem semestral do TSH foi indicada para pessoas em uso de amiodarona.",
+        "interval_as_printed": "semestral",
+        "every_low": 6,
+        "every_high": null,
+        "unit": "months",
+        "population": "people_on_a_treatment",
+        "population_span": "pessoas em uso de amiodarona"
+      }
+    ],
+    "none_reason": null
+  },
+  "expected_locations": [
+    {
+      "part": "abstract",
+      "part_ordinal": 0,
+      "quote_offset": 89
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "fixture": "exam-interval-extraction-golden",
+  "fixture_version": 1,
+  "id": "en-05",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "en",
+  "case": "positive",
+  "tags": [
+    "guideline_statement",
+    "children_or_adolescents",
+    "annually"
+  ],
+  "description": "Consensus statement for adolescents without a named condition.",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-en-05",
+    "kind": "article",
+    "language": "eng",
+    "title": "Synthetic fixture: Iron status in adolescent endurance athletes, an expert consensus statement",
+    "journal": "Synthetic Journal of Sports Medicine",
+    "year": 2025,
+    "indexed_study_types": [
+      "consensus_development_conference",
+      "journal_article",
+      "practice_guideline"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Summary",
+        "text": "This synthetic consensus statement was written for software testing. The consensus panel advises that ferritin be measured annually in adolescent female athletes in endurance sports. The panel did not address adult athletes."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:ferritin",
+        "label": "Ferritin",
+        "terms": [
+          "ferritin",
+          "ferritina"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "mentions": [
+      {
+        "topic_key": "exam:ferritin",
+        "statement_kind": "guideline_or_consensus",
+        "quote": "The consensus panel advises that ferritin be measured annually in adolescent female athletes in endurance sports.",
+        "interval_as_printed": "annually",
+        "every_low": 1,
+        "every_high": null,
+        "unit": "years",
+        "population": "children_or_adolescents",
+        "population_span": "adolescent female athletes in endurance sports"
+      }
+    ],
+    "none_reason": null
+  },
+  "expected_locations": [
+    {
+      "part": "abstract",
+      "part_ordinal": 0,
+      "quote_offset": 69
+    }
+  ]
+}

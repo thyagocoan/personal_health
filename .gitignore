@@ -36,3 +36,26 @@ exports/
 !/tests/fixtures/wearable-route.gpx
 *.[Cc][Ss][Vv]
 !/tests/fixtures/wearable-samples.csv
+# Local Claude Code launcher (holds a plaintext API key) and per-user settings
+Launch-Claude.ps1
+.claude/settings.local.json
+# Per-agent Claude Code notes; local only, never personal data
+.claude/agent-memory-local/
+# Personal health stores and documents live in the private profile under
+# %LOCALAPPDATA%, never in the checkout. These rules are a safety net in case
+# a copy lands here by mistake.
+*.pdf
+*.sqlite
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
+*.ics
+*.pgdump
+*.pgdump.enc
+*.spool
+store-key
+backup-key
+storage/
+spool/
+reset-backup-*/

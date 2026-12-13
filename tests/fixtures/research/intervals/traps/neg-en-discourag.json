@@ -1,0 +1,60 @@
+{
+  "fixture": "exam-interval-extraction-trap",
+  "fixture_version": 1,
+  "id": "neg-en-discourag",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "en",
+  "description": "B2 trap: the statement advises against or doubts the interval (cue 'discourag*').",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-neg-en-discourag",
+    "kind": "article",
+    "language": "eng",
+    "title": "Synthetic fixture: laboratory monitoring statements for software tests",
+    "journal": "Synthetic Journal of Test Fixtures",
+    "year": 2026,
+    "indexed_study_types": [
+      "journal_article",
+      "practice_guideline"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Recommendations",
+        "text": "This synthetic abstract was written for software testing. The society discourages checking PSA annually in men aged 70 years and older."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:psa",
+        "label": "PSA",
+        "terms": [
+          "prostate-specific antigen",
+          "prostate specific antigen",
+          "antigeno prostatico especifico"
+        ]
+      }
+    ]
+  },
+  "model_output": {
+    "mentions": [
+      {
+        "topic_key": "exam:psa",
+        "statement_kind": "guideline_or_consensus",
+        "quote": "The society discourages checking PSA annually in men aged 70 years and older.",
+        "interval_as_printed": "annually",
+        "every_low": 1,
+        "every_high": null,
+        "unit": "years",
+        "population": "older_adults",
+        "population_span": "men aged 70 years and older"
+      }
+    ],
+    "none_reason": null
+  },
+  "expected_state": "rejected",
+  "expected_codes": [
+    "negation-cue"
+  ]
+}

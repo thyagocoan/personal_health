@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="x-dns-prefetch-control" content="off">
+    <title>Nutrition | Personal Health</title>
+    <script src="/theme.js"></script>
+    <link rel="stylesheet" href="/health-ui.css">
+    <link rel="stylesheet" href="/nutrition.css">
+    <noscript><style>#page-status { display: none; }</style></noscript>
+    <script src="/nutrition.js" defer></script>
+  </head>
+  <body class="health-page nut-page">
+    <a class="health-skip-link" href="#nutrition-content">Skip to content</a>
+    <div class="health-workspace">
+      <aside class="health-sidebar">
+        <div class="health-sidebar-top">
+          <a class="health-wordmark" href="/">Personal Health</a>
+          <button type="button" class="health-menu-toggle" aria-expanded="false" aria-controls="health-nav-panel" hidden>Menu</button>
+        </div>
+        <div class="health-nav-panel" id="health-nav-panel">
+          <nav class="health-category-links" aria-label="Health sections">
+            <a href="/#overview">Overview</a>
+            <a href="/health">Health stats</a>
+            <a href="/#cardiovascular">Cardiovascular</a>
+            <a href="/panels">Blood panels</a>
+            <a href="/#training">Training</a>
+            <a href="/#sleep">Sleep</a>
+            <a href="/#body-composition">Body composition</a>
+            <a href="/nutrition" aria-current="page">Nutrition</a>
+            <a href="/records">Medical records</a>
+            <a href="/timeline">Timeline</a>
+            <a href="/medicines">Medicines</a>
+            <a href="/research">Research</a>
+            <a href="/askme">Ask me</a>
+            <a href="/#data-sources">Data sources</a>
+            <a href="/profile">Profile</a>
+            <a href="/system">System</a>
+          </nav>
+          <div class="health-theme-switch" role="group" aria-labelledby="health-theme-label" aria-describedby="health-theme-note" hidden>
+            <span class="health-theme-label" id="health-theme-label">Appearance</span>
+            <span class="visually-hidden" id="health-theme-note">Auto follows the Windows light or dark setting.</span>
+            <div class="health-theme-options">
+              <button type="button" class="health-theme-option" data-theme-choice="auto" aria-pressed="false">Auto</button>
+              <button type="button" class="health-theme-option" data-theme-choice="light" aria-pressed="false">Light</button>
+              <button type="button" class="health-theme-option" data-theme-choice="dark" aria-pressed="false">Dark</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+      <main class="health-content" id="nutrition-content" tabindex="-1">
+        <div class="intro nut-intro">
+          <h1 class="health-page-heading" id="page-title" tabindex="-1">Nutrition</h1>
+          <p class="nut-scope">Your food entries, targets and meal plans, entered by you. Amounts and totals are calculated on this PC from a public food database. Nothing on this page is sent anywhere.</p>
+          <nav class="nut-jump" aria-label="On this page">
+            <a href="#profile">Food entries</a>
+            <a href="#targets">Bounds and targets</a>
+            <a href="#plan">Meal plan</a>
+            <a href="#calendar">Calendar</a>
+          </nav>
+        </div>
+
+        <noscript><p class="health-card">Turn on JavaScript in your browser to see and edit your nutrition entries.</p></noscript>
+        <p class="feedback" id="page-status" role="status">Loading your nutrition entries…</p>
+        <p class="feedback error" id="page-error" role="alert"></p>
+        <button type="button" id="page-retry" hidden>Try again</button>
+
+        <div class="nut-sections" id="nut-sections" hidden>
+          <section class="health-card nut-library" id="library-section" aria-labelledby="library-title" hidden>
+            <h2 id="library-title">Food library</h2>
+            <p id="library-detail"></p>
+            <p>To build it, run this command in the project folder:</p>
+            <p><code class="nut-command" id="library-command">uv run --locked python -m scripts.food_library build --home &lt;research home&gt;</code></p>
+            <p class="hint">The build downloads the public food data from the pinned addresses and checks each file against its recorded checksum. To build from files you already downloaded, add <code>--inputs</code> and that folder. &lt;research home&gt; is the <code>research_home</code> folder in <code>research-ui.json</code>, by default <code>%LOCALAPPDATA%\PersonalHealthResearch</code>.</p>
+          </section>
+
+          <section class="health-card nut-section" id="profile" aria-labelledby="profile-title">
+            <h2 id="profile-title" tabindex="-1">Food entries and meal times</h2>
+            <p>Allergies, intolerances, eating pattern and excluded foods filter every food search and plan. Changes apply when you save.</p>
+            <form class="nut-form" id="profile-form" novalidate>
+              <fieldset class="nut-fieldset" id="allergen-fieldset">
+                <legend>Allergies</legend>
+                <div class="nut-checks" id="allergen-options"></div>
+                <p class="nut-note" id="allergen-scope"></p>
+                <p class="nut-note" id="allergen-cross-contact"></p>
+                <p class="hint" id="allergen-generic"></p>
+              </fieldset>
+
+              <fieldset class="nut-fieldset">
+                <legend>Intolerances</legend>
+                <div class="nut-checks" id="intolerance-options"></div>
+                <p class="nut-note" id="intolerance-notice"></p>
+              </fieldset>
+
+              <fieldset class="nut-fieldset">
+                <legend>Eating pattern</legend>
+                <div class="nut-checks" id="pattern-options"></div>
+                <p class="nut-note" id="pattern-notice"></p>
+              </fieldset>
+
+              <div class="nut-fieldset nut-exclude" id="exclude-foods">
+                <h3 id="exclude-foods-title">Excluded foods</h3>
+                <p class="hint">Pick foods from the food library. Excluded foods are left out of every search and plan.</p>
+                <div class="nut-search-row">
+                  <div class="field">
+                    <label for="exclude-query">Search the food library</label>
+                    <input id="exclude-query" type="search" maxlength="80" autocomplete="off" spellcheck="false">
+                  </div>
+                  <button type="button" id="exclude-search">Search</button>
+                </div>
+                <p class="feedback" id="exclude-status" role="status"></p>
+                <ul class="nut-results" id="exclude-results" aria-label="Search results"></ul>
+                <p class="hint" id="exclude-empty">No foods excluded.</p>
+                <ul class="nut-chips" id="exclude-list" aria-labelledby="exclude-foods-title"></ul>
+              </div>
+
+              <div class="nut-fieldset nut-exclude" id="exclude-groups">
+                <h3 id="exclude-groups-title">Excluded food groups</h3>
+                <p class="hint">Pick groups from the food library's own group list.</p>
+                <div class="nut-search-row">
+                  <div class="field">
+                    <label for="group-select">Food group</label>
+                    <select id="group-select"></select>
+                  </div>
+                  <button type="button" id="group-add">Exclude group</button>
+                </div>
+                <p class="feedback" id="group-status" role="status"></p>
+                <p class="hint" id="group-empty">No food groups excluded.</p>
+                <ul class="nut-chips" id="group-list" aria-labelledby="exclude-groups-title"></ul>
+              </div>
+
+              <fieldset class="nut-fieldset">
+                <legend>Meal times</legend>
+                <p class="hint">Times for each kind of day in your weekly routine in Profile. Leave a time empty for no meal in that slot.</p>
+                <div class="nut-schedule" id="schedule-options"></div>
+                <p class="field-error" id="schedule-error"></p>
+              </fieldset>
+
+              <fieldset class="nut-fieldset">
+                <legend>Meal names <span class="nut-optional">optional</span></legend>
+                <p class="hint">Shown on this page, and in calendar titles at the standard and detailed levels.</p>
+                <div class="fields" id="label-options"></div>
+              </fieldset>
+
+              <fieldset class="nut-fieldset">
+                <legend>Spacing around planned training</legend>
+                <p class="hint">A meal inside this spacing moves to its nearer edge. There is no default; leave both empty to keep meals at their usual times.</p>
+                <div class="fields">
+                  <div class="field">
+                    <label for="gap-before">Minutes before a session</label>
+                    <input id="gap-before" type="number" inputmode="numeric" min="0" max="240" step="1" aria-describedby="gap-error">
+                  </div>
+                  <div class="field">
+                    <label for="gap-after">Minutes after a session</label>
+                    <input id="gap-after" type="number" inputmode="numeric" min="0" max="240" step="1" aria-describedby="gap-error">
+                  </div>
+                </div>
+                <p class="field-error" id="gap-error"></p>
+              </fieldset>
+
+              <fieldset class="nut-fieldset">
+                <legend>Medicines or a condition that may affect your diet</legend>
+                <p class="hint">The app never asks for their names. Your answer chooses which note is shown with your targets and plans.</p>
+                <div class="nut-checks" id="flag-options"></div>
+              </fieldset>
+
+              <fieldset class="nut-fieldset">
+                <legend>Sex for reference values <span class="nut-optional">optional</span></legend>
+                <p class="hint">Not used by anything on this page yet.</p>
+                <div class="nut-checks" id="sex-options"></div>
+              </fieldset>
+
+              <p class="feedback" id="profile-status" role="status"></p>
+              <p class="feedback error" id="profile-error" role="alert"></p>
+              <div class="nut-actions">
+                <button type="submit" id="profile-save">Save food entries</button>
+              </div>
+            </form>
+          </section>
+
+          <section class="health-card nut-section" id="targets" aria-labelledby="targets-title">
+            <h2 id="targets-title" tabindex="-1">Bounds and targets</h2>
+            <p>Targets you enter are checked against these bounds before they are saved.</p>
+            <p class="caution nut-banner" id="targets-banner" hidden></p>
+            <div class="nut-bounds" id="bounds-body"></div>
+            <p class="feedback error" id="bounds-error" role="alert"></p>
+
+            <details class="nut-details" id="clinician-details">
+              <summary>Bounds from your clinician</summary>
+              <div class="nut-details-body">
+                <p class="hint">Enter a lower limit, an upper limit or both, as your clinician gave them. For targets you enter, a bound from your clinician replaces the app limit or the NHMRC range on its side. Nothing can go below the energy floor.</p>
+                <p class="hint" id="clinician-empty">No bounds from your clinician entered.</p>
+                <ul class="nut-list" id="clinician-list"></ul>
+                <form class="nut-form" id="bound-form" novalidate>
+                  <h3>Enter a bound</h3>
+                  <div class="fields">
+                    <div class="field wide">
+                      <label for="bound-nutrient">Bound</label>
+                      <select id="bound-nutrient"></select>
+                    </div>
+                    <div class="field">
+                      <label for="bound-low">Lower limit <span class="nut-optional">optional</span></label>
+                      <input id="bound-low" type="number" inputmode="decimal" min="0" step="any">
+                    </div>
+                    <div class="field">
+                      <label for="bound-high">Upper limit <span class="nut-optional">optional</span></label>
+                      <input id="bound-high" type="number" inputmode="decimal" min="0" step="any">
+                    </div>
+                    <div class="field wide">
+                      <label for="bound-source">Where it came from <span class="nut-optional">optional</span></label>
+                      <input id="bound-source" type="text" maxlength="120" autocomplete="off" spellcheck="false">
+                    </div>
+                    <div class="field wide">
+                      <label for="bound-note">Note <span class="nut-optional">optional</span></label>
+                      <textarea id="bound-note" rows="2" maxlength="1000"></textarea>
+                    </div>
+                  </div>
+                  <p class="feedback" id="bound-status" role="status"></p>
+                  <p class="feedback error" id="bound-error" role="alert"></p>
+                  <div class="nut-actions">
+                    <button type="submit" id="bound-save">Save bound</button>
+                  </div>
+                </form>
+              </div>
+            </details>
+
+            <h3 class="nut-subhead" id="current-title">Current targets</h3>
+            <div class="nut-targets" id="targets-current" aria-labelledby="current-title"></div>
+
+            <form class="nut-form nut-target-form" id="targets-form" novalidate>
+              <h3>Enter targets</h3>
+              <p class="hint">Leave a field empty for no target. Saving adds a new version; earlier versions stay in the history.</p>
+              <div class="fields" id="target-fields"></div>
+              <div class="field wide">
+                <label for="target-note">Note <span class="nut-optional">optional</span></label>
+                <textarea id="target-note" rows="2" maxlength="1000"></textarea>
+              </div>
+              <div class="nut-confirm" id="targets-confirm-box">
+                <label class="nut-check"><input type="checkbox" id="targets-confirm"><span id="targets-confirm-label">I have discussed, or will discuss, these with my clinician</span></label>
+                <p class="hint" id="targets-confirm-hint" hidden>Needed because of the note above about medicines or a condition.</p>
+              </div>
+              <p class="feedback" id="targets-status" role="status"></p>
+              <p class="feedback error" id="targets-error" role="alert"></p>
+              <ul class="nut-messages" id="targets-messages"></ul>
+              <div class="nut-actions">
+                <button type="submit" id="targets-save">Save targets</button>
+              </div>
+            </form>
+
+            <details class="nut-details" id="history-details">
+              <summary>Target history</summary>
+              <div class="nut-details-body">
+                <p class="hint" id="history-empty">No targets saved yet.</p>
+                <div class="nut-table-wrap" id="history-wrap" role="region" aria-label="Target versions" tabindex="0"></div>
+                <form class="nut-form nut-compare" id="compare-form" novalidate>
+                  <div class="field">
+                    <label for="compare-from">Compare version</label>
+                    <select id="compare-from"></select>
+                  </div>
+                  <div class="field">
+                    <label for="compare-to">with version</label>
+                    <select id="compare-to"></select>
+                  </div>
+                  <button type="submit" id="compare-run">Compare</button>
+                </form>
+                <p class="feedback" id="compare-status" role="status"></p>
+                <div class="nut-table-wrap" id="compare-wrap" role="region" aria-label="Comparison of two target versions" tabindex="0" hidden></div>
+              </div>
+            </details>
+          </section>
+
+          <section class="health-card nut-section" id="plan" aria-labelledby="plan-title">
+            <h2 id="plan-title" tabindex="-1">Meal plan</h2>
+            <p>Meals are placed at your meal times and around planned training. You choose the foods; the portion solver sets the amounts against your saved targets.</p>
+            <div class="nut-week-nav">
+              <button type="button" id="week-prev">Previous week</button>
+              <p class="nut-week-label" id="week-label"></p>
+              <button type="button" id="week-next">Next week</button>
+            </div>
+            <div class="field nut-plan-choice" id="plan-choice" hidden>
+              <label for="plan-select">Plan for this week</label>
+              <select id="plan-select"></select>
+            </div>
+            <p class="feedback" id="plan-status" role="status"></p>
+            <p class="feedback error" id="plan-error" role="alert"></p>
+            <ul class="nut-messages" id="plan-messages"></ul>
+            <div class="nut-plan-head" id="plan-head"></div>
+            <div class="nut-plan-notices" id="plan-notices"></div>
+            <div class="nut-grid" id="plan-grid"></div>
+            <div class="nut-week-totals" id="plan-totals"></div>
+            <div class="nut-solver" id="plan-solver"></div>
+            <div class="nut-acceptance" id="plan-acceptance"></div>
+            <div class="nut-confirm" id="plan-confirm-box" hidden>
+              <label class="nut-check"><input type="checkbox" id="plan-confirm"><span id="plan-confirm-label">I have discussed, or will discuss, these with my clinician</span></label>
+            </div>
+            <div class="nut-actions" id="plan-actions">
+              <button type="button" class="primary" id="plan-save">Save plan</button>
+              <button type="button" id="plan-discard" hidden>Discard changes</button>
+              <button type="button" id="plan-solve">Solve</button>
+              <button type="button" id="plan-accept">Accept plan</button>
+            </div>
+            <details class="nut-details" id="versions-details" hidden>
+              <summary>Versions and changes</summary>
+              <div class="nut-details-body">
+                <p class="feedback" id="versions-status" role="status"></p>
+                <div id="versions-body"></div>
+              </div>
+            </details>
+            <div class="nut-attribution" id="plan-attribution"></div>
+          </section>
+
+          <section class="health-card nut-section" id="calendar" aria-labelledby="calendar-title">
+            <h2 id="calendar-title" tabindex="-1">Calendar</h2>
+            <p>One calendar file with your accepted meals, planned training sessions, recorded workouts and test reminders.</p>
+            <p><a class="nut-link-button" id="feed-download" href="/v1/calendar/feed.ics" download>Download calendar file</a></p>
+            <h3 class="nut-subhead">Subscribe from a calendar app on this PC</h3>
+            <p>A calendar app on this PC can subscribe to this address:</p>
+            <p><code class="nut-command" id="feed-address">/v1/calendar/feed.ics</code></p>
+            <p class="caution nut-calendar-note" id="calendar-warning">A subscribed calendar copies these events into the calendar app, its backups and any account it syncs to. Even 'Meal' and 'Training session' reveal your routine. Some desktop calendar apps, including some versions of Outlook, may fetch subscribed calendars through their own online service rather than from this PC. Such an app either cannot reach this address or keeps a copy in that service. Importing the downloaded file copies the events in the same way into the calendar you import it into and any account it syncs to. Use the download instead of a subscription if you are unsure whether your app fetches from this PC.</p>
+            <form class="nut-form" id="privacy-form" novalidate>
+              <fieldset class="nut-fieldset">
+                <legend>Detail in event titles</legend>
+                <div class="nut-choices" id="privacy-options"></div>
+              </fieldset>
+              <p class="feedback" id="privacy-status" role="status"></p>
+              <p class="feedback error" id="privacy-error" role="alert"></p>
+              <div class="nut-actions">
+                <button type="submit" id="privacy-save">Save calendar detail</button>
+              </div>
+            </form>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <dialog class="nut-dialog" id="food-dialog" aria-labelledby="food-dialog-title">
+      <form class="nut-form" id="food-form" novalidate>
+        <h2 id="food-dialog-title" tabindex="-1">Add a food</h2>
+        <p class="hint" id="food-dialog-for"></p>
+        <div class="nut-search-row">
+          <div class="field">
+            <label for="food-query">Search the food library</label>
+            <input id="food-query" type="search" maxlength="80" autocomplete="off" spellcheck="false">
+          </div>
+          <button type="submit" id="food-search">Search</button>
+        </div>
+        <div class="field nut-grams-field">
+          <label for="food-grams">Amount in grams</label>
+          <input id="food-grams" type="number" inputmode="decimal" min="5" max="600" step="any" value="100" aria-describedby="food-grams-hint food-grams-error">
+          <p class="hint" id="food-grams-hint">5 to 600 g. The solver may change it.</p>
+          <p class="field-error" id="food-grams-error"></p>
+        </div>
+        <p class="feedback" id="food-status" role="status"></p>
+        <ul class="nut-results" id="food-results" aria-label="Search results"></ul>
+        <p class="nut-note" id="food-notice"></p>
+        <div class="nut-dialog-actions">
+          <button type="button" id="food-close">Close</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

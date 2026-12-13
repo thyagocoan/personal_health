@@ -39,7 +39,7 @@ h2 {
   line-height: 1.3;
 }
 
-button, input, select {
+button, input, select, textarea {
   font: inherit;
 }
 
@@ -64,7 +64,7 @@ button:disabled {
   cursor: default;
 }
 
-input:not([type="range"], [type="radio"]), select {
+input:not([type="range"], [type="radio"], [type="checkbox"]), select, textarea {
   display: block;
   width: 100%;
   min-height: 2.65rem;
@@ -73,6 +73,25 @@ input:not([type="range"], [type="radio"]), select {
   border-radius: .5rem;
   color: var(--ink);
   background: var(--surface);
+}
+
+textarea {
+  min-height: 13rem;
+  resize: vertical;
+}
+
+.tall-input {
+  min-height: 18rem;
+}
+
+input[type="checkbox"] {
+  margin: 0 .45rem 0 0;
+  vertical-align: -.1em;
+  accent-color: var(--accent);
+}
+
+.check-row {
+  display: block;
 }
 
 input[type="file"]::file-selector-button {
@@ -182,6 +201,12 @@ input[type="file"]::file-selector-button {
   padding-block: clamp(1.7rem, 4.5vw, 3.5rem) 3rem;
 }
 
+/* Focus is moved here when the workspace is unlocked or locked; the region is a landing
+   point for the next Tab, not a control, so it takes no ring. */
+.main-content:focus {
+  outline: none;
+}
+
 .intro {
   margin-block: .7rem 1.5rem;
   color: var(--muted);
@@ -277,6 +302,23 @@ form label {
 
 .quiet {
   background: transparent;
+}
+
+.records-note {
+  color: var(--muted);
+  font-size: .88rem;
+}
+
+.records-note a {
+  color: var(--accent-strong);
+  font-weight: 650;
+  text-underline-offset: .2em;
+}
+
+.catalog-notice, .view-failure {
+  display: grid;
+  justify-items: start;
+  gap: .55rem;
 }
 
 .capture-forms {
@@ -608,5 +650,300 @@ dialog p {
 @media (max-width: 35rem) {
   .capture-forms, .wearable-provenance .details-list, .wearable-record-list {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.health-dashboard {
+  display: grid;
+  gap: 1rem;
+  --dashboard-accent: #09645b;
+  --dashboard-tint: #e7f4f0;
+}
+
+.dashboard-filter {
+  display: grid;
+  grid-template-columns: minmax(11rem, 1fr) minmax(0, 3fr);
+  align-items: center;
+  gap: 1.25rem;
+  padding: clamp(1rem, 3vw, 1.75rem);
+  border-radius: 1rem;
+  color: #fff;
+  background: linear-gradient(115deg, #102c36, #164c46);
+}
+
+.dashboard-filter h2 {
+  font-size: 1.25rem;
+}
+
+.dashboard-filter p {
+  margin-top: .3rem;
+  color: #c7e0db;
+  font-size: .9rem;
+}
+
+.dashboard-filter form {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) minmax(6rem, .8fr) minmax(9rem, 1.2fr) auto;
+  align-items: end;
+  gap: .65rem;
+}
+
+.dashboard-filter label {
+  display: grid;
+  gap: .35rem;
+  min-width: 0;
+  font-size: .83rem;
+}
+
+.dashboard-filter .primary {
+  color: #093a34;
+  border-color: #adf4db;
+  background: #adf4db;
+}
+
+.dashboard-filter .primary:hover:not(:disabled) {
+  color: #093a34;
+  border-color: #adf4db;
+  background: #d5faec;
+}
+
+.dashboard-filter :focus-visible {
+  outline-color: #fbd389;
+}
+
+.dashboard-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .85rem;
+}
+
+.dashboard-metric {
+  min-width: 0;
+  padding: .9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: .85rem;
+  background: var(--surface);
+}
+
+.dashboard-metric dt {
+  font-weight: 650;
+  font-size: .86rem;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-metric dd {
+  margin: .2rem 0 0;
+  color: var(--dashboard-accent);
+  font-size: clamp(1.65rem, 4vw, 2.3rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.04em;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-metric dd small {
+  font-size: .9rem;
+  letter-spacing: normal;
+}
+
+.dashboard-metric .dashboard-metric-note {
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 400;
+  letter-spacing: normal;
+}
+
+.dashboard-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .4rem 1rem;
+}
+
+.dashboard-section-head p {
+  margin-top: .25rem;
+  font-size: .85rem;
+}
+
+.dashboard-chart {
+  display: grid;
+  grid-template-columns: repeat(var(--day-count), minmax(0, 1fr));
+  gap: .25rem;
+  margin-top: .85rem;
+  padding: .55rem;
+  border-radius: .75rem;
+  background: #f2f7f8;
+}
+
+.dashboard-chart button {
+  display: grid;
+  min-width: 0;
+  justify-items: center;
+  gap: .15rem;
+  padding: .4rem .1rem;
+  border-color: transparent;
+  color: var(--ink);
+  background: transparent;
+  font-size: .81rem;
+  line-height: 1.25;
+}
+
+.dashboard-chart button[aria-pressed="true"] {
+  border-color: #92b9ad;
+  background: var(--dashboard-tint);
+}
+
+/* Each day shows a full and a short form of its count and weekday; the media queries at
+   the end of this file pick the one that fits the column. */
+.dashboard-count-compact, .dashboard-weekday-initial {
+  display: none;
+}
+
+.dashboard-chart-bar {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  width: min(72%, 3.2rem);
+  height: 4.6rem;
+  border-bottom: 1px solid #9cb0b7;
+}
+
+.dashboard-chart-bar span {
+  width: 100%;
+  border-radius: .26rem .26rem 0 0;
+  background: #538a83;
+}
+
+.dashboard-chart button[aria-pressed="true"] .dashboard-chart-bar span {
+  background: var(--dashboard-accent);
+}
+
+.dashboard-coverage, .dashboard-notice {
+  margin-top: .7rem;
+  padding: .65rem .8rem;
+  border-radius: .55rem;
+  color: #624715;
+  background: #fff3d8;
+  font-size: .86rem;
+}
+
+.dashboard-notice {
+  margin: 0;
+}
+
+.dashboard-sources {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .65rem;
+  margin-top: .9rem;
+}
+
+.dashboard-sources section, .dashboard-inspection.open {
+  padding: .75rem;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+}
+
+.dashboard-sources h3, .dashboard-inspection h3 {
+  margin: 0 0 .35rem;
+  font-size: .92rem;
+}
+
+.dashboard-sources p, .dashboard-sources li span, .dashboard-inspection p, .dashboard-inspection [role="status"] {
+  font-size: .86rem;
+}
+
+.dashboard-sources ul {
+  display: grid;
+  gap: .35rem;
+  max-height: 15rem;
+  overflow: auto;
+  margin: 0;
+  /* Room for the 3px focus ring and its 3px offset, which the scroll box would clip. */
+  padding: .45rem;
+  list-style: none;
+}
+
+.dashboard-sources li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .2rem .55rem;
+}
+
+.dashboard-sources button[aria-pressed="true"] {
+  border-color: #92b9ad;
+  background: var(--dashboard-tint);
+}
+
+/* The element stays in the page while no source is open (it holds a live region), and
+   takes its box only once one is. */
+.dashboard-inspection.open {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-top: .7rem;
+  background: var(--dashboard-tint);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 60rem) {
+  .dashboard-filter {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 40rem) {
+  .dashboard-filter form, .dashboard-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-sources {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 30rem) {
+  .dashboard-count-full {
+    display: none;
+  }
+
+  .dashboard-count-compact {
+    display: inline;
+  }
+
+  /* Weekday above the day number, so every column wraps the same way. */
+  .dashboard-chart-date {
+    display: grid;
+    justify-items: center;
+  }
+}
+
+@media (max-width: 24rem) {
+  .dashboard-filter form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 22rem) {
+  .dashboard-chart {
+    gap: .15rem;
+    padding: .3rem;
+  }
+
+  .dashboard-chart button {
+    padding-inline: 0;
+    font-size: .75rem;
+  }
+
+  .dashboard-weekday-full {
+    display: none;
+  }
+
+  .dashboard-weekday-initial {
+    display: inline;
   }
 }

@@ -1,0 +1,83 @@
+{
+  "fixture": "exam-interval-extraction-golden",
+  "fixture_version": 1,
+  "id": "en-03",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "en",
+  "case": "positive",
+  "tags": [
+    "review_finding",
+    "range",
+    "treatment_population"
+  ],
+  "description": "Systematic review reporting what included guidelines say, for people on a long-term medicine. The quote is the un-negated sentence only; the next sentence ('gave no interval') holds a B2 cue and is not part of the quote.",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-en-03",
+    "kind": "article",
+    "language": "eng",
+    "title": "Synthetic fixture: Vitamin B12 monitoring during long-term metformin use, a systematic review of guidelines",
+    "journal": "Synthetic Reviews in Clinical Pharmacology",
+    "year": 2026,
+    "indexed_study_types": [
+      "journal_article",
+      "systematic_review"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Objective",
+        "text": "To summarise how clinical guidelines address vitamin B12 testing in people taking metformin. This abstract is synthetic and was written for software testing."
+      },
+      {
+        "section": "Methods",
+        "text": "We searched guideline repositories and bibliographic databases and appraised 11 guidelines with a structured tool."
+      },
+      {
+        "section": "Results",
+        "text": "Of the 11 guidelines included, 7 advised measuring vitamin B12 every 1 to 2 years in people taking metformin long term. The remaining 4 guidelines gave no interval."
+      },
+      {
+        "section": "Conclusions",
+        "text": "Guideline advice on vitamin B12 testing during metformin use is inconsistent and based on low-certainty evidence."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:b12",
+        "label": "Vitamin B12",
+        "terms": [
+          "vitamin b12",
+          "vitamin b 12",
+          "cobalamin",
+          "vitamina b12",
+          "cobalamina"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "mentions": [
+      {
+        "topic_key": "exam:b12",
+        "statement_kind": "review_finding",
+        "quote": "Of the 11 guidelines included, 7 advised measuring vitamin B12 every 1 to 2 years in people taking metformin long term.",
+        "interval_as_printed": "every 1 to 2 years",
+        "every_low": 1,
+        "every_high": 2,
+        "unit": "years",
+        "population": "people_on_a_treatment",
+        "population_span": "people taking metformin long term"
+      }
+    ],
+    "none_reason": null
+  },
+  "expected_locations": [
+    {
+      "part": "abstract",
+      "part_ordinal": 2,
+      "quote_offset": 0
+    }
+  ]
+}

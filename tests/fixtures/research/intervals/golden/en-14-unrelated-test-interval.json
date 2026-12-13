@@ -1,0 +1,50 @@
+{
+  "fixture": "exam-interval-extraction-golden",
+  "fixture_version": 1,
+  "id": "en-14",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "en",
+  "case": "negative",
+  "tags": [
+    "unrelated_test_interval"
+  ],
+  "description": "A guideline interval for bone density scanning, a test that is not one of the item's topics.",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-en-14",
+    "kind": "article",
+    "language": "eng",
+    "title": "Synthetic fixture: Bone health in postmenopausal women with low vitamin D status, a clinical guideline",
+    "journal": "Synthetic Journal of Bone Health Guidelines",
+    "year": 2025,
+    "indexed_study_types": [
+      "guideline",
+      "journal_article"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Recommendations",
+        "text": "This synthetic guideline text was written for software testing. In postmenopausal women with low vitamin D status, the guideline advises bone density scanning every 2 years. How often to repeat vitamin D testing was outside the scope of this guideline."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:vitamin_d",
+        "label": "25-OH vitamin D",
+        "terms": [
+          "vitamin d",
+          "25-hydroxyvitamin d",
+          "25(oh)d",
+          "vitamina d"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "mentions": [],
+    "none_reason": "not_about_listed_tests"
+  },
+  "expected_locations": []
+}

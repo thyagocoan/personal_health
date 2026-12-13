@@ -1,0 +1,103 @@
+{
+  "fixture": "exam-interval-extraction-golden",
+  "fixture_version": 1,
+  "id": "en-02",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "en",
+  "case": "positive",
+  "tags": [
+    "guideline_statement",
+    "general_adults",
+    "condition_population",
+    "upper_limit_5_years",
+    "unit_kept_as_printed"
+  ],
+  "description": "Two populations in one guideline: general adults every 5 years (the 5-year limit) and a condition every 12 months (kept in months, not converted).",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-en-02",
+    "kind": "article",
+    "language": "eng",
+    "title": "Synthetic fixture: Lipid testing in adults, a consensus guideline",
+    "journal": "Synthetic Journal of Cardiovascular Prevention",
+    "year": 2025,
+    "indexed_study_types": [
+      "guideline",
+      "journal_article"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Scope",
+        "text": "This synthetic guideline was written for software testing and addresses lipid testing in adults."
+      },
+      {
+        "section": "Recommendations",
+        "text": "In adults aged 40 to 75 years without cardiovascular disease, a lipid profile every 5 years is advised when the previous result was within the laboratory reference interval. In adults with established cardiovascular disease, LDL cholesterol should be rechecked every 12 months once treatment goals are reached."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:lipid_panel",
+        "label": "Lipid panel",
+        "terms": [
+          "lipid profile",
+          "lipid panel",
+          "dyslipidemia",
+          "dyslipidaemia",
+          "perfil lipidico"
+        ]
+      },
+      {
+        "topic_key": "exam:ldl",
+        "label": "LDL cholesterol",
+        "terms": [
+          "ldl cholesterol",
+          "ldl-c",
+          "low-density lipoprotein cholesterol",
+          "colesterol ldl"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "mentions": [
+      {
+        "topic_key": "exam:lipid_panel",
+        "statement_kind": "guideline_or_consensus",
+        "quote": "In adults aged 40 to 75 years without cardiovascular disease, a lipid profile every 5 years is advised when the previous result was within the laboratory reference interval.",
+        "interval_as_printed": "every 5 years",
+        "every_low": 5,
+        "every_high": null,
+        "unit": "years",
+        "population": "general_adults",
+        "population_span": "adults aged 40 to 75 years without cardiovascular disease"
+      },
+      {
+        "topic_key": "exam:ldl",
+        "statement_kind": "guideline_or_consensus",
+        "quote": "In adults with established cardiovascular disease, LDL cholesterol should be rechecked every 12 months once treatment goals are reached.",
+        "interval_as_printed": "every 12 months",
+        "every_low": 12,
+        "every_high": null,
+        "unit": "months",
+        "population": "people_with_a_condition",
+        "population_span": "adults with established cardiovascular disease"
+      }
+    ],
+    "none_reason": null
+  },
+  "expected_locations": [
+    {
+      "part": "abstract",
+      "part_ordinal": 1,
+      "quote_offset": 0
+    },
+    {
+      "part": "abstract",
+      "part_ordinal": 1,
+      "quote_offset": 174
+    }
+  ]
+}

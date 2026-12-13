@@ -1,0 +1,61 @@
+{
+  "fixture": "exam-interval-extraction-golden",
+  "fixture_version": 1,
+  "id": "en-12",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "en",
+  "case": "negative",
+  "tags": [
+    "study_schedule_only",
+    "trial_arms_compare_intervals"
+  ],
+  "description": "Trial arms compare testing intervals, but no sentence states how often testing should be done.",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-en-12",
+    "kind": "article",
+    "language": "eng",
+    "title": "Synthetic fixture: Two TSH testing strategies in primary care, a pragmatic randomised trial",
+    "journal": "Synthetic Journal of Pragmatic Trials",
+    "year": 2025,
+    "indexed_study_types": [
+      "journal_article",
+      "pragmatic_clinical_trial",
+      "randomized_controlled_trial"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Methods",
+        "text": "This synthetic abstract was written for software testing. In this pragmatic trial, 2,400 adults aged 70 years and older without known thyroid disease were randomly assigned to TSH testing every 12 months or every 36 months."
+      },
+      {
+        "section": "Results",
+        "text": "Over 6 years, hospital admissions were similar between groups (rate ratio 1.02; 95% CI 0.91 to 1.15)."
+      },
+      {
+        "section": "Conclusions",
+        "text": "The testing strategy did not change the number of hospital admissions."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:tsh",
+        "label": "TSH",
+        "terms": [
+          "tsh",
+          "thyrotropin",
+          "thyroid-stimulating hormone",
+          "thyroid stimulating hormone",
+          "hormonio tireoestimulante"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "mentions": [],
+    "none_reason": "only_study_schedule"
+  },
+  "expected_locations": []
+}

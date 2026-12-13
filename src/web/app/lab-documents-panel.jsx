@@ -1,6 +1,9 @@
 "use client"
 
 import { useState } from "react"
+import FileInput from "./file-input"
+import { encodeBase64 } from "./lib/files"
+import { useAsyncAction } from "./lib/use-async-action"
 
 const maximumBytes = 80 * 1024
 const errors = {
@@ -9,41 +12,23 @@ const errors = {
   422: "Choose a valid synthetic lab document and matching review selections.",
 }
 
-async function encodeDocument(blob) {
-  if (blob.size > maximumBytes) throw new Error("Choose a synthetic document of 80 KiB or smaller.")
-  const bytes = new Uint8Array(await blob.arrayBuffer())
-  let binary = ""
-  for (const byte of bytes) binary += String.fromCharCode(byte)
-  return btoa(binary)
-}
-
 export default function LabDocumentsPanel({ token, request }) {
   const [format, setFormat] = useState("json")
   const [file, setFile] = useState(null)
   const [id, setId] = useState("")
   const [record, setRecord] = useState(null)
   const [checked, setChecked] = useState([])
-  const [pending, setPending] = useState(false)
-  const [message, setMessage] = useState("")
-  const [error, setError] = useState("")
+  const { busy: pending, notice: message, error, setNotice: setMessage, run } = useAsyncAction()
+
+  function encodeDocument(blob) {
+    if (blob.size > maximumBytes) throw new Error("Choose a synthetic document of 80 KiB or smaller.")
+    return encodeBase64(blob, () => setFile(null))
+  }
 
   function applyRecord(saved) {
     setRecord(saved)
     setChecked(saved.payload.confirmed ?? [])
     setId(saved.id)
-  }
-
-  async function run(operation) {
-    setPending(true)
-    setMessage("")
-    setError("")
-    try {
-      await operation()
-    } catch (failure) {
-      setError(failure.message)
-    } finally {
-      setPending(false)
-    }
   }
 
   async function write(recordId, revision, sourceFormat, data, confirmed) {
@@ -105,7 +90,7 @@ export default function LabDocumentsPanel({ token, request }) {
               <option value="json">Structured JSON</option><option value="pdf">Synthetic PDF</option>
             </select>
             <label htmlFor="lab-document-file">Synthetic document file</label>
-            <input id="lab-document-file" key={format} type="file" accept={format === "pdf" ? ".pdf" : ".json"} onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+            <FileInput id="lab-document-file" key={format} accept={format === "pdf" ? ".pdf" : ".json"} file={file} onFile={setFile} />
             <button type="submit" className="primary" disabled={!file || pending}>Import lab document</button>
             <button type="button" disabled={pending} onClick={() => importFile(true)}>Import synthetic example</button>
           </form>
@@ -115,7 +100,7 @@ export default function LabDocumentsPanel({ token, request }) {
             <button type="submit" disabled={pending || !id.trim()}>Open lab document</button>
           </form>
         </div>
-        {(message || pending) && <p role="status">{pending ? "Working with the synthetic document…" : message}</p>}
+        <p role="status">{pending ? "Working with the synthetic document…" : message}</p>
         {error && <p className="error" role="alert">{error}</p>}
       </section>
       {document && (
@@ -146,8 +131,7 @@ export default function LabDocumentsPanel({ token, request }) {
                   )}
                   {row.source_anchor?.kind === "json" && <p className="muted">{row.source_anchor.json_pointer}</p>}
                   <label>
-                    <input type="checkbox" style={{ width: "auto", minHeight: "auto", display: "inline-block", marginRight: ".35rem" }}
-                      disabled={pending} checked={checked.includes(row.review_id)}
+                    <input type="checkbox" disabled={pending} checked={checked.includes(row.review_id)}
                       onChange={(event) => setChecked(event.target.checked
                         ? [...checked, row.review_id]
                         : checked.filter((value) => value !== row.review_id))} />

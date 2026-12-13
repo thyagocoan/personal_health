@@ -1,21 +1,23 @@
 "use client"
 
 import { useState } from "react"
+import { localToday } from "./lib/dates"
+import { useAsyncAction } from "./lib/use-async-action"
 
-const empty = {
-  day: "2026-12-08", sport: "running", planned_minutes: "", completed_minutes: "", effort: "",
+const blank = {
+  sport: "running", planned_minutes: "", completed_minutes: "", effort: "",
   splits: "", preferred_source: "", import_id: "", index: "",
 }
+// A new annotation starts on today's local date.
+const emptyDraft = () => ({ day: localToday(), ...blank })
 const quantities = [["planned_minutes", "Planned minutes", 1440], ["completed_minutes", "Completed minutes", 1440], ["effort", "Effort (0–10)", 10]]
 const messages = { 404: "The training record is unavailable.", 409: "Open the current revision before editing.", 422: "Check the training fields and selected workout." }
 
 export default function TrainingRecordsPanel({ token, request }) {
-  const [draft, setDraft] = useState(empty)
+  const [draft, setDraft] = useState(emptyDraft)
   const [record, setRecord] = useState(null)
   const [id, setId] = useState("")
-  const [pending, setPending] = useState(false)
-  const [notice, setNotice] = useState("")
-  const [error, setError] = useState("")
+  const { busy: pending, notice, error, setNotice, setError, run } = useAsyncAction()
 
   function change(event) {
     const { name, value } = event.target
@@ -27,7 +29,7 @@ export default function TrainingRecordsPanel({ token, request }) {
     setRecord(saved)
     setId(saved.id)
     setDraft({
-      ...empty,
+      ...blank,
       day: payload.day,
       sport: payload.sport,
       ...Object.fromEntries(quantities.map(([key]) => [key, payload[key] ?? ""])),
@@ -36,19 +38,6 @@ export default function TrainingRecordsPanel({ token, request }) {
       import_id: payload.workout?.import_id ?? "",
       index: payload.workout?.index ?? "",
     })
-  }
-
-  async function run(operation) {
-    setPending(true)
-    setError("")
-    setNotice("")
-    try {
-      await operation()
-    } catch (failure) {
-      setError(failure.message)
-    } finally {
-      setPending(false)
-    }
   }
 
   function save(event) {
@@ -91,7 +80,7 @@ export default function TrainingRecordsPanel({ token, request }) {
     run(async () => {
       const response = await request(token, `/v1/records/training/${record.id}`, { method: "DELETE" }, messages)
       setRecord(null)
-      setDraft(empty)
+      setDraft(emptyDraft())
       setNotice(response.status === 202 ? "Annotation hidden. Local deletion is finishing." : "Training annotation deleted.")
     })
   }
@@ -131,7 +120,7 @@ export default function TrainingRecordsPanel({ token, request }) {
             <label htmlFor="training-record-id">Training record ID</label>
             <input id="training-record-id" value={id} onChange={(event) => setId(event.target.value)} required />
             <button type="submit" disabled={pending || !id.trim()}>Open training annotation</button>
-            <button type="button" disabled={pending} onClick={() => { setId(""); setRecord(null); setDraft(empty); setNotice(""); setError("") }}>New annotation</button>
+            <button type="button" disabled={pending} onClick={() => { setId(""); setRecord(null); setDraft(emptyDraft()); setNotice(""); setError("") }}>New annotation</button>
           </form>
           {record && (
             <div className="wearable-provenance">
@@ -147,7 +136,7 @@ export default function TrainingRecordsPanel({ token, request }) {
           )}
         </div>
       </div>
-      {(pending || notice) && <p role="status">{pending ? "Working with the training record…" : notice}</p>}
+      <p role="status">{pending ? "Working with the training record…" : notice}</p>
       {error && <p className="error" role="alert">{error}</p>}
     </section>
   )

@@ -1,0 +1,80 @@
+{
+  "fixture": "exam-interval-extraction-golden",
+  "fixture_version": 1,
+  "id": "en-04",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "en",
+  "case": "positive",
+  "tags": [
+    "authors_conclusion",
+    "older_adults",
+    "mixed_with_study_schedule"
+  ],
+  "description": "Authors' conclusion with an interval; the included trials' measurement times in Results are a study schedule and are not extracted.",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-en-04",
+    "kind": "article",
+    "language": "eng",
+    "title": "Synthetic fixture: Thyroid function testing in older adults without known thyroid disease, a systematic review",
+    "journal": "Synthetic Journal of Geriatric Endocrinology",
+    "year": 2024,
+    "indexed_study_types": [
+      "journal_article",
+      "meta_analysis",
+      "systematic_review"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Background",
+        "text": "This is a synthetic abstract written for software testing. Thyroid testing is common in older adults."
+      },
+      {
+        "section": "Results",
+        "text": "Five trials with 3,912 participants were included. Included trials measured TSH at 6 and 12 months after randomisation. Certainty of evidence was low."
+      },
+      {
+        "section": "Conclusions",
+        "text": "On the basis of these findings, we suggest TSH testing every 2 years for adults aged 70 years and older without known thyroid disease."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:tsh",
+        "label": "TSH",
+        "terms": [
+          "tsh",
+          "thyrotropin",
+          "thyroid-stimulating hormone",
+          "thyroid stimulating hormone",
+          "hormonio tireoestimulante"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "mentions": [
+      {
+        "topic_key": "exam:tsh",
+        "statement_kind": "authors_conclusion",
+        "quote": "On the basis of these findings, we suggest TSH testing every 2 years for adults aged 70 years and older without known thyroid disease.",
+        "interval_as_printed": "every 2 years",
+        "every_low": 2,
+        "every_high": null,
+        "unit": "years",
+        "population": "older_adults",
+        "population_span": "adults aged 70 years and older without known thyroid disease"
+      }
+    ],
+    "none_reason": null
+  },
+  "expected_locations": [
+    {
+      "part": "abstract",
+      "part_ordinal": 2,
+      "quote_offset": 0
+    }
+  ]
+}

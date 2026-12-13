@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Medical records · Personal Health</title>
+    <script src="/theme.js"></script>
+    <link rel="stylesheet" href="/health-ui.css">
+    <style>
+      .intro { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem 2rem; }
+      .intro p { max-width: 48ch; }
+      .intro-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+      .intro-actions a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 2.5rem;
+        padding: .4rem .95rem;
+        border-radius: var(--radius-pill);
+        background: var(--accent-tint);
+        color: var(--accent-ink);
+        font-size: .875rem;
+        font-weight: var(--weight-semibold);
+        text-decoration: none;
+        transition: background-color var(--motion-fast) ease;
+      }
+      .intro-actions a:hover { background: var(--accent-tint-hover); }
+      .layout { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+      .records, .sidebar { display: grid; gap: 1.25rem; align-content: start; min-width: 0; }
+      .health-card { overflow-wrap: anywhere; }
+      .health-card > p { margin-top: .45rem; color: var(--text-muted); }
+      .health-card > .health-section-title + p { margin-top: .5rem; }
+      #review-panel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow-raised); }
+      button { margin-top: .75rem; }
+      .items { margin: .85rem 0 0; padding: 0; list-style: none; }
+      .document-filter { display: grid; gap: .3rem; margin: 1rem 0 .4rem; }
+      #document-search-status { min-height: 1.25em; }
+      .items > li { padding: .85rem 0; border-top: 1px solid var(--border); scroll-margin-top: 1.5rem; }
+      .items > li:last-child { padding-bottom: 0; }
+      .row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .4rem 1rem; }
+      .item-meta { margin-top: .1rem; color: var(--text-muted); font-size: .875rem; }
+      .item-note { margin-top: .25rem; color: var(--text-muted); white-space: pre-wrap; }
+      .tags { display: flex; flex-wrap: wrap; gap: .35rem; margin: .5rem 0 0; padding: 0; list-style: none; }
+      .tags li { padding: .08rem .55rem; border-radius: var(--radius-pill); background: var(--cat-labs-tint); color: var(--cat-labs-ink); font-size: .78rem; font-weight: var(--weight-semibold); }
+      .coverage h3 { margin: 1rem 0 .1rem; font-size: .95rem; color: var(--cat-labs-ink); }
+      .coverage .items { margin-top: 0; }
+      .coverage .items > li { padding: .55rem 0; }
+      .source-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; }
+      .source-actions button { min-height: 2.2rem; margin-top: .4rem; padding: .3rem .8rem; font-size: .84rem; }
+      .items > li.shown { background: var(--surface-2); box-shadow: 0 0 0 .5rem var(--surface-2); border-radius: var(--radius-sm); }
+      #documents > li { transition: background-color .6s, box-shadow .6s; }
+      #documents > li.linked { background: var(--accent-tint); box-shadow: 0 0 0 .5rem var(--accent-tint); border-radius: var(--radius-sm); }
+      @media (prefers-reduced-motion: reduce) { #documents > li { transition: none; } }
+      /* A document row reads title, details, then its actions, at every width. */
+      #documents > li { display: flex; flex-direction: column; align-items: stretch; }
+      #documents > li > .row { display: contents; }
+      #documents > li > .row > strong { order: 0; }
+      #documents > li > :not(.row, .confirm) { order: 1; }
+      #documents > li > .row > .source-actions { order: 2; }
+      #documents > li > .confirm { order: 3; }
+      #documents .source-actions { margin-top: .15rem; }
+
+      /* Lab results: name and value on one line, actions beside the details. */
+      #results > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; align-items: start; }
+      #results > li > .row { grid-column: 1 / -1; }
+      #results > li > :is(.item-meta, .result-badge) { grid-column: 1; }
+      #results > li > .source-actions { grid-column: 2; grid-row: 2 / span 2; align-self: center; justify-content: flex-end; }
+      #results > li > .confirm { grid-column: 1 / -1; }
+      .result-value { font-family: var(--font-display); font-size: 1.15rem; font-weight: var(--weight-bold); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+      .result-value.missing { color: var(--text-muted); font-family: var(--font-sans); font-size: .95rem; font-weight: var(--weight-medium); font-style: italic; letter-spacing: 0; }
+
+      .result-badge { margin-top: .35rem; }
+      .crosscheck-note { margin-top: .15rem; }
+      .item-flag { margin-top: .35rem; color: var(--accent-ink); font-size: .9rem; font-weight: var(--weight-semibold); }
+      p.caution { margin-top: .4rem; }
+      /* The removal step opens inside its row. */
+      .confirm {
+        margin-top: .7rem;
+        padding: .75rem .85rem;
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius-md);
+        background: var(--status-error-tint);
+      }
+      .confirm p { color: var(--text); font-size: .92rem; }
+      .confirm-actions { display: flex; flex-wrap: wrap; gap: 0 .5rem; }
+      .items .confirm button { min-height: 2.4rem; margin-top: .6rem; padding: .35rem .9rem; font-size: .875rem; }
+      #review-panel > .row { align-items: center; }
+      #review-panel > .row button { margin-top: 0; }
+      #review-panel > p { margin-top: .5rem; }
+      .review-fields { min-width: 0; margin: 1rem 0; padding: 0; border: 0; }
+      .review-fields legend { padding: 0; font-weight: var(--weight-semibold); }
+      .review-fields .items label, .review-fields .items .saved { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: .6rem; font-size: .95rem; }
+      .review-fields .items label { cursor: pointer; }
+      .review-fields .items label .item-meta { font-weight: var(--weight-regular); }
+      .review-fields .items .saved { color: var(--text-muted); }
+      .review-fields .items .saved-mark { width: 1.1rem; color: var(--accent-ink); font-weight: var(--weight-bold); text-align: center; }
+      .review-fields .items .tag { width: fit-content; margin-top: .3rem; }
+      #review-document-status p { margin-top: .5rem; color: var(--text-muted); }
+      #review-document-status .caution { color: var(--text); }
+      .review-fields .items input { width: 1.1rem; height: 1.1rem; margin: .2rem 0 0; }
+      .review-fields .items span span { display: block; }
+      .review-drafts { margin-top: 1.25rem; padding: .9rem 1rem 1rem; border: 1px dashed var(--border-control); border-radius: var(--radius-md); background: var(--surface-2); }
+      .review-drafts legend { float: left; width: 100%; padding: 0; }
+      .review-drafts legend + * { clear: both; }
+      .review-drafts > .hint { padding-top: .4rem; max-width: 72ch; }
+      .review-drafts .draft-source { margin-top: .5rem; font-size: .9rem; }
+      .review-drafts .items > li { border-top-color: var(--border-strong); }
+      .review-fields .items .draft-tags { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .3rem; }
+      .review-fields .items .draft-tags .tag { display: inline-block; margin-top: 0; }
+      /* A row to enter by hand: no checkbox, its text lined up with the selectable rows. */
+      .review-fields .items .by-hand-row { display: grid; grid-template-columns: 1.1rem minmax(0, 1fr); gap: .6rem; font-size: .95rem; }
+      .review-fields .items .by-hand-row .item-meta { font-weight: var(--weight-regular); }
+      .review-fields .items .by-hand.entered .by-hand-mark { color: var(--green); font-weight: var(--weight-semibold); }
+      .plan-moved-link a { font-weight: var(--weight-semibold); }
+      .result-link { margin: 0 0 .8rem; }
+      .result-link .hint { margin: 0 0 .4rem; overflow-wrap: anywhere; }
+      .review-fields .items .by-hand-entry { display: block; min-height: 2.2rem; margin-top: .45rem; padding: .3rem .8rem; font-size: .84rem; }      .draft-date-hint { color: var(--accent-ink); font-weight: var(--weight-semibold); }
+      #review-save { display: flex; flex-wrap: wrap; align-items: end; gap: .25rem 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+      #review-save .field { flex: 1 1 14rem; max-width: 22rem; }
+      #review-save button { margin-top: 0; }
+      details { margin-top: 1rem; }
+      form { margin-top: 1rem; }
+      /* Empty live regions stay rendered, without taking up space, so later messages are announced. */
+      #refresh-status:empty { margin: 0; }
+      #refresh-status { margin-bottom: .8rem; color: var(--text-muted); }
+      #refresh-status.error { color: var(--status-error); }
+      .script-notice { margin-bottom: .8rem; font-weight: var(--weight-semibold); }
+      #retry { margin: 0 0 1.25rem; }
+      @media (max-width: 54rem) { .layout { grid-template-columns: minmax(0, 1fr); } }
+      @media (max-width: 30rem) {
+        #results > li { grid-template-columns: minmax(0, 1fr); }
+        #results > li > .source-actions { grid-column: 1; grid-row: auto; justify-content: flex-start; }
+      }
+    </style>
+    <noscript><style>#refresh-status, #records-layout, .intro-actions { display: none; }</style></noscript>
+    <script src="/clinical.js" defer></script>
+  </head>
+  <body class="health-page">
+    <a class="health-skip-link" href="#clinical-content">Skip to content</a>
+    <div class="health-workspace">
+      <aside class="health-sidebar">
+        <div class="health-sidebar-top">
+          <a class="health-wordmark" href="/">Personal Health</a>
+          <button type="button" class="health-menu-toggle" aria-expanded="false" aria-controls="health-nav-panel" hidden>Menu</button>
+        </div>
+        <div class="health-nav-panel" id="health-nav-panel">
+          <nav class="health-category-links" aria-label="Health sections">
+            <a href="/#overview">Overview</a>
+            <a href="/health">Health stats</a>
+            <a href="/#cardiovascular">Cardiovascular</a>
+            <a href="/panels">Blood panels</a>
+            <a href="/#training">Training</a>
+            <a href="/#sleep">Sleep</a>
+            <a href="/#body-composition">Body composition</a>
+            <a href="/nutrition">Nutrition</a>
+            <a href="/records" aria-current="page">Medical records</a>
+            <a href="/timeline">Timeline</a>
+            <a href="/medicines">Medicines</a>
+            <a href="/research">Research</a>
+            <a href="/askme">Ask me</a>
+            <a href="/#data-sources">Data sources</a>
+            <a href="/profile">Profile</a>
+            <a href="/system">System</a>
+          </nav>
+          <div class="health-theme-switch" role="group" aria-labelledby="health-theme-label" aria-describedby="health-theme-note" hidden>
+            <span class="health-theme-label" id="health-theme-label">Appearance</span>
+            <span class="visually-hidden" id="health-theme-note">Auto follows the Windows light or dark setting.</span>
+            <div class="health-theme-options">
+              <button type="button" class="health-theme-option" data-theme-choice="auto" aria-pressed="false">Auto</button>
+              <button type="button" class="health-theme-option" data-theme-choice="light" aria-pressed="false">Light</button>
+              <button type="button" class="health-theme-option" data-theme-choice="dark" aria-pressed="false">Dark</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+    <main class="health-content" id="clinical-content" tabindex="-1">
+      <div class="intro">
+        <div>
+          <h1 class="health-page-heading">Medical records</h1>
+          <p>Keep lab reports, prescriptions, and follow-up plans together on this PC.</p>
+          <p><a href="/medicines">Medicines and supplements</a></p>
+        </div>
+        <nav class="intro-actions" aria-label="On this page">
+          <a href="#documents-title">Documents</a>
+          <a href="#results-title">Lab results</a>
+          <a href="/panels#plan">Plan next exams (Blood panels)</a>
+        </nav>
+      </div>
+      <p id="refresh-status" class="feedback" role="status"></p>
+      <noscript><p class="script-notice">Turn on JavaScript in your browser to view and add medical records.</p></noscript>
+      <button id="retry" type="button" hidden>Retry loading records</button>
+      <div class="layout" id="records-layout" inert>
+        <div class="records">
+          <section class="health-card" aria-labelledby="documents-title">
+            <div class="health-section-title"><span class="health-icon-chip" data-category="records" data-icon="records" aria-hidden="true"></span><h2 id="documents-title" tabindex="-1">Reports, requests, and prescriptions</h2></div>
+            <details id="document-entry">
+              <summary>Add a document</summary>
+              <form id="document-form">
+                <div class="fields">
+                  <div class="field">
+                    <label for="document-kind">Document type</label>
+                    <select id="document-kind" name="category" required>
+                      <option value="lab">Lab report</option>
+                      <option value="request">Exam request</option>
+                      <option value="prescription">Prescription</option>
+                      <option value="imaging">Imaging report</option>
+                      <option value="other">Other clinical document</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="document-date">Document date</label>
+                    <input id="document-date" type="date" name="date" required>
+                  </div>
+                  <div class="field wide">
+                    <label for="document-title">Title</label>
+                    <input id="document-title" name="title" maxlength="160" required>
+                  </div>
+                  <div class="field wide">
+                    <label for="document-file">File</label>
+                    <input id="document-file" type="file" name="file" accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" required>
+                    <p class="hint">PDF, JPEG, or PNG, up to 10 MiB.</p>
+                  </div>
+                  <div class="field wide">
+                    <label for="document-note">Note (optional)</label>
+                    <input id="document-note" name="note" maxlength="600">
+                  </div>
+                </div>
+                <button type="submit">Save document</button>
+              </form>
+            </details>
+            <p class="feedback" id="document-status" role="status"></p>
+            <p class="feedback error" id="document-error" role="alert"></p>
+            <div class="document-filter">
+              <label for="document-search">Find a saved document</label>
+              <input id="document-search" type="search" aria-controls="documents" aria-describedby="document-search-hint" placeholder="Title, file name, or exam name">
+              <p class="hint" id="document-search-hint">Search by title, file name, or an exam named in the document, for example ferritina or TSH.</p>
+              <p id="document-search-status" class="feedback" role="status"></p>
+            </div>
+            <p id="documents-empty" hidden>No files saved yet.</p>
+            <ul class="items" id="documents" hidden></ul>
+          </section>
+          <section class="health-card" id="review-panel" aria-labelledby="review-title" hidden>
+            <div class="row">
+              <h2 id="review-title" tabindex="-1">Review detected data</h2>
+              <button type="button" id="close-review">Close review</button>
+            </div>
+            <p><a id="review-source" download>Download source file</a></p>
+            <details id="document-correction">
+              <summary>Correct document type or date</summary>
+              <form id="document-correction-form">
+                <div class="fields">
+                  <div class="field">
+                    <label for="review-document-kind">Corrected document type</label>
+                    <select id="review-document-kind" name="category" required>
+                      <option value="lab">Lab report</option>
+                      <option value="request">Exam request</option>
+                      <option value="prescription">Prescription</option>
+                      <option value="imaging">Imaging report</option>
+                      <option value="other">Other clinical document</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="review-document-date">Corrected document date</label>
+                    <input id="review-document-date" type="date" name="date">
+                    <p class="hint">Leave blank if you cannot confirm the date.</p>
+                  </div>
+                </div>
+                <button type="submit">Save document corrections</button>
+              </form>
+              <p class="feedback" id="correction-status" role="status"></p>
+              <p class="feedback error" id="correction-error" role="alert"></p>
+            </details>
+            <div id="review-document-status" role="status"></div>
+            <p class="feedback" id="review-status" role="status"></p>
+            <p class="feedback error" id="review-error" role="alert"></p>
+            <ul class="tags" id="review-exams" aria-label="Exam names and source pages" hidden></ul>
+            <form id="review-form" hidden>
+              <fieldset class="review-fields" id="review-local">
+                <legend id="review-legend">Select the values you verified against the source</legend>
+                <ul class="items" id="review-candidates"></ul>
+              </fieldset>
+              <fieldset class="review-fields review-drafts" id="review-drafts" aria-describedby="review-drafts-note" hidden>
+                <legend>Read by AI only — check against the report</legend>
+                <p class="hint" id="review-drafts-note">This PC’s reader did not find these values. The AI model read them from the page images. Compare each one with the original report before you approve it; approved values are saved as verified by you.</p>
+                <p class="draft-source"><a id="review-drafts-source" download>Download the original report</a><span id="review-drafts-pages"></span></p>
+                <ul class="items" id="review-draft-candidates"></ul>
+              </fieldset>
+              <div id="review-save">
+                <div class="field">
+                  <label for="review-date">Confirmed collection date</label>
+                  <input id="review-date" name="date" type="date" required aria-describedby="review-date-hint">
+                  <p class="hint" id="review-date-hint">Review one collection date at a time.</p>
+                  <p class="hint draft-date-hint" id="review-date-draft-hint" hidden>Enter the collection date printed on the report.</p>
+                </div>
+                <button type="submit">Save checked results</button>
+              </div>
+            </form>
+          </section>
+          <section class="health-card" aria-labelledby="results-title">
+            <div class="health-section-title"><span class="health-icon-chip" data-category="labs" data-icon="labs" aria-hidden="true"></span><h2 id="results-title" tabindex="-1">Lab results</h2></div>
+            <p>Enter values and reference ranges as shown on your report.</p>
+            <p class="hint" id="results-machine-note" hidden>Machine-checked means two separate readings of the page gave the same value and unit, and the same collection date. Both can misread the same line, so check the original if a value matters to you.</p>
+            <p id="results-empty" hidden>No results entered yet.</p>
+            <ul class="items" id="results" hidden></ul>
+            <details id="result-entry">
+              <summary>Add a lab result</summary>
+              <form id="result-form">
+                <div class="result-link" id="result-link" hidden>
+                  <p class="hint" id="result-link-text"></p>
+                  <button type="button" id="result-link-clear">Unlink from the report</button>
+                </div>
+                <div class="fields">
+                  <div class="field">
+                    <label for="result-name">Test name</label>
+                    <input id="result-name" name="name" maxlength="160" required>
+                  </div>
+                  <div class="field">
+                    <label for="result-date">Collection date</label>
+                    <input id="result-date" type="date" name="date" required>
+                  </div>
+                  <div class="field">
+                    <label for="result-value">Reported value</label>
+                    <input id="result-value" name="value" maxlength="80" required>
+                  </div>
+                  <div class="field">
+                    <label for="result-unit">Unit (if supplied)</label>
+                    <input id="result-unit" name="unit" maxlength="60">
+                  </div>
+                  <div class="field wide">
+                    <label for="result-range">Reference range (if supplied)</label>
+                    <input id="result-range" name="reference_range" maxlength="120">
+                  </div>
+                </div>
+                <button type="submit">Save result</button>
+              </form>
+            </details>
+            <p class="feedback" id="result-status" role="status"></p>
+            <p class="feedback error" id="result-error" role="alert"></p>
+          </section>
+        </div>
+        <div class="sidebar">
+          <section class="health-card plan-moved" aria-labelledby="plan-moved-title">
+            <div class="health-section-title"><span class="health-icon-chip" data-category="labs" data-icon="labs" aria-hidden="true"></span><h2 id="plan-moved-title">Plan next exams</h2></div>
+            <p class="plan-moved-link"><a href="/panels#plan">Plan next exams is on Blood panels</a></p>
+            <p class="hint">Test requests you save here still add their tests to it. Your appointment reminder is set there too.</p>
+          </section>
+          <section class="health-card coverage" aria-labelledby="coverage-title">
+            <div class="health-section-title"><span class="health-icon-chip" data-category="labs" data-icon="labs" aria-hidden="true"></span><h2 id="coverage-title">Exam coverage</h2></div>
+            <p>Exam names identified in your documents. Open the source to confirm the details.</p>
+            <p id="coverage-empty">Exam categories will appear after a document is checked.</p>
+            <div id="coverage-groups" hidden></div>
+          </section>
+        </div>
+      </div>
+    </main>
+    </div>
+  </body>
+</html>

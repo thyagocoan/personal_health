@@ -1,0 +1,182 @@
+/* Workout detail page (TRAINING-09). Tokens, the shell and shared controls come from
+   health-ui.css, so the page follows the light and dark themes. Colour marks the category
+   (activity, heart), never a judgement about a value. */
+
+.workout-page .health-content { max-width: 72rem; }
+.workout-body { display: grid; gap: 1.25rem; min-width: 0; }
+.health-card { overflow-wrap: anywhere; }
+.health-card > h2 { margin-bottom: .75rem; }
+
+/* Back link and header. */
+.workout-back {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  min-height: 2.5rem;
+  margin-bottom: .5rem;
+  font-weight: var(--weight-semibold);
+}
+.workout-back::before { content: "‹"; font-size: 1.4rem; line-height: 1; }
+.workout-header { display: flex; align-items: flex-start; gap: .9rem; min-width: 0; margin-bottom: 1.25rem; }
+.workout-header .workout-chip-large { margin-top: .35rem; }
+.workout-heading-text { display: grid; gap: .3rem; min-width: 0; }
+.workout-heading-text h1 { overflow-wrap: anywhere; }
+.workout-heading-text h1 .workout-place { vertical-align: middle; font-family: var(--font-sans); font-size: .8rem; letter-spacing: 0; }
+.workout-when { color: var(--text); font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; }
+.workout-source { color: var(--text-muted); font-size: .9rem; }
+.workout-source:empty, .workout-when:empty { display: none; }
+#page-retry { margin-top: .5rem; }
+
+.workout-state {
+  padding: .7rem .9rem;
+  border-left: .25rem solid var(--cat-neutral);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* Summary tiles: two columns on a phone, four on a wide screen. */
+.workout-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .65rem; margin: 0; }
+@media (max-width: 64rem) { .workout-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 40rem) { .workout-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.workout-tile {
+  display: grid;
+  align-content: start;
+  gap: .15rem;
+  min-width: 0;
+  padding: .7rem .8rem;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+.workout-tile dt { color: var(--text-muted); font-size: .8rem; font-weight: var(--weight-semibold); line-height: 1.3; }
+.workout-tile dd { margin: 0; }
+.workout-tile-value { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .25rem; font-variant-numeric: tabular-nums; }
+.workout-tile-value strong { color: var(--cat-activity-ink); font-family: var(--font-display); font-size: 1.35rem; font-weight: var(--weight-bold); line-height: 1.2; }
+.workout-tile-value strong.workout-tile-text { font-size: 1.05rem; }
+.workout-tile-value small { color: var(--text-muted); font-size: .85rem; font-weight: var(--weight-semibold); }
+.workout-tile-basis { color: var(--text-muted); font-size: .75rem; line-height: 1.35; }
+.workout-tile.is-missing .workout-tile-dash { color: var(--text-muted); font-size: 1.35rem; line-height: 1.2; }
+.workout-tile.is-missing .workout-missing { font-size: .85rem; }
+
+/* Map: notice and actions sit outside the scaled map, so they stay full size. */
+.workout-map-consent { display: grid; gap: .55rem; margin-bottom: .75rem; }
+.workout-map-notice {
+  max-width: 70ch;
+  padding: .6rem .8rem;
+  border-left: .25rem solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent-tint);
+  color: var(--text);
+  font-size: .9rem;
+}
+.workout-map-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.workout-map-actions a { font-size: .9rem; font-weight: var(--weight-semibold); }
+.workout-map-line { margin-bottom: .75rem; color: var(--text); font-size: .9rem; }
+.workout-map-line:focus:not(:focus-visible) { outline: none; }
+
+.workout-map { display: grid; gap: .5rem; min-width: 0; }
+.workout-map-frame {
+  position: relative;
+  overflow: hidden;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+.workout-map-stage { position: absolute; top: 0; left: 0; width: 960px; height: 400px; transform-origin: 0 0; }
+.workout-map-plain {
+  position: absolute;
+  inset: 0;
+  background-color: var(--surface-2);
+  background-image:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+.workout-map-tiles { position: absolute; inset: 0; }
+.workout-map-tiles img { position: absolute; width: 256px; height: 256px; max-width: none; user-select: none; }
+:root[data-theme="dark"] .workout-map-tiles { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9); }
+.workout-map-route { position: absolute; inset: 0; overflow: hidden; --map-k: 1; }
+.workout-map-route path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.workout-map-halo { stroke: var(--surface); stroke-width: calc(7px * var(--map-k)); opacity: .9; }
+.workout-map-line { stroke: var(--cat-activity); stroke-width: calc(3.5px * var(--map-k)); }
+.workout-map-start, .workout-map-end { r: calc(6px * var(--map-k)); stroke: var(--surface); stroke-width: calc(2.5px * var(--map-k)); }
+.workout-map-start { fill: var(--accent); }
+.workout-map-end { fill: var(--text); }
+.workout-map-attribution {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: .05rem .4rem;
+  border-top-left-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  color: var(--text);
+  font-size: .72rem;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.workout-map-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; color: var(--text-muted); font-size: .82rem; }
+.workout-map-zoom { display: inline-flex; gap: .35rem; }
+.workout-map-zoom button { min-width: 2.75rem; padding-inline: .6rem; font-size: 1.15rem; }
+.workout-map-scale { display: inline-flex; align-items: center; gap: .4rem; }
+.workout-map-scale-bar { display: inline-block; height: .45rem; border: 2px solid var(--text-muted); border-top: 0; }
+.workout-map-legend { display: inline-flex; align-items: center; gap: .3rem; }
+.workout-map-key { display: inline-block; width: .7rem; height: .7rem; border: 2px solid var(--surface); border-radius: 50%; box-shadow: 0 0 0 1px var(--border-strong); }
+.workout-map-key-end { margin-left: .4rem; }
+.workout-map-key-start { background: var(--accent); }
+.workout-map-key-end { background: var(--text); }
+.workout-map-status:focus:not(:focus-visible) { outline: none; }
+.workout-map-retry { justify-self: start; }
+
+.workout-missing-note { max-width: 70ch; color: var(--text-muted); }
+.workout-missing-note strong { color: var(--text); }
+
+/* Charts: drawn at the container width; colours come from the category tokens. */
+.workout-chart-figure { margin: 0; min-width: 0; }
+.workout-chart-figure figcaption { margin-top: .35rem; }
+.workout-chart-mount { width: 100%; min-width: 0; }
+.workout-chart { display: block; max-width: 100%; height: auto; overflow: visible; font-family: var(--font-sans); }
+.workout-chart .grid { stroke: var(--border); stroke-width: 1; }
+.workout-chart .tick { fill: var(--text-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.workout-chart .line { fill: none; stroke: var(--cat, var(--cat-neutral)); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.workout-chart .dot { fill: var(--cat, var(--cat-neutral)); }
+.workout-chart .band { fill: var(--cat-tint, var(--cat-neutral-tint)); stroke: none; }
+.workout-chart .pause { fill: var(--surface-3); }
+.workout-chart .zone-odd { fill: var(--surface-2); }
+.workout-chart .zone-even { fill: var(--surface-3); }
+.workout-chart .zone-label { fill: var(--text-muted); font-size: 11px; font-weight: 600; }
+.workout-subheading { margin: 1rem 0 .4rem; }
+.workout-zone-hint { margin-top: .6rem; }
+
+.workout-zones { display: grid; gap: .45rem; margin-top: 1rem; }
+.workout-zone-bar { display: flex; height: .7rem; overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); }
+.workout-zone-bar span { flex: 1 1 0; min-width: 2px; }
+.workout-zone-bar .zone-odd { background: var(--cat-neutral); }
+.workout-zone-bar .zone-even { background: var(--range-inside); }
+.workout-zone-list { display: grid; gap: .2rem; margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.workout-zone-list li { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; gap: .5rem; padding: .25rem .5rem; border-radius: var(--radius-sm); font-size: .9rem; }
+.workout-zone-list .zone-odd { background: var(--surface-2); }
+.workout-zone-list .zone-even { background: var(--surface-3); }
+.workout-zone-name { font-weight: var(--weight-semibold); }
+.workout-zone-range { color: var(--text-muted); }
+
+/* Tables scroll sideways inside their own box if a phone is too narrow. */
+.workout-table-block { display: grid; gap: .35rem; min-width: 0; }
+.workout-table-block + .workout-table-block { margin-top: 1.1rem; }
+.workout-table-wrap { max-width: 100%; overflow-x: auto; border-radius: var(--radius-sm); }
+.workout-table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.workout-table th, .workout-table td { padding: .4rem .55rem; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+.workout-table thead th { color: var(--text-muted); font-size: .78rem; font-weight: var(--weight-semibold); }
+.workout-table tbody th { font-weight: var(--weight-semibold); }
+@media (max-width: 26rem) { .workout-table th, .workout-table td { padding-inline: .35rem; } }
+
+/* Events. */
+.workout-timeline { position: relative; height: .6rem; margin: .5rem 0 .75rem; border-radius: var(--radius-pill); background: var(--cat-activity-tint); }
+.workout-timeline-pause { position: absolute; top: 0; bottom: 0; border-radius: var(--radius-pill); background: var(--cat-neutral); }
+.workout-events { display: grid; gap: .15rem; margin: .5rem 0 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.workout-events li { display: flex; flex-wrap: wrap; gap: .2rem .75rem; padding: .3rem 0; border-bottom: 1px solid var(--border); }
+.workout-event-time { min-width: 6rem; color: var(--text-muted); }
+.workout-event-name { font-weight: var(--weight-semibold); }
+.workout-event-length { color: var(--text-muted); }
+
+#source-body { display: grid; gap: .35rem; }

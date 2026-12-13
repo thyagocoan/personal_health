@@ -1,0 +1,62 @@
+{
+  "fixture": "exam-interval-extraction-golden",
+  "fixture_version": 1,
+  "id": "en-15",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "en",
+  "case": "negative",
+  "tags": [
+    "paraphrase_only",
+    "no_numeric_interval"
+  ],
+  "description": "Only vague wording ('periodic', 'regular'); no interval is printed.",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-en-15",
+    "kind": "article",
+    "language": "eng",
+    "title": "Synthetic fixture: Electrolyte monitoring with renin-angiotensin system blockers, a practice guideline",
+    "journal": "Synthetic Journal of Cardiorenal Guidelines",
+    "year": 2024,
+    "indexed_study_types": [
+      "journal_article",
+      "practice_guideline"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Recommendations",
+        "text": "This synthetic guideline text was written for software testing. Periodic monitoring of serum potassium is advised in people taking ACE inhibitors, at intervals set by the treating clinician. Regular review of serum creatinine is also advised."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:potassium",
+        "label": "Potassium",
+        "terms": [
+          "serum potassium",
+          "plasma potassium",
+          "hyperkalemia",
+          "hyperkalaemia",
+          "hypokalemia",
+          "hypokalaemia"
+        ]
+      },
+      {
+        "topic_key": "exam:creatinine",
+        "label": "Creatinine",
+        "terms": [
+          "serum creatinine",
+          "plasma creatinine",
+          "creatinina"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "mentions": [],
+    "none_reason": "no_interval_statement"
+  },
+  "expected_locations": []
+}

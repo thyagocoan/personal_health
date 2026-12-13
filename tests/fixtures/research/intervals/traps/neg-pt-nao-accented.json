@@ -1,0 +1,59 @@
+{
+  "fixture": "exam-interval-extraction-trap",
+  "fixture_version": 1,
+  "id": "neg-pt-nao-accented",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "pt",
+  "description": "B2 trap: the statement advises against or doubts the interval (cue 'não').",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-neg-pt-nao-accented",
+    "kind": "article",
+    "language": "por",
+    "title": "Synthetic fixture: laboratory monitoring statements for software tests",
+    "journal": "Synthetic Journal of Test Fixtures",
+    "year": 2026,
+    "indexed_study_types": [
+      "journal_article",
+      "practice_guideline"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Texto",
+        "text": "Este resumo sintético foi escrito para testes de software. Não há necessidade de repetir a ferritina a cada 6 meses em adultos sem anemia."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:ferritin",
+        "label": "Ferritin",
+        "terms": [
+          "ferritin",
+          "ferritina"
+        ]
+      }
+    ]
+  },
+  "model_output": {
+    "mentions": [
+      {
+        "topic_key": "exam:ferritin",
+        "statement_kind": "guideline_or_consensus",
+        "quote": "Não há necessidade de repetir a ferritina a cada 6 meses em adultos sem anemia.",
+        "interval_as_printed": "a cada 6 meses",
+        "every_low": 6,
+        "every_high": null,
+        "unit": "months",
+        "population": "general_adults",
+        "population_span": "adultos sem anemia"
+      }
+    ],
+    "none_reason": null
+  },
+  "expected_state": "rejected",
+  "expected_codes": [
+    "negation-cue"
+  ]
+}

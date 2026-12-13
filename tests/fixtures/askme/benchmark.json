@@ -1,0 +1,4873 @@
+{
+ "version": 2,
+ "synthetic": true,
+ "description": "ASKME-05 free-text benchmark (ASK_ME.md 3.6 and 12), extended by ASKME-07d (HS-BATCH-2 F-m10): synthetic journal notes and document text in English and Portuguese, 50 answerable and 34 unanswerable questions. Version 2 adds 480 synthetic distractor notes (ids xe001-xe240 in English, xp001-xp240 in Portuguese: cooking, reading, home, work, leisure, hobbies, weather, errands, sport, social and technology, written from templates with a fixed seed so that none answers any question) and 24 unanswerable questions (q61-q84). Documents run through the whole index pipeline (fake OCR service, caps, cleaning, header and footer rules, chunking). Relevance is by source (note or document ID). Recall@5 counts the relevant sources among the top 5 distinct sources.",
+ "fixture_documents": [
+  "imaging_report",
+  "lab_ocr_header16",
+  "lab_single_header20",
+  "lab_typed_header18",
+  "prescription"
+ ],
+ "document_header": [
+  "CLÍNICA SINTÉTICA EXEMPLO",
+  "Rua Modelo, 100 - Cidade Exemplo",
+  "Tel. (11) 5555-0100",
+  "Paciente: QUENILDO VARGASTROM PAIXEIRO",
+  "Data de nascimento: 07/04/1983",
+  "Prontuário: PRT-4471932",
+  "Atendimento: 5521890",
+  "Médico: Dra. Ofélia Rimbauld",
+  "Convênio: PLANO SINTÉTICO OURO",
+  "Data: 2026",
+  "Setor: ambulatório",
+  "Documento: relatório"
+ ],
+ "document_footer": [
+  "Dra. Ofélia Rimbauld",
+  "CRM 991122-SP",
+  "Paciente: QUENILDO VARGASTROM PAIXEIRO",
+  "Prontuário PRT-4471932",
+  "Documento assinado digitalmente",
+  "Página 1 de 1"
+ ],
+ "documents": [
+  {
+   "id": "d_physio",
+   "category": "other",
+   "date": "2026-02-20",
+   "body": [
+    "Avaliação fisioterapêutica do joelho direito.",
+    "Queixa de dor anterior no joelho ao subir escadas e após agachamento.",
+    "Teste de compressão patelar positivo; amplitude de movimento preservada.",
+    "Conduta: fortalecimento de quadríceps e glúteo médio, alongamento de isquiotibiais.",
+    "Exercícios em casa três vezes por semana; reavaliar em seis semanas."
+   ]
+  },
+  {
+   "id": "d_derm",
+   "category": "other",
+   "date": "2026-09-05",
+   "body": [
+    "Consulta dermatológica.",
+    "Lesões descamativas no dorso das mãos compatíveis com dermatite de contato.",
+    "Orientado evitar sabonetes perfumados e detergentes sem luvas.",
+    "Uso de hidratante sem fragrância várias vezes ao dia."
+   ]
+  },
+  {
+   "id": "d_ecg",
+   "category": "other",
+   "date": "2026-10-15",
+   "body": [
+    "Eletrocardiograma de repouso.",
+    "Ritmo sinusal regular, frequência cardíaca de 68 batimentos por minuto.",
+    "Eixo elétrico normal, intervalos PR e QT dentro dos limites descritos.",
+    "Sem alterações de repolarização ventricular no traçado."
+   ]
+  },
+  {
+   "id": "d_er",
+   "category": "other",
+   "date": "2026-07-06",
+   "body": [
+    "Emergency department visit summary.",
+    "Right ankle inversion injury while walking on uneven pavement.",
+    "Findings consistent with a grade I ankle sprain; no fracture on the radiograph.",
+    "Advised rest, ice, compression and elevation; walking as tolerated."
+   ]
+  }
+ ],
+ "notes": [
+  {
+   "id": "n01",
+   "date": "2026-01-05",
+   "tags": [
+    "running",
+    "tired"
+   ],
+   "text": "Felt tired after the long run on Sunday. Legs heavy all evening."
+  },
+  {
+   "id": "n02",
+   "date": "2026-01-12",
+   "tags": [
+    "sono"
+   ],
+   "text": "Dormi mal esta noite, acordei várias vezes com calor."
+  },
+  {
+   "id": "n03",
+   "date": "2026-01-20",
+   "tags": [
+    "headache"
+   ],
+   "text": "Headache in the afternoon after skipping lunch; better after eating."
+  },
+  {
+   "id": "n04",
+   "date": "2026-02-02",
+   "tags": [
+    "joelho"
+   ],
+   "text": "Dor no joelho direito ao subir escadas depois do treino de pernas."
+  },
+  {
+   "id": "n05",
+   "date": "2026-02-14",
+   "tags": [
+    "back"
+   ],
+   "text": "Started using the new standing desk at work, my back felt better by Friday."
+  },
+  {
+   "id": "n06",
+   "date": "2026-02-25",
+   "tags": [
+    "tontura"
+   ],
+   "text": "Tontura leve ao levantar rápido da cama pela manhã."
+  },
+  {
+   "id": "n07",
+   "date": "2026-03-03",
+   "tags": [
+    "lab"
+   ],
+   "text": "Picked up the lab results; the clinic said the doctor would call about the ferritin."
+  },
+  {
+   "id": "n08",
+   "date": "2026-03-10",
+   "tags": [
+    "caminhada"
+   ],
+   "text": "Comecei a caminhar 30 minutos depois do jantar todos os dias."
+  },
+  {
+   "id": "n09",
+   "date": "2026-03-22",
+   "tags": [
+    "allergy"
+   ],
+   "text": "Allergy season started, sneezing and itchy eyes all morning."
+  },
+  {
+   "id": "n10",
+   "date": "2026-04-01",
+   "tags": [
+    "nutricao"
+   ],
+   "text": "Consulta com a nutricionista: aumentar feijão, lentilha e folhas verdes."
+  },
+  {
+   "id": "n11",
+   "date": "2026-04-15",
+   "tags": [
+    "swim",
+    "shoulder"
+   ],
+   "text": "Swam 1.5 km at the pool, shoulder felt stiff afterwards."
+  },
+  {
+   "id": "n12",
+   "date": "2026-04-28",
+   "tags": [
+    "estresse"
+   ],
+   "text": "Estresse no trabalho, prazo apertado, pouca disposição."
+  },
+  {
+   "id": "n13",
+   "date": "2026-05-06",
+   "tags": [
+    "dentist"
+   ],
+   "text": "Dentist appointment: a small filling was replaced, jaw sore for a day."
+  },
+  {
+   "id": "n14",
+   "date": "2026-05-19",
+   "tags": [
+    "caimbra"
+   ],
+   "text": "Cãibra na panturrilha durante a noite, acordei com dor."
+  },
+  {
+   "id": "n15",
+   "date": "2026-06-02",
+   "tags": [
+    "cycling"
+   ],
+   "text": "Hot weather, drank about three litres of water and felt fine on the bike ride."
+  },
+  {
+   "id": "n16",
+   "date": "2026-06-18",
+   "tags": [
+    "resfriado"
+   ],
+   "text": "Resfriado com nariz entupido e dor de garganta há dois dias."
+  },
+  {
+   "id": "n17",
+   "date": "2026-07-04",
+   "tags": [
+    "travel"
+   ],
+   "text": "Flight to Lisbon, ankles swollen after the long flight."
+  },
+  {
+   "id": "n18",
+   "date": "2026-07-21",
+   "tags": [
+    "meditacao"
+   ],
+   "text": "Voltei a meditar dez minutos antes de dormir e senti mais calma."
+  },
+  {
+   "id": "n19",
+   "date": "2026-08-09",
+   "tags": [
+    "imaging"
+   ],
+   "text": "Ultrasound appointment this morning, fasting since last night."
+  },
+  {
+   "id": "n20",
+   "date": "2026-08-30",
+   "tags": [
+    "pele"
+   ],
+   "text": "Pele seca nas mãos, comecei a usar hidratante sem perfume."
+  },
+  {
+   "id": "n21",
+   "date": "2026-09-12",
+   "tags": [
+    "lab"
+   ],
+   "text": "Blood test day; the nurse needed two tries to find the vein."
+  },
+  {
+   "id": "n22",
+   "date": "2026-09-27",
+   "tags": [
+    "corrida"
+   ],
+   "text": "Corrida de 10 km concluída em 58 minutos, sem dor."
+  },
+  {
+   "id": "n23",
+   "date": "2026-10-08",
+   "tags": [
+    "coffee"
+   ],
+   "text": "Noticed my heart racing after two strong coffees in the morning."
+  },
+  {
+   "id": "n24",
+   "date": "2026-10-25",
+   "tags": [
+    "sono"
+   ],
+   "text": "Insônia de novo, fiquei no celular até tarde."
+  },
+  {
+   "id": "n25",
+   "date": "2026-11-03",
+   "tags": [
+    "back"
+   ],
+   "text": "Lower back pain after moving furniture all Saturday."
+  },
+  {
+   "id": "n26",
+   "date": "2026-11-19",
+   "tags": [
+    "olhos"
+   ],
+   "text": "Visão cansada no fim do dia depois de muitas horas no computador."
+  },
+  {
+   "id": "n27",
+   "date": "2026-12-01",
+   "tags": [
+    "yoga"
+   ],
+   "text": "Started a yoga class on Tuesdays, hamstrings very tight."
+  },
+  {
+   "id": "n28",
+   "date": "2026-12-08",
+   "tags": [
+    "azia"
+   ],
+   "text": "Azia depois de jantar pizza tarde da noite."
+  },
+  {
+   "id": "xe001",
+   "date": "2025-04-12",
+   "tags": [
+    "cooking"
+   ],
+   "text": "Cooked fish tacos for dinner using the new pan."
+  },
+  {
+   "id": "xe002",
+   "date": "2025-03-27",
+   "tags": [
+    "errands"
+   ],
+   "text": "Errands: bank appointment about the savings account on the way home."
+  },
+  {
+   "id": "xe003",
+   "date": "2025-08-26",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Practised chess puzzles for 60 minutes after breakfast."
+  },
+  {
+   "id": "xe004",
+   "date": "2025-10-29",
+   "tags": [
+    "home"
+   ],
+   "text": "Spent the morning sewing a button on a coat and finished before noon."
+  },
+  {
+   "id": "xe005",
+   "date": "2026-07-17",
+   "tags": [
+    "leisure"
+   ],
+   "text": "Went to a puppet theatre show with friends."
+  },
+  {
+   "id": "xe006",
+   "date": "2025-12-07",
+   "tags": [
+    "reading"
+   ],
+   "text": "Finished reading a collection of short stories."
+  },
+  {
+   "id": "xe007",
+   "date": "2026-11-13",
+   "tags": [
+    "social"
+   ],
+   "text": "Picnic in the park with friends."
+  },
+  {
+   "id": "xe008",
+   "date": "2025-12-18",
+   "tags": [
+    "sport"
+   ],
+   "text": "Played squash at the sports centre."
+  },
+  {
+   "id": "xe009",
+   "date": "2026-09-28",
+   "tags": [
+    "tech"
+   ],
+   "text": "Cleaned the keyboard in the evening."
+  },
+  {
+   "id": "xe010",
+   "date": "2025-04-16",
+   "tags": [
+    "weather"
+   ],
+   "text": "Stormy day, stayed indoors and sorted photos."
+  },
+  {
+   "id": "xe011",
+   "date": "2025-04-30",
+   "tags": [
+    "work"
+   ],
+   "text": "Work: presented the quarterly report to the team."
+  },
+  {
+   "id": "xe012",
+   "date": "2026-09-18",
+   "tags": [
+    "cooking"
+   ],
+   "text": "Cooked roast chicken with potatoes for dinner from an old recipe card."
+  },
+  {
+   "id": "xe013",
+   "date": "2025-05-20",
+   "tags": [
+    "errands"
+   ],
+   "text": "Errands: haircut at the usual place."
+  },
+  {
+   "id": "xe014",
+   "date": "2026-03-07",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Practised calligraphy for 30 minutes in the evening."
+  },
+  {
+   "id": "xe015",
+   "date": "2025-08-04",
+   "tags": [
+    "home"
+   ],
+   "text": "Spent the morning vacuuming the living room and finished before noon."
+  },
+  {
+   "id": "xe016",
+   "date": "2026-01-07",
+   "tags": [
+    "leisure"
+   ],
+   "text": "Went to a board game café with friends."
+  },
+  {
+   "id": "xe017",
+   "date": "2026-05-15",
+   "tags": [
+    "reading"
+   ],
+   "text": "Finished reading a cookbook from the library in the café."
+  },
+  {
+   "id": "xe018",
+   "date": "2025-08-20",
+   "tags": [
+    "social"
+   ],
+   "text": "Picnic in the park with friends, home by ten."
+  },
+  {
+   "id": "xe019",
+   "date": "2026-07-15",
+   "tags": [
+    "sport"
+   ],
+   "text": "Played frisbee in the park at the sports centre."
+  },
+  {
+   "id": "xe020",
+   "date": "2025-08-02",
+   "tags": [
+    "tech"
+   ],
+   "text": "Installed a new browser."
+  },
+  {
+   "id": "xe021",
+   "date": "2026-02-01",
+   "tags": [
+    "weather"
+   ],
+   "text": "Grey and cold day, stayed indoors and wrote letters."
+  },
+  {
+   "id": "xe022",
+   "date": "2026-06-06",
+   "tags": [
+    "work"
+   ],
+   "text": "Work: the spreadsheet migration finished in the afternoon."
+  },
+  {
+   "id": "xe023",
+   "date": "2026-12-08",
+   "tags": [
+    "cooking"
+   ],
+   "text": "Cooked fish tacos for dinner and froze the leftovers."
+  },
+  {
+   "id": "xe024",
+   "date": "2025-10-06",
+   "tags": [
+    "errands"
+   ],
+   "text": "Errands: bought new curtains in the morning."
+  },
+  {
+   "id": "xe025",
+   "date": "2025-11-07",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Practised drawing portraits for 30 minutes in the evening."
+  },
+  {
+   "id": "xe026",
+   "date": "2025-10-21",
+   "tags": [
+    "home"
+   ],
+   "text": "Spent the morning sewing a button on a coat with music on."
+  },
+  {
+   "id": "xe027",
+   "date": "2025-09-08",
+   "tags": [
+    "leisure"
+   ],
+   "text": "Went to a pottery workshop."
+  },
+  {
+   "id": "xe028",
+   "date": "2025-09-25",
+   "tags": [
+    "reading"
+   ],
+   "text": "Finished reading a biography of a painter before lunch."
+  },
+  {
+   "id": "xe029",
+   "date": "2026-08-28",
+   "tags": [
+    "social"
+   ],
+   "text": "Dinner at a friend's flat, played cards, lots of laughter."
+  },
+  {
+   "id": "xe030",
+   "date": "2026-08-16",
+   "tags": [
+    "sport"
+   ],
+   "text": "Played volleyball for an hour."
+  },
+  {
+   "id": "xe031",
+   "date": "2026-09-12",
+   "tags": [
+    "tech"
+   ],
+   "text": "Had the phone screen replaced in the evening."
+  },
+  {
+   "id": "xe032",
+   "date": "2025-11-29",
+   "tags": [
+    "weather"
+   ],
+   "text": "Grey and cold day, stayed indoors and baked bread."
+  },
+  {
+   "id": "xe033",
+   "date": "2026-07-08",
+   "tags": [
+    "work"
+   ],
+   "text": "Work: wrote documentation for the new process with the regional office."
+  },
+  {
+   "id": "xe034",
+   "date": "2026-01-08",
+   "tags": [
+    "cooking"
+   ],
+   "text": "Cooked fish tacos for dinner."
+  },
+  {
+   "id": "xe035",
+   "date": "2025-09-16",
+   "tags": [
+    "errands"
+   ],
+   "text": "Errands: bank appointment about the savings account in the morning."
+  },
+  {
+   "id": "xe036",
+   "date": "2026-12-07",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Practised watercolour painting for 25 minutes after breakfast."
+  },
+  {
+   "id": "xe037",
+   "date": "2026-04-18",
+   "tags": [
+    "home"
+   ],
+   "text": "Spent the morning ironing shirts and finished before noon."
+  },
+  {
+   "id": "xe038",
+   "date": "2026-05-21",
+   "tags": [
+    "leisure"
+   ],
+   "text": "Went to the public library."
+  },
+  {
+   "id": "xe039",
+   "date": "2026-03-16",
+   "tags": [
+    "reading"
+   ],
+   "text": "Finished reading a book on chess openings."
+  },
+  {
+   "id": "xe040",
+   "date": "2026-10-26",
+   "tags": [
+    "social"
+   ],
+   "text": "Watched the football final with friends, good conversation."
+  },
+  {
+   "id": "xe041",
+   "date": "2025-05-07",
+   "tags": [
+    "sport"
+   ],
+   "text": "Played volleyball with the club."
+  },
+  {
+   "id": "xe042",
+   "date": "2025-04-16",
+   "tags": [
+    "tech"
+   ],
+   "text": "Set up the new printer on Sunday."
+  },
+  {
+   "id": "xe043",
+   "date": "2026-10-13",
+   "tags": [
+    "weather"
+   ],
+   "text": "Windy day, stayed indoors and watched a documentary."
+  },
+  {
+   "id": "xe044",
+   "date": "2026-06-13",
+   "tags": [
+    "work"
+   ],
+   "text": "Work: long video call with the design group."
+  },
+  {
+   "id": "xe045",
+   "date": "2025-02-05",
+   "tags": [
+    "cooking"
+   ],
+   "text": "Cooked mushroom risotto for dinner."
+  },
+  {
+   "id": "xe046",
+   "date": "2026-09-15",
+   "tags": [
+    "errands"
+   ],
+   "text": "Errands: returned library books in the morning."
+  },
+  {
+   "id": "xe047",
+   "date": "2026-06-15",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Practised knitting a scarf for 25 minutes after breakfast."
+  },
+  {
+   "id": "xe048",
+   "date": "2026-08-11",
+   "tags": [
+    "home"
+   ],
+   "text": "Spent the morning washing the car while the washing machine ran."
+  },
+  {
+   "id": "xe049",
+   "date": "2025-02-01",
+   "tags": [
+    "leisure"
+   ],
+   "text": "Went to the cinema to see a comedy on Saturday."
+  },
+  {
+   "id": "xe050",
+   "date": "2025-02-27",
+   "tags": [
+    "reading"
+   ],
+   "text": "Finished reading a travel guide to Scotland before lunch."
+  },
+  {
+   "id": "xe051",
+   "date": "2026-04-20",
+   "tags": [
+    "social"
+   ],
+   "text": "Picnic in the park with friends, good conversation."
+  },
+  {
+   "id": "xe052",
+   "date": "2025-08-31",
+   "tags": [
+    "sport"
+   ],
+   "text": "Played five-a-side football with the club."
+  },
+  {
+   "id": "xe053",
+   "date": "2025-05-22",
+   "tags": [
+    "tech"
+   ],
+   "text": "Changed the wifi password in the evening."
+  },
+  {
+   "id": "xe054",
+   "date": "2025-05-30",
+   "tags": [
+    "weather"
+   ],
+   "text": "Foggy day, stayed indoors and watched a documentary."
+  },
+  {
+   "id": "xe055",
+   "date": "2025-05-21",
+   "tags": [
+    "work"
+   ],
+   "text": "Work: planning session for next year before the holiday."
+  },
+  {
+   "id": "xe056",
+   "date": "2025-11-30",
+   "tags": [
+    "cooking"
+   ],
+   "text": "Cooked pancakes for dinner for the neighbours."
+  },
+  {
+   "id": "xe057",
+   "date": "2026-10-18",
+   "tags": [
+    "errands"
+   ],
+   "text": "Errands: picked up a parcel at the post office on the way home."
+  },
+  {
+   "id": "xe058",
+   "date": "2026-09-10",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Practised origami for 10 minutes."
+  },
+  {
+   "id": "xe059",
+   "date": "2026-04-28",
+   "tags": [
+    "home"
+   ],
+   "text": "Spent the morning vacuuming the living room while the washing machine ran."
+  },
+  {
+   "id": "xe060",
+   "date": "2025-03-16",
+   "tags": [
+    "leisure"
+   ],
+   "text": "Went to a photography exhibition."
+  },
+  {
+   "id": "xe061",
+   "date": "2025-02-24",
+   "tags": [
+    "reading"
+   ],
+   "text": "Finished reading a book about birds on the sofa."
+  },
+  {
+   "id": "xe062",
+   "date": "2026-10-05",
+   "tags": [
+    "social"
+   ],
+   "text": "Watched the football final with friends."
+  },
+  {
+   "id": "xe063",
+   "date": "2026-06-14",
+   "tags": [
+    "sport"
+   ],
+   "text": "Played frisbee in the park on Sunday morning."
+  },
+  {
+   "id": "xe064",
+   "date": "2026-05-26",
+   "tags": [
+    "tech"
+   ],
+   "text": "Changed the wifi password on Sunday."
+  },
+  {
+   "id": "xe065",
+   "date": "2025-10-13",
+   "tags": [
+    "weather"
+   ],
+   "text": "Rainy day, stayed indoors and watched a documentary."
+  },
+  {
+   "id": "xe066",
+   "date": "2026-03-27",
+   "tags": [
+    "work"
+   ],
+   "text": "Work: team lunch at the Italian place before the holiday."
+  },
+  {
+   "id": "xe067",
+   "date": "2026-08-09",
+   "tags": [
+    "cooking"
+   ],
+   "text": "Cooked a chickpea stew for dinner."
+  },
+  {
+   "id": "xe068",
+   "date": "2025-04-15",
+   "tags": [
+    "errands"
+   ],
+   "text": "Errands: car service and tyre change before lunch."
+  },
+  {
+   "id": "xe069",
+   "date": "2026-09-18",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Practised watercolour painting for 10 minutes after breakfast."
+  },
+  {
+   "id": "xe070",
+   "date": "2026-02-28",
+   "tags": [
+    "home"
+   ],
+   "text": "Spent the morning fixing the leaking tap."
+  },
+  {
+   "id": "xe071",
+   "date": "2026-01-26",
+   "tags": [
+    "leisure"
+   ],
+   "text": "Went to a puppet theatre show on Saturday."
+  },
+  {
+   "id": "xe072",
+   "date": "2026-08-21",
+   "tags": [
+    "reading"
+   ],
+   "text": "Finished reading a collection of short stories on the sofa."
+  },
+  {
+   "id": "xe073",
+   "date": "2025-06-28",
+   "tags": [
+    "social"
+   ],
+   "text": "Quiz night at the pub, home by ten."
+  },
+  {
+   "id": "xe074",
+   "date": "2026-08-27",
+   "tags": [
+    "sport"
+   ],
+   "text": "Played tennis with the club."
+  },
+  {
+   "id": "xe075",
+   "date": "2025-12-25",
+   "tags": [
+    "tech"
+   ],
+   "text": "Updated the laptop on Sunday."
+  },
+  {
+   "id": "xe076",
+   "date": "2026-09-12",
+   "tags": [
+    "weather"
+   ],
+   "text": "Windy day, stayed indoors and wrote letters."
+  },
+  {
+   "id": "xe077",
+   "date": "2025-05-21",
+   "tags": [
+    "work"
+   ],
+   "text": "Work: trained a new colleague on the billing system with the regional office."
+  },
+  {
+   "id": "xe078",
+   "date": "2025-12-08",
+   "tags": [
+    "cooking"
+   ],
+   "text": "Cooked a mushroom pie for dinner with a colleague."
+  },
+  {
+   "id": "xe079",
+   "date": "2026-08-22",
+   "tags": [
+    "errands"
+   ],
+   "text": "Errands: renewed the car insurance."
+  },
+  {
+   "id": "xe080",
+   "date": "2025-10-14",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Practised chess puzzles for 20 minutes."
+  },
+  {
+   "id": "xe081",
+   "date": "2026-06-18",
+   "tags": [
+    "home"
+   ],
+   "text": "Spent the morning sorting old papers and finished before noon."
+  },
+  {
+   "id": "xe082",
+   "date": "2025-07-07",
+   "tags": [
+    "leisure"
+   ],
+   "text": "Went to the farmers market after work."
+  },
+  {
+   "id": "xe083",
+   "date": "2026-09-25",
+   "tags": [
+    "reading"
+   ],
+   "text": "Finished reading a book on chess openings on the sofa."
+  },
+  {
+   "id": "xe084",
+   "date": "2025-07-16",
+   "tags": [
+    "social"
+   ],
+   "text": "Birthday lunch for a colleague, lots of laughter."
+  },
+  {
+   "id": "xe085",
+   "date": "2026-09-11",
+   "tags": [
+    "sport"
+   ],
+   "text": "Played darts with colleagues."
+  },
+  {
+   "id": "xe086",
+   "date": "2026-05-05",
+   "tags": [
+    "tech"
+   ],
+   "text": "Updated the laptop in the evening."
+  },
+  {
+   "id": "xe087",
+   "date": "2025-02-10",
+   "tags": [
+    "weather"
+   ],
+   "text": "Rainy day, stayed indoors and wrote letters."
+  },
+  {
+   "id": "xe088",
+   "date": "2025-11-13",
+   "tags": [
+    "work"
+   ],
+   "text": "Work: presented the quarterly report to the team before the holiday."
+  },
+  {
+   "id": "xe089",
+   "date": "2026-01-29",
+   "tags": [
+    "cooking"
+   ],
+   "text": "Cooked pumpkin soup for dinner from an old recipe card."
+  },
+  {
+   "id": "xe090",
+   "date": "2026-04-29",
+   "tags": [
+    "errands"
+   ],
+   "text": "Errands: bank appointment about the savings account before lunch."
+  },
+  {
+   "id": "xe091",
+   "date": "2025-03-01",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Practised chess puzzles for 15 minutes in the evening."
+  },
+  {
+   "id": "xe092",
+   "date": "2026-10-31",
+   "tags": [
+    "home"
+   ],
+   "text": "Spent the morning sewing a button on a coat."
+  },
+  {
+   "id": "xe093",
+   "date": "2025-04-19",
+   "tags": [
+    "leisure"
+   ],
+   "text": "Went to the farmers market in the evening."
+  },
+  {
+   "id": "xe094",
+   "date": "2025-11-14",
+   "tags": [
+    "reading"
+   ],
+   "text": "Finished reading a detective novel before lunch."
+  },
+  {
+   "id": "xe095",
+   "date": "2025-07-26",
+   "tags": [
+    "social"
+   ],
+   "text": "Board game night at home, home by ten."
+  },
+  {
+   "id": "xe096",
+   "date": "2025-08-30",
+   "tags": [
+    "sport"
+   ],
+   "text": "Played basketball at the sports centre."
+  },
+  {
+   "id": "xe097",
+   "date": "2025-02-17",
+   "tags": [
+    "tech"
+   ],
+   "text": "Backed up the photos to a drive, took longer than expected."
+  },
+  {
+   "id": "xe098",
+   "date": "2025-08-05",
+   "tags": [
+    "weather"
+   ],
+   "text": "Foggy day, stayed indoors and wrote letters."
+  },
+  {
+   "id": "xe099",
+   "date": "2026-03-04",
+   "tags": [
+    "work"
+   ],
+   "text": "Work: long video call with the design group before the holiday."
+  },
+  {
+   "id": "xe100",
+   "date": "2025-07-08",
+   "tags": [
+    "cooking"
+   ],
+   "text": "Cooked a cheese omelette for dinner with a colleague."
+  },
+  {
+   "id": "xe101",
+   "date": "2025-04-08",
+   "tags": [
+    "errands"
+   ],
+   "text": "Errands: picked up a parcel at the post office."
+  },
+  {
+   "id": "xe102",
+   "date": "2025-10-19",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Practised knitting a scarf for 10 minutes in the evening."
+  },
+  {
+   "id": "xe103",
+   "date": "2026-04-17",
+   "tags": [
+    "home"
+   ],
+   "text": "Spent the morning fixing the leaking tap and finished before noon."
+  },
+  {
+   "id": "xe104",
+   "date": "2025-01-12",
+   "tags": [
+    "leisure"
+   ],
+   "text": "Went to the science museum."
+  },
+  {
+   "id": "xe105",
+   "date": "2025-12-27",
+   "tags": [
+    "reading"
+   ],
+   "text": "Finished reading a graphic novel."
+  },
+  {
+   "id": "xe106",
+   "date": "2026-07-30",
+   "tags": [
+    "social"
+   ],
+   "text": "Karaoke evening with the team, home by ten."
+  },
+  {
+   "id": "xe107",
+   "date": "2025-04-24",
+   "tags": [
+    "sport"
+   ],
+   "text": "Played squash with the club."
+  },
+  {
+   "id": "xe108",
+   "date": "2025-05-02",
+   "tags": [
+    "tech"
+   ],
+   "text": "Moved files to the new computer on Sunday."
+  },
+  {
+   "id": "xe109",
+   "date": "2026-06-05",
+   "tags": [
+    "weather"
+   ],
+   "text": "Snowy day, stayed indoors and did a jigsaw puzzle."
+  },
+  {
+   "id": "xe110",
+   "date": "2026-03-25",
+   "tags": [
+    "work"
+   ],
+   "text": "Work: presented the quarterly report to the team in the afternoon."
+  },
+  {
+   "id": "xe111",
+   "date": "2025-12-29",
+   "tags": [
+    "cooking"
+   ],
+   "text": "Cooked fish tacos for dinner with a colleague."
+  },
+  {
+   "id": "xe112",
+   "date": "2026-11-10",
+   "tags": [
+    "errands"
+   ],
+   "text": "Errands: replaced the phone charger in the morning."
+  },
+  {
+   "id": "xe113",
+   "date": "2025-09-10",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Practised Spanish on an app for 10 minutes with a tutorial."
+  },
+  {
+   "id": "xe114",
+   "date": "2026-09-10",
+   "tags": [
+    "home"
+   ],
+   "text": "Spent the morning sorting old papers and listening to the radio."
+  },
+  {
+   "id": "xe115",
+   "date": "2026-03-05",
+   "tags": [
+    "leisure"
+   ],
+   "text": "Went to the public library with friends."
+  },
+  {
+   "id": "xe116",
+   "date": "2025-08-25",
+   "tags": [
+    "reading"
+   ],
+   "text": "Finished reading a biography of a painter in one afternoon."
+  },
+  {
+   "id": "xe117",
+   "date": "2025-08-04",
+   "tags": [
+    "social"
+   ],
+   "text": "Dinner at a friend's flat, played cards, home by ten."
+  },
+  {
+   "id": "xe118",
+   "date": "2025-09-29",
+   "tags": [
+    "sport"
+   ],
+   "text": "Played basketball for an hour."
+  },
+  {
+   "id": "xe119",
+   "date": "2026-01-14",
+   "tags": [
+    "tech"
+   ],
+   "text": "Backed up the photos to a drive on Sunday."
+  },
+  {
+   "id": "xe120",
+   "date": "2026-10-17",
+   "tags": [
+    "weather"
+   ],
+   "text": "Rainy day, stayed indoors and did a jigsaw puzzle."
+  },
+  {
+   "id": "xe121",
+   "date": "2025-11-02",
+   "tags": [
+    "work"
+   ],
+   "text": "Work: the spreadsheet migration finished."
+  },
+  {
+   "id": "xe122",
+   "date": "2025-01-29",
+   "tags": [
+    "cooking"
+   ],
+   "text": "Cooked pancakes for dinner from an old recipe card."
+  },
+  {
+   "id": "xe123",
+   "date": "2026-09-19",
+   "tags": [
+    "errands"
+   ],
+   "text": "Errands: returned library books."
+  },
+  {
+   "id": "xe124",
+   "date": "2026-03-02",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Practised drawing portraits for 40 minutes after breakfast."
+  },
+  {
+   "id": "xe125",
+   "date": "2025-09-29",
+   "tags": [
+    "home"
+   ],
+   "text": "Spent the morning defrosting the freezer while the washing machine ran."
+  },
+  {
+   "id": "xe126",
+   "date": "2025-07-03",
+   "tags": [
+    "leisure"
+   ],
+   "text": "Went to the cinema to see a comedy after work."
+  },
+  {
+   "id": "xe127",
+   "date": "2026-10-21",
+   "tags": [
+    "reading"
+   ],
+   "text": "Finished reading a cookbook from the library in one afternoon."
+  },
+  {
+   "id": "xe128",
+   "date": "2025-11-02",
+   "tags": [
+    "social"
+   ],
+   "text": "Karaoke evening with the team, lots of laughter."
+  },
+  {
+   "id": "xe129",
+   "date": "2026-09-23",
+   "tags": [
+    "sport"
+   ],
+   "text": "Played frisbee in the park with the club."
+  },
+  {
+   "id": "xe130",
+   "date": "2026-04-16",
+   "tags": [
+    "tech"
+   ],
+   "text": "Updated the laptop."
+  },
+  {
+   "id": "xe131",
+   "date": "2025-02-25",
+   "tags": [
+    "weather"
+   ],
+   "text": "Windy day, stayed indoors and tidied the wardrobe."
+  },
+  {
+   "id": "xe132",
+   "date": "2026-05-29",
+   "tags": [
+    "work"
+   ],
+   "text": "Work: planning session for next year in the afternoon."
+  },
+  {
+   "id": "xe133",
+   "date": "2025-09-09",
+   "tags": [
+    "cooking"
+   ],
+   "text": "Cooked a mushroom pie for dinner."
+  },
+  {
+   "id": "xe134",
+   "date": "2025-01-11",
+   "tags": [
+    "errands"
+   ],
+   "text": "Errands: collected the dry cleaning."
+  },
+  {
+   "id": "xe135",
+   "date": "2026-04-15",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Practised chess puzzles for 20 minutes with a tutorial."
+  },
+  {
+   "id": "xe136",
+   "date": "2025-05-16",
+   "tags": [
+    "home"
+   ],
+   "text": "Spent the morning cleaning the windows and listening to the radio."
+  },
+  {
+   "id": "xe137",
+   "date": "2025-04-11",
+   "tags": [
+    "leisure"
+   ],
+   "text": "Went to the art museum on Saturday."
+  },
+  {
+   "id": "xe138",
+   "date": "2026-10-09",
+   "tags": [
+    "reading"
+   ],
+   "text": "Finished reading a collection of short stories before lunch."
+  },
+  {
+   "id": "xe139",
+   "date": "2026-03-09",
+   "tags": [
+    "social"
+   ],
+   "text": "Dinner at a friend's flat, played cards."
+  },
+  {
+   "id": "xe140",
+   "date": "2026-10-04",
+   "tags": [
+    "sport"
+   ],
+   "text": "Played darts on Sunday morning."
+  },
+  {
+   "id": "xe141",
+   "date": "2026-01-15",
+   "tags": [
+    "tech"
+   ],
+   "text": "Changed the wifi password."
+  },
+  {
+   "id": "xe142",
+   "date": "2025-12-06",
+   "tags": [
+    "weather"
+   ],
+   "text": "Snowy day, stayed indoors and wrote letters."
+  },
+  {
+   "id": "xe143",
+   "date": "2026-07-08",
+   "tags": [
+    "work"
+   ],
+   "text": "Work: a quiet day answering emails before the holiday."
+  },
+  {
+   "id": "xe144",
+   "date": "2025-10-05",
+   "tags": [
+    "cooking"
+   ],
+   "text": "Cooked pasta with tomato sauce for dinner for the neighbours."
+  },
+  {
+   "id": "xe145",
+   "date": "2025-08-05",
+   "tags": [
+    "errands"
+   ],
+   "text": "Errands: collected the dry cleaning on the way home."
+  },
+  {
+   "id": "xe146",
+   "date": "2025-01-18",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Practised chess puzzles for 25 minutes after breakfast."
+  },
+  {
+   "id": "xe147",
+   "date": "2025-02-11",
+   "tags": [
+    "home"
+   ],
+   "text": "Spent the morning replacing a light bulb in the kitchen."
+  },
+  {
+   "id": "xe148",
+   "date": "2026-02-09",
+   "tags": [
+    "leisure"
+   ],
+   "text": "Went to the art museum after work."
+  },
+  {
+   "id": "xe149",
+   "date": "2026-11-07",
+   "tags": [
+    "reading"
+   ],
+   "text": "Finished reading a history of the Roman empire in the café."
+  },
+  {
+   "id": "xe150",
+   "date": "2026-06-05",
+   "tags": [
+    "social"
+   ],
+   "text": "Coffee with an old school friend, lots of laughter."
+  },
+  {
+   "id": "xe151",
+   "date": "2026-10-06",
+   "tags": [
+    "sport"
+   ],
+   "text": "Played frisbee in the park with colleagues."
+  },
+  {
+   "id": "xe152",
+   "date": "2025-11-17",
+   "tags": [
+    "tech"
+   ],
+   "text": "Had the phone screen replaced on Sunday."
+  },
+  {
+   "id": "xe153",
+   "date": "2025-01-12",
+   "tags": [
+    "weather"
+   ],
+   "text": "Snowy day, stayed indoors and tidied the wardrobe."
+  },
+  {
+   "id": "xe154",
+   "date": "2026-11-04",
+   "tags": [
+    "work"
+   ],
+   "text": "Work: the office moved to the third floor before the holiday."
+  },
+  {
+   "id": "xe155",
+   "date": "2026-03-11",
+   "tags": [
+    "cooking"
+   ],
+   "text": "Cooked pumpkin soup for dinner and froze the leftovers."
+  },
+  {
+   "id": "xe156",
+   "date": "2025-12-02",
+   "tags": [
+    "errands"
+   ],
+   "text": "Errands: picked up a parcel at the post office in the morning."
+  },
+  {
+   "id": "xe157",
+   "date": "2025-06-29",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Practised chess puzzles for 15 minutes with a tutorial."
+  },
+  {
+   "id": "xe158",
+   "date": "2026-05-21",
+   "tags": [
+    "home"
+   ],
+   "text": "Spent the morning washing the car and listening to the radio."
+  },
+  {
+   "id": "xe159",
+   "date": "2025-02-03",
+   "tags": [
+    "leisure"
+   ],
+   "text": "Went to a jazz concert."
+  },
+  {
+   "id": "xe160",
+   "date": "2025-06-22",
+   "tags": [
+    "reading"
+   ],
+   "text": "Finished reading a travel guide to Scotland on the bus."
+  },
+  {
+   "id": "xe161",
+   "date": "2026-10-09",
+   "tags": [
+    "social"
+   ],
+   "text": "Quiz night at the pub, good conversation."
+  },
+  {
+   "id": "xe162",
+   "date": "2026-07-02",
+   "tags": [
+    "sport"
+   ],
+   "text": "Played darts at the sports centre."
+  },
+  {
+   "id": "xe163",
+   "date": "2025-09-14",
+   "tags": [
+    "tech"
+   ],
+   "text": "Cleaned the keyboard, took longer than expected."
+  },
+  {
+   "id": "xe164",
+   "date": "2026-11-20",
+   "tags": [
+    "weather"
+   ],
+   "text": "Grey and cold day, stayed indoors and watched a documentary."
+  },
+  {
+   "id": "xe165",
+   "date": "2026-04-28",
+   "tags": [
+    "work"
+   ],
+   "text": "Work: a quiet day answering emails in the afternoon."
+  },
+  {
+   "id": "xe166",
+   "date": "2026-09-24",
+   "tags": [
+    "cooking"
+   ],
+   "text": "Cooked a mushroom pie for dinner for the neighbours."
+  },
+  {
+   "id": "xe167",
+   "date": "2026-06-28",
+   "tags": [
+    "errands"
+   ],
+   "text": "Errands: renewed the car insurance in the morning."
+  },
+  {
+   "id": "xe168",
+   "date": "2026-04-08",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Practised origami for 15 minutes."
+  },
+  {
+   "id": "xe169",
+   "date": "2025-10-15",
+   "tags": [
+    "home"
+   ],
+   "text": "Spent the morning organising the garage with music on."
+  },
+  {
+   "id": "xe170",
+   "date": "2026-02-11",
+   "tags": [
+    "leisure"
+   ],
+   "text": "Went to a puppet theatre show in the evening."
+  },
+  {
+   "id": "xe171",
+   "date": "2025-04-21",
+   "tags": [
+    "reading"
+   ],
+   "text": "Finished reading a travel guide to Scotland in one afternoon."
+  },
+  {
+   "id": "xe172",
+   "date": "2026-07-23",
+   "tags": [
+    "social"
+   ],
+   "text": "Board game night at home, good conversation."
+  },
+  {
+   "id": "xe173",
+   "date": "2025-01-25",
+   "tags": [
+    "sport"
+   ],
+   "text": "Played table tennis on Sunday morning."
+  },
+  {
+   "id": "xe174",
+   "date": "2025-10-18",
+   "tags": [
+    "tech"
+   ],
+   "text": "Cleaned the keyboard on Sunday."
+  },
+  {
+   "id": "xe175",
+   "date": "2025-09-20",
+   "tags": [
+    "weather"
+   ],
+   "text": "Stormy day, stayed indoors and tidied the wardrobe."
+  },
+  {
+   "id": "xe176",
+   "date": "2025-11-15",
+   "tags": [
+    "work"
+   ],
+   "text": "Work: trained a new colleague on the billing system in the afternoon."
+  },
+  {
+   "id": "xe177",
+   "date": "2025-05-05",
+   "tags": [
+    "cooking"
+   ],
+   "text": "Cooked a vegetable curry for dinner for the neighbours."
+  },
+  {
+   "id": "xe178",
+   "date": "2026-03-23",
+   "tags": [
+    "errands"
+   ],
+   "text": "Errands: car service and tyre change on the way home."
+  },
+  {
+   "id": "xe179",
+   "date": "2025-04-06",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Practised drawing portraits for 10 minutes with a tutorial."
+  },
+  {
+   "id": "xe180",
+   "date": "2026-07-19",
+   "tags": [
+    "home"
+   ],
+   "text": "Spent the morning sorting old papers with music on."
+  },
+  {
+   "id": "xe181",
+   "date": "2025-11-16",
+   "tags": [
+    "leisure"
+   ],
+   "text": "Went to a jazz concert on Saturday."
+  },
+  {
+   "id": "xe182",
+   "date": "2026-02-26",
+   "tags": [
+    "reading"
+   ],
+   "text": "Finished reading a detective novel."
+  },
+  {
+   "id": "xe183",
+   "date": "2026-03-09",
+   "tags": [
+    "social"
+   ],
+   "text": "Quiz night at the pub, lots of laughter."
+  },
+  {
+   "id": "xe184",
+   "date": "2026-02-07",
+   "tags": [
+    "sport"
+   ],
+   "text": "Played tennis for an hour."
+  },
+  {
+   "id": "xe185",
+   "date": "2026-01-24",
+   "tags": [
+    "tech"
+   ],
+   "text": "Set up the new printer."
+  },
+  {
+   "id": "xe186",
+   "date": "2026-11-29",
+   "tags": [
+    "weather"
+   ],
+   "text": "Foggy day, stayed indoors and baked bread."
+  },
+  {
+   "id": "xe187",
+   "date": "2025-11-13",
+   "tags": [
+    "work"
+   ],
+   "text": "Work: the spreadsheet migration finished with the regional office."
+  },
+  {
+   "id": "xe188",
+   "date": "2026-04-14",
+   "tags": [
+    "cooking"
+   ],
+   "text": "Cooked pancakes for dinner and froze the leftovers."
+  },
+  {
+   "id": "xe189",
+   "date": "2026-07-30",
+   "tags": [
+    "errands"
+   ],
+   "text": "Errands: car service and tyre change."
+  },
+  {
+   "id": "xe190",
+   "date": "2026-04-18",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Practised the crossword for 10 minutes in the evening."
+  },
+  {
+   "id": "xe191",
+   "date": "2025-09-14",
+   "tags": [
+    "home"
+   ],
+   "text": "Spent the morning vacuuming the living room."
+  },
+  {
+   "id": "xe192",
+   "date": "2025-05-21",
+   "tags": [
+    "leisure"
+   ],
+   "text": "Went to a board game café in the evening."
+  },
+  {
+   "id": "xe193",
+   "date": "2025-04-11",
+   "tags": [
+    "reading"
+   ],
+   "text": "Finished reading a detective novel in one afternoon."
+  },
+  {
+   "id": "xe194",
+   "date": "2026-08-21",
+   "tags": [
+    "social"
+   ],
+   "text": "Watched the football final with friends, home by ten."
+  },
+  {
+   "id": "xe195",
+   "date": "2025-02-14",
+   "tags": [
+    "sport"
+   ],
+   "text": "Played basketball on Sunday morning."
+  },
+  {
+   "id": "xe196",
+   "date": "2025-10-24",
+   "tags": [
+    "tech"
+   ],
+   "text": "Installed a new browser, took longer than expected."
+  },
+  {
+   "id": "xe197",
+   "date": "2025-05-11",
+   "tags": [
+    "weather"
+   ],
+   "text": "Snowy day, stayed indoors and sorted photos."
+  },
+  {
+   "id": "xe198",
+   "date": "2025-06-21",
+   "tags": [
+    "work"
+   ],
+   "text": "Work: team lunch at the Italian place with the regional office."
+  },
+  {
+   "id": "xe199",
+   "date": "2025-10-11",
+   "tags": [
+    "cooking"
+   ],
+   "text": "Cooked a cheese omelette for dinner and froze the leftovers."
+  },
+  {
+   "id": "xe200",
+   "date": "2026-08-18",
+   "tags": [
+    "errands"
+   ],
+   "text": "Errands: returned library books before lunch."
+  },
+  {
+   "id": "xe201",
+   "date": "2025-01-27",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Practised piano scales for 10 minutes after breakfast."
+  },
+  {
+   "id": "xe202",
+   "date": "2025-11-01",
+   "tags": [
+    "home"
+   ],
+   "text": "Spent the morning defrosting the freezer and listening to the radio."
+  },
+  {
+   "id": "xe203",
+   "date": "2026-01-07",
+   "tags": [
+    "leisure"
+   ],
+   "text": "Went to the cinema to see a comedy."
+  },
+  {
+   "id": "xe204",
+   "date": "2026-07-04",
+   "tags": [
+    "reading"
+   ],
+   "text": "Finished reading a biography of a painter in the café."
+  },
+  {
+   "id": "xe205",
+   "date": "2026-02-28",
+   "tags": [
+    "social"
+   ],
+   "text": "Coffee with an old school friend."
+  },
+  {
+   "id": "xe206",
+   "date": "2026-09-30",
+   "tags": [
+    "sport"
+   ],
+   "text": "Played bowling with colleagues."
+  },
+  {
+   "id": "xe207",
+   "date": "2026-03-14",
+   "tags": [
+    "tech"
+   ],
+   "text": "Backed up the photos to a drive in the evening."
+  },
+  {
+   "id": "xe208",
+   "date": "2026-01-31",
+   "tags": [
+    "weather"
+   ],
+   "text": "Foggy day, stayed indoors and sorted photos."
+  },
+  {
+   "id": "xe209",
+   "date": "2025-08-31",
+   "tags": [
+    "work"
+   ],
+   "text": "Work: planning session for next year with the regional office."
+  },
+  {
+   "id": "xe210",
+   "date": "2025-11-25",
+   "tags": [
+    "cooking"
+   ],
+   "text": "Cooked stir-fried noodles for dinner with a colleague."
+  },
+  {
+   "id": "xe211",
+   "date": "2025-03-01",
+   "tags": [
+    "errands"
+   ],
+   "text": "Errands: paid the electricity bill before lunch."
+  },
+  {
+   "id": "xe212",
+   "date": "2026-05-09",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Practised watercolour painting for 30 minutes with a tutorial."
+  },
+  {
+   "id": "xe213",
+   "date": "2026-06-11",
+   "tags": [
+    "home"
+   ],
+   "text": "Spent the morning defrosting the freezer and finished before noon."
+  },
+  {
+   "id": "xe214",
+   "date": "2025-06-26",
+   "tags": [
+    "leisure"
+   ],
+   "text": "Went to a photography exhibition on Saturday."
+  },
+  {
+   "id": "xe215",
+   "date": "2026-12-03",
+   "tags": [
+    "reading"
+   ],
+   "text": "Finished reading a history of the Roman empire on the bus."
+  },
+  {
+   "id": "xe216",
+   "date": "2025-03-23",
+   "tags": [
+    "social"
+   ],
+   "text": "Karaoke evening with the team."
+  },
+  {
+   "id": "xe217",
+   "date": "2026-12-09",
+   "tags": [
+    "sport"
+   ],
+   "text": "Played volleyball with colleagues."
+  },
+  {
+   "id": "xe218",
+   "date": "2025-08-28",
+   "tags": [
+    "tech"
+   ],
+   "text": "Set up the new printer, took longer than expected."
+  },
+  {
+   "id": "xe219",
+   "date": "2026-01-23",
+   "tags": [
+    "weather"
+   ],
+   "text": "Snowy day, stayed indoors and played cards."
+  },
+  {
+   "id": "xe220",
+   "date": "2025-07-05",
+   "tags": [
+    "work"
+   ],
+   "text": "Work: wrote documentation for the new process."
+  },
+  {
+   "id": "xe221",
+   "date": "2025-01-16",
+   "tags": [
+    "cooking"
+   ],
+   "text": "Cooked pumpkin soup for dinner."
+  },
+  {
+   "id": "xe222",
+   "date": "2025-06-12",
+   "tags": [
+    "errands"
+   ],
+   "text": "Errands: renewed the car insurance before lunch."
+  },
+  {
+   "id": "xe223",
+   "date": "2026-07-27",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Practised watercolour painting for 15 minutes in the evening."
+  },
+  {
+   "id": "xe224",
+   "date": "2025-10-20",
+   "tags": [
+    "home"
+   ],
+   "text": "Spent the morning assembling a small bookshelf and finished before noon."
+  },
+  {
+   "id": "xe225",
+   "date": "2026-08-03",
+   "tags": [
+    "leisure"
+   ],
+   "text": "Went to a puppet theatre show after work."
+  },
+  {
+   "id": "xe226",
+   "date": "2025-05-06",
+   "tags": [
+    "reading"
+   ],
+   "text": "Finished reading a travel guide to Scotland in the café."
+  },
+  {
+   "id": "xe227",
+   "date": "2026-07-15",
+   "tags": [
+    "social"
+   ],
+   "text": "Board game night at home."
+  },
+  {
+   "id": "xe228",
+   "date": "2025-10-13",
+   "tags": [
+    "sport"
+   ],
+   "text": "Played badminton with colleagues."
+  },
+  {
+   "id": "xe229",
+   "date": "2026-07-02",
+   "tags": [
+    "tech"
+   ],
+   "text": "Backed up the photos to a drive."
+  },
+  {
+   "id": "xe230",
+   "date": "2026-07-13",
+   "tags": [
+    "weather"
+   ],
+   "text": "Foggy day, stayed indoors and tidied the wardrobe."
+  },
+  {
+   "id": "xe231",
+   "date": "2026-05-03",
+   "tags": [
+    "work"
+   ],
+   "text": "Work: interviewed two candidates with the regional office."
+  },
+  {
+   "id": "xe232",
+   "date": "2026-01-26",
+   "tags": [
+    "cooking"
+   ],
+   "text": "Cooked pumpkin soup for dinner for the neighbours."
+  },
+  {
+   "id": "xe233",
+   "date": "2026-01-16",
+   "tags": [
+    "errands"
+   ],
+   "text": "Errands: paid the electricity bill."
+  },
+  {
+   "id": "xe234",
+   "date": "2026-11-21",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Practised piano scales for 30 minutes."
+  },
+  {
+   "id": "xe235",
+   "date": "2026-09-14",
+   "tags": [
+    "home"
+   ],
+   "text": "Spent the morning sorting old papers while the washing machine ran."
+  },
+  {
+   "id": "xe236",
+   "date": "2026-04-21",
+   "tags": [
+    "leisure"
+   ],
+   "text": "Went to a photography exhibition in the evening."
+  },
+  {
+   "id": "xe237",
+   "date": "2025-04-25",
+   "tags": [
+    "reading"
+   ],
+   "text": "Finished reading a history of the Roman empire in one afternoon."
+  },
+  {
+   "id": "xe238",
+   "date": "2025-11-10",
+   "tags": [
+    "social"
+   ],
+   "text": "Quiz night at the pub."
+  },
+  {
+   "id": "xe239",
+   "date": "2026-06-27",
+   "tags": [
+    "sport"
+   ],
+   "text": "Played table tennis at the sports centre."
+  },
+  {
+   "id": "xe240",
+   "date": "2025-01-15",
+   "tags": [
+    "tech"
+   ],
+   "text": "Moved files to the new computer in the evening."
+  },
+  {
+   "id": "xp001",
+   "date": "2026-03-11",
+   "tags": [
+    "casa"
+   ],
+   "text": "Passei a manhã consertando a torneira que pingava com música."
+  },
+  {
+   "id": "xp002",
+   "date": "2026-03-26",
+   "tags": [
+    "clima"
+   ],
+   "text": "Dia chuvoso, fiquei em casa e organizei fotos."
+  },
+  {
+   "id": "xp003",
+   "date": "2026-06-18",
+   "tags": [
+    "cozinha"
+   ],
+   "text": "Cozinhei arroz com legumes para o almoço de uma receita antiga."
+  },
+  {
+   "id": "xp004",
+   "date": "2026-12-01",
+   "tags": [
+    "esporte"
+   ],
+   "text": "Joguei vôlei no domingo de manhã."
+  },
+  {
+   "id": "xp005",
+   "date": "2026-06-15",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Pratiquei caligrafia por 30 minutos."
+  },
+  {
+   "id": "xp006",
+   "date": "2025-10-04",
+   "tags": [
+    "lazer"
+   ],
+   "text": "Fui a um show de jazz depois do trabalho."
+  },
+  {
+   "id": "xp007",
+   "date": "2025-05-28",
+   "tags": [
+    "leitura"
+   ],
+   "text": "Terminei de ler um livro de receitas da biblioteca no café."
+  },
+  {
+   "id": "xp008",
+   "date": "2025-08-15",
+   "tags": [
+    "social"
+   ],
+   "text": "Noite de perguntas no bar, boa conversa."
+  },
+  {
+   "id": "xp009",
+   "date": "2026-04-24",
+   "tags": [
+    "tarefas"
+   ],
+   "text": "Pendências: renovei o seguro do carro."
+  },
+  {
+   "id": "xp010",
+   "date": "2026-01-02",
+   "tags": [
+    "tecnologia"
+   ],
+   "text": "Configurei a impressora nova, demorou mais do que o esperado."
+  },
+  {
+   "id": "xp011",
+   "date": "2026-06-04",
+   "tags": [
+    "trabalho"
+   ],
+   "text": "Trabalho: almoço da equipe no restaurante italiano antes do feriado."
+  },
+  {
+   "id": "xp012",
+   "date": "2026-01-28",
+   "tags": [
+    "casa"
+   ],
+   "text": "Passei a manhã descongelando o freezer e terminei antes do meio-dia."
+  },
+  {
+   "id": "xp013",
+   "date": "2025-05-28",
+   "tags": [
+    "clima"
+   ],
+   "text": "Dia cinzento e frio, fiquei em casa e assisti a um documentário."
+  },
+  {
+   "id": "xp014",
+   "date": "2025-09-13",
+   "tags": [
+    "cozinha"
+   ],
+   "text": "Cozinhei escondidinho de mandioca para o almoço e congelei o resto."
+  },
+  {
+   "id": "xp015",
+   "date": "2026-04-27",
+   "tags": [
+    "esporte"
+   ],
+   "text": "Joguei pingue-pongue com colegas."
+  },
+  {
+   "id": "xp016",
+   "date": "2025-01-30",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Pratiquei inglês num aplicativo por 30 minutos à noite."
+  },
+  {
+   "id": "xp017",
+   "date": "2026-10-05",
+   "tags": [
+    "lazer"
+   ],
+   "text": "Fui ao museu de ciências depois do trabalho."
+  },
+  {
+   "id": "xp018",
+   "date": "2025-06-30",
+   "tags": [
+    "leitura"
+   ],
+   "text": "Terminei de ler um livro sobre aves."
+  },
+  {
+   "id": "xp019",
+   "date": "2026-02-24",
+   "tags": [
+    "social"
+   ],
+   "text": "Assisti à final do campeonato com amigos, boa conversa."
+  },
+  {
+   "id": "xp020",
+   "date": "2025-08-14",
+   "tags": [
+    "tarefas"
+   ],
+   "text": "Pendências: paguei a conta de luz antes do almoço."
+  },
+  {
+   "id": "xp021",
+   "date": "2025-11-03",
+   "tags": [
+    "tecnologia"
+   ],
+   "text": "Fiz backup das fotos num disco à noite."
+  },
+  {
+   "id": "xp022",
+   "date": "2026-08-28",
+   "tags": [
+    "trabalho"
+   ],
+   "text": "Trabalho: entrevistei dois candidatos."
+  },
+  {
+   "id": "xp023",
+   "date": "2026-07-19",
+   "tags": [
+    "casa"
+   ],
+   "text": "Passei a manhã pintando o corredor."
+  },
+  {
+   "id": "xp024",
+   "date": "2025-04-08",
+   "tags": [
+    "clima"
+   ],
+   "text": "Dia chuvoso, fiquei em casa e escrevi cartas."
+  },
+  {
+   "id": "xp025",
+   "date": "2026-11-20",
+   "tags": [
+    "cozinha"
+   ],
+   "text": "Cozinhei frango assado com batatas para o almoço."
+  },
+  {
+   "id": "xp026",
+   "date": "2026-10-23",
+   "tags": [
+    "esporte"
+   ],
+   "text": "Joguei pingue-pongue por uma hora."
+  },
+  {
+   "id": "xp027",
+   "date": "2026-05-24",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Pratiquei inglês num aplicativo por 60 minutos."
+  },
+  {
+   "id": "xp028",
+   "date": "2025-03-23",
+   "tags": [
+    "lazer"
+   ],
+   "text": "Fui à biblioteca pública com amigos."
+  },
+  {
+   "id": "xp029",
+   "date": "2026-02-20",
+   "tags": [
+    "leitura"
+   ],
+   "text": "Terminei de ler uma coletânea de contos no café."
+  },
+  {
+   "id": "xp030",
+   "date": "2026-10-22",
+   "tags": [
+    "social"
+   ],
+   "text": "Karaokê com a equipe, em casa às dez."
+  },
+  {
+   "id": "xp031",
+   "date": "2025-01-22",
+   "tags": [
+    "tarefas"
+   ],
+   "text": "Pendências: paguei a conta de luz."
+  },
+  {
+   "id": "xp032",
+   "date": "2025-01-26",
+   "tags": [
+    "tecnologia"
+   ],
+   "text": "Mudei a senha do wifi à noite."
+  },
+  {
+   "id": "xp033",
+   "date": "2025-06-29",
+   "tags": [
+    "trabalho"
+   ],
+   "text": "Trabalho: a migração da planilha terminou à tarde."
+  },
+  {
+   "id": "xp034",
+   "date": "2025-06-07",
+   "tags": [
+    "casa"
+   ],
+   "text": "Passei a manhã organizando papéis antigos com música."
+  },
+  {
+   "id": "xp035",
+   "date": "2026-10-30",
+   "tags": [
+    "clima"
+   ],
+   "text": "Dia de tempestade, fiquei em casa e joguei cartas."
+  },
+  {
+   "id": "xp036",
+   "date": "2025-10-10",
+   "tags": [
+    "cozinha"
+   ],
+   "text": "Cozinhei risoto de cogumelos para o almoço com um colega."
+  },
+  {
+   "id": "xp037",
+   "date": "2025-01-26",
+   "tags": [
+    "esporte"
+   ],
+   "text": "Joguei basquete por uma hora."
+  },
+  {
+   "id": "xp038",
+   "date": "2025-04-13",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Pratiquei caligrafia por 60 minutos depois do café."
+  },
+  {
+   "id": "xp039",
+   "date": "2026-08-26",
+   "tags": [
+    "lazer"
+   ],
+   "text": "Fui ao teatro de bonecos."
+  },
+  {
+   "id": "xp040",
+   "date": "2025-01-01",
+   "tags": [
+    "leitura"
+   ],
+   "text": "Terminei de ler um livro sobre aberturas de xadrez no café."
+  },
+  {
+   "id": "xp041",
+   "date": "2025-11-24",
+   "tags": [
+    "social"
+   ],
+   "text": "Piquenique no parque com amigos, em casa às dez."
+  },
+  {
+   "id": "xp042",
+   "date": "2026-02-13",
+   "tags": [
+    "tarefas"
+   ],
+   "text": "Pendências: renovei o seguro do carro de manhã."
+  },
+  {
+   "id": "xp043",
+   "date": "2025-08-02",
+   "tags": [
+    "tecnologia"
+   ],
+   "text": "Instalei um navegador novo."
+  },
+  {
+   "id": "xp044",
+   "date": "2026-09-11",
+   "tags": [
+    "trabalho"
+   ],
+   "text": "Trabalho: apresentei o relatório trimestral para a equipe antes do feriado."
+  },
+  {
+   "id": "xp045",
+   "date": "2026-11-20",
+   "tags": [
+    "casa"
+   ],
+   "text": "Passei a manhã aspirando a sala."
+  },
+  {
+   "id": "xp046",
+   "date": "2025-02-08",
+   "tags": [
+    "clima"
+   ],
+   "text": "Dia de tempestade, fiquei em casa e assisti a um documentário."
+  },
+  {
+   "id": "xp047",
+   "date": "2025-06-06",
+   "tags": [
+    "cozinha"
+   ],
+   "text": "Cozinhei panquecas para o almoço."
+  },
+  {
+   "id": "xp048",
+   "date": "2026-05-28",
+   "tags": [
+    "esporte"
+   ],
+   "text": "Joguei boliche no clube."
+  },
+  {
+   "id": "xp049",
+   "date": "2026-11-13",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Pratiquei palavras cruzadas por 30 minutos à noite."
+  },
+  {
+   "id": "xp050",
+   "date": "2025-05-13",
+   "tags": [
+    "lazer"
+   ],
+   "text": "Fui a uma exposição de fotografia com amigos."
+  },
+  {
+   "id": "xp051",
+   "date": "2025-07-18",
+   "tags": [
+    "leitura"
+   ],
+   "text": "Terminei de ler uma coletânea de contos no ônibus."
+  },
+  {
+   "id": "xp052",
+   "date": "2025-07-07",
+   "tags": [
+    "social"
+   ],
+   "text": "Noite de jogos de tabuleiro em casa, boa conversa."
+  },
+  {
+   "id": "xp053",
+   "date": "2025-07-06",
+   "tags": [
+    "tarefas"
+   ],
+   "text": "Pendências: revisão do carro e troca de pneus antes do almoço."
+  },
+  {
+   "id": "xp054",
+   "date": "2025-08-26",
+   "tags": [
+    "tecnologia"
+   ],
+   "text": "Instalei um navegador novo, demorou mais do que o esperado."
+  },
+  {
+   "id": "xp055",
+   "date": "2026-08-07",
+   "tags": [
+    "trabalho"
+   ],
+   "text": "Trabalho: o escritório mudou para o terceiro andar."
+  },
+  {
+   "id": "xp056",
+   "date": "2025-04-24",
+   "tags": [
+    "casa"
+   ],
+   "text": "Passei a manhã arrumando a garagem."
+  },
+  {
+   "id": "xp057",
+   "date": "2026-04-03",
+   "tags": [
+    "clima"
+   ],
+   "text": "Dia de tempestade, fiquei em casa e fiz pão."
+  },
+  {
+   "id": "xp058",
+   "date": "2026-11-03",
+   "tags": [
+    "cozinha"
+   ],
+   "text": "Cozinhei moqueca de peixe para o almoço de uma receita antiga."
+  },
+  {
+   "id": "xp059",
+   "date": "2025-03-08",
+   "tags": [
+    "esporte"
+   ],
+   "text": "Joguei frescobol no clube."
+  },
+  {
+   "id": "xp060",
+   "date": "2026-07-09",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Pratiquei origami por 45 minutos."
+  },
+  {
+   "id": "xp061",
+   "date": "2025-11-16",
+   "tags": [
+    "lazer"
+   ],
+   "text": "Fui ao cinema ver uma comédia depois do trabalho."
+  },
+  {
+   "id": "xp062",
+   "date": "2026-09-28",
+   "tags": [
+    "leitura"
+   ],
+   "text": "Terminei de ler uma história em quadrinhos no ônibus."
+  },
+  {
+   "id": "xp063",
+   "date": "2025-08-11",
+   "tags": [
+    "social"
+   ],
+   "text": "Piquenique no parque com amigos, boa conversa."
+  },
+  {
+   "id": "xp064",
+   "date": "2025-02-08",
+   "tags": [
+    "tarefas"
+   ],
+   "text": "Pendências: revisão do carro e troca de pneus no caminho de casa."
+  },
+  {
+   "id": "xp065",
+   "date": "2026-12-03",
+   "tags": [
+    "tecnologia"
+   ],
+   "text": "Troquei a tela do celular à noite."
+  },
+  {
+   "id": "xp066",
+   "date": "2026-09-22",
+   "tags": [
+    "trabalho"
+   ],
+   "text": "Trabalho: almoço da equipe no restaurante italiano à tarde."
+  },
+  {
+   "id": "xp067",
+   "date": "2026-10-25",
+   "tags": [
+    "casa"
+   ],
+   "text": "Passei a manhã costurando um botão no casaco e terminei antes do meio-dia."
+  },
+  {
+   "id": "xp068",
+   "date": "2025-12-24",
+   "tags": [
+    "clima"
+   ],
+   "text": "Dia nublado, fiquei em casa e escrevi cartas."
+  },
+  {
+   "id": "xp069",
+   "date": "2026-08-30",
+   "tags": [
+    "cozinha"
+   ],
+   "text": "Cozinhei omelete de queijo para o almoço usando a panela nova."
+  },
+  {
+   "id": "xp070",
+   "date": "2026-07-07",
+   "tags": [
+    "esporte"
+   ],
+   "text": "Joguei boliche no domingo de manhã."
+  },
+  {
+   "id": "xp071",
+   "date": "2026-10-10",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Pratiquei caligrafia por 45 minutos."
+  },
+  {
+   "id": "xp072",
+   "date": "2025-03-15",
+   "tags": [
+    "lazer"
+   ],
+   "text": "Fui a uma oficina de cerâmica depois do trabalho."
+  },
+  {
+   "id": "xp073",
+   "date": "2026-03-10",
+   "tags": [
+    "leitura"
+   ],
+   "text": "Terminei de ler um livro sobre aberturas de xadrez."
+  },
+  {
+   "id": "xp074",
+   "date": "2025-05-26",
+   "tags": [
+    "social"
+   ],
+   "text": "Jantar na casa de amigos, jogamos cartas."
+  },
+  {
+   "id": "xp075",
+   "date": "2026-01-11",
+   "tags": [
+    "tarefas"
+   ],
+   "text": "Pendências: paguei a conta de luz no caminho de casa."
+  },
+  {
+   "id": "xp076",
+   "date": "2025-04-30",
+   "tags": [
+    "tecnologia"
+   ],
+   "text": "Instalei um navegador novo no domingo."
+  },
+  {
+   "id": "xp077",
+   "date": "2026-09-16",
+   "tags": [
+    "trabalho"
+   ],
+   "text": "Trabalho: treinei um colega novo no sistema de cobrança antes do feriado."
+  },
+  {
+   "id": "xp078",
+   "date": "2025-01-24",
+   "tags": [
+    "casa"
+   ],
+   "text": "Passei a manhã lavando o carro com música."
+  },
+  {
+   "id": "xp079",
+   "date": "2026-03-05",
+   "tags": [
+    "clima"
+   ],
+   "text": "Dia chuvoso, fiquei em casa e montei um quebra-cabeça."
+  },
+  {
+   "id": "xp080",
+   "date": "2025-03-29",
+   "tags": [
+    "cozinha"
+   ],
+   "text": "Cozinhei peixe grelhado para o almoço com um colega."
+  },
+  {
+   "id": "xp081",
+   "date": "2025-09-09",
+   "tags": [
+    "esporte"
+   ],
+   "text": "Joguei boliche com a turma."
+  },
+  {
+   "id": "xp082",
+   "date": "2025-03-18",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Pratiquei palavras cruzadas por 10 minutos com um tutorial."
+  },
+  {
+   "id": "xp083",
+   "date": "2025-01-09",
+   "tags": [
+    "lazer"
+   ],
+   "text": "Fui a um show de jazz com amigos."
+  },
+  {
+   "id": "xp084",
+   "date": "2026-06-11",
+   "tags": [
+    "leitura"
+   ],
+   "text": "Terminei de ler a biografia de uma pintora no café."
+  },
+  {
+   "id": "xp085",
+   "date": "2025-05-14",
+   "tags": [
+    "social"
+   ],
+   "text": "Karaokê com a equipe, boa conversa."
+  },
+  {
+   "id": "xp086",
+   "date": "2025-06-19",
+   "tags": [
+    "tarefas"
+   ],
+   "text": "Pendências: troquei o carregador do celular antes do almoço."
+  },
+  {
+   "id": "xp087",
+   "date": "2025-02-16",
+   "tags": [
+    "tecnologia"
+   ],
+   "text": "Atualizei o notebook."
+  },
+  {
+   "id": "xp088",
+   "date": "2026-08-16",
+   "tags": [
+    "trabalho"
+   ],
+   "text": "Trabalho: escrevi a documentação do processo novo à tarde."
+  },
+  {
+   "id": "xp089",
+   "date": "2025-01-26",
+   "tags": [
+    "casa"
+   ],
+   "text": "Passei a manhã arrumando a garagem e terminei antes do meio-dia."
+  },
+  {
+   "id": "xp090",
+   "date": "2026-07-23",
+   "tags": [
+    "clima"
+   ],
+   "text": "Dia nublado, fiquei em casa e fiz pão."
+  },
+  {
+   "id": "xp091",
+   "date": "2026-04-16",
+   "tags": [
+    "cozinha"
+   ],
+   "text": "Cozinhei sopa de abóbora para o almoço usando a panela nova."
+  },
+  {
+   "id": "xp092",
+   "date": "2025-08-18",
+   "tags": [
+    "esporte"
+   ],
+   "text": "Joguei basquete com a turma."
+  },
+  {
+   "id": "xp093",
+   "date": "2026-05-07",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Pratiquei origami por 30 minutos depois do café."
+  },
+  {
+   "id": "xp094",
+   "date": "2026-11-26",
+   "tags": [
+    "lazer"
+   ],
+   "text": "Fui ao museu de arte."
+  },
+  {
+   "id": "xp095",
+   "date": "2025-08-12",
+   "tags": [
+    "leitura"
+   ],
+   "text": "Terminei de ler um livro de história do Brasil."
+  },
+  {
+   "id": "xp096",
+   "date": "2025-10-11",
+   "tags": [
+    "social"
+   ],
+   "text": "Almoço de aniversário de um colega, boa conversa."
+  },
+  {
+   "id": "xp097",
+   "date": "2026-01-28",
+   "tags": [
+    "tarefas"
+   ],
+   "text": "Pendências: comprei cortinas novas antes do almoço."
+  },
+  {
+   "id": "xp098",
+   "date": "2026-04-26",
+   "tags": [
+    "tecnologia"
+   ],
+   "text": "Limpei o teclado."
+  },
+  {
+   "id": "xp099",
+   "date": "2025-08-18",
+   "tags": [
+    "trabalho"
+   ],
+   "text": "Trabalho: apresentei o relatório trimestral para a equipe com a filial."
+  },
+  {
+   "id": "xp100",
+   "date": "2026-06-27",
+   "tags": [
+    "casa"
+   ],
+   "text": "Passei a manhã costurando um botão no casaco com música."
+  },
+  {
+   "id": "xp101",
+   "date": "2026-10-13",
+   "tags": [
+    "clima"
+   ],
+   "text": "Dia de muito vento, fiquei em casa e fiz pão."
+  },
+  {
+   "id": "xp102",
+   "date": "2025-01-14",
+   "tags": [
+    "cozinha"
+   ],
+   "text": "Cozinhei moqueca de peixe para o almoço usando a panela nova."
+  },
+  {
+   "id": "xp103",
+   "date": "2026-02-01",
+   "tags": [
+    "esporte"
+   ],
+   "text": "Joguei squash por uma hora."
+  },
+  {
+   "id": "xp104",
+   "date": "2026-04-17",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Pratiquei palavras cruzadas por 15 minutos à noite."
+  },
+  {
+   "id": "xp105",
+   "date": "2025-05-12",
+   "tags": [
+    "lazer"
+   ],
+   "text": "Fui ao aquário depois do trabalho."
+  },
+  {
+   "id": "xp106",
+   "date": "2025-03-22",
+   "tags": [
+    "leitura"
+   ],
+   "text": "Terminei de ler uma história em quadrinhos no café."
+  },
+  {
+   "id": "xp107",
+   "date": "2025-11-18",
+   "tags": [
+    "social"
+   ],
+   "text": "Café com um amigo da escola."
+  },
+  {
+   "id": "xp108",
+   "date": "2025-09-19",
+   "tags": [
+    "tarefas"
+   ],
+   "text": "Pendências: busquei uma encomenda nos correios de manhã."
+  },
+  {
+   "id": "xp109",
+   "date": "2025-11-02",
+   "tags": [
+    "tecnologia"
+   ],
+   "text": "Mudei a senha do wifi, demorou mais do que o esperado."
+  },
+  {
+   "id": "xp110",
+   "date": "2026-07-09",
+   "tags": [
+    "trabalho"
+   ],
+   "text": "Trabalho: entrevistei dois candidatos à tarde."
+  },
+  {
+   "id": "xp111",
+   "date": "2026-02-21",
+   "tags": [
+    "casa"
+   ],
+   "text": "Passei a manhã aspirando a sala e terminei antes do meio-dia."
+  },
+  {
+   "id": "xp112",
+   "date": "2026-04-02",
+   "tags": [
+    "clima"
+   ],
+   "text": "Dia nublado, fiquei em casa e joguei cartas."
+  },
+  {
+   "id": "xp113",
+   "date": "2025-01-15",
+   "tags": [
+    "cozinha"
+   ],
+   "text": "Cozinhei macarrão ao molho de tomate para o almoço com um colega."
+  },
+  {
+   "id": "xp114",
+   "date": "2025-09-24",
+   "tags": [
+    "esporte"
+   ],
+   "text": "Joguei futebol society por uma hora."
+  },
+  {
+   "id": "xp115",
+   "date": "2026-04-28",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Pratiquei caligrafia por 40 minutos à noite."
+  },
+  {
+   "id": "xp116",
+   "date": "2026-02-04",
+   "tags": [
+    "lazer"
+   ],
+   "text": "Fui à feira livre com amigos."
+  },
+  {
+   "id": "xp117",
+   "date": "2025-04-29",
+   "tags": [
+    "leitura"
+   ],
+   "text": "Terminei de ler um romance de ficção científica no ônibus."
+  },
+  {
+   "id": "xp118",
+   "date": "2026-07-02",
+   "tags": [
+    "social"
+   ],
+   "text": "Jantar na casa de amigos, jogamos cartas, em casa às dez."
+  },
+  {
+   "id": "xp119",
+   "date": "2026-10-14",
+   "tags": [
+    "tarefas"
+   ],
+   "text": "Pendências: troquei o carregador do celular no caminho de casa."
+  },
+  {
+   "id": "xp120",
+   "date": "2025-07-16",
+   "tags": [
+    "tecnologia"
+   ],
+   "text": "Atualizei o notebook à noite."
+  },
+  {
+   "id": "xp121",
+   "date": "2025-05-24",
+   "tags": [
+    "trabalho"
+   ],
+   "text": "Trabalho: reunião longa por vídeo com o time de design com a filial."
+  },
+  {
+   "id": "xp122",
+   "date": "2025-07-23",
+   "tags": [
+    "casa"
+   ],
+   "text": "Passei a manhã trocando a lâmpada da cozinha ouvindo rádio."
+  },
+  {
+   "id": "xp123",
+   "date": "2025-01-05",
+   "tags": [
+    "clima"
+   ],
+   "text": "Dia de muito vento, fiquei em casa e organizei fotos."
+  },
+  {
+   "id": "xp124",
+   "date": "2025-06-11",
+   "tags": [
+    "cozinha"
+   ],
+   "text": "Cozinhei torta de legumes para o almoço usando a panela nova."
+  },
+  {
+   "id": "xp125",
+   "date": "2026-06-03",
+   "tags": [
+    "esporte"
+   ],
+   "text": "Joguei futebol society no domingo de manhã."
+  },
+  {
+   "id": "xp126",
+   "date": "2025-08-09",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Pratiquei problemas de xadrez por 15 minutos depois do café."
+  },
+  {
+   "id": "xp127",
+   "date": "2026-10-26",
+   "tags": [
+    "lazer"
+   ],
+   "text": "Fui a uma oficina de cerâmica à noite."
+  },
+  {
+   "id": "xp128",
+   "date": "2026-03-08",
+   "tags": [
+    "leitura"
+   ],
+   "text": "Terminei de ler um romance policial no café."
+  },
+  {
+   "id": "xp129",
+   "date": "2026-06-05",
+   "tags": [
+    "social"
+   ],
+   "text": "Piquenique no parque com amigos, muitas risadas."
+  },
+  {
+   "id": "xp130",
+   "date": "2026-04-28",
+   "tags": [
+    "tarefas"
+   ],
+   "text": "Pendências: devolvi livros na biblioteca antes do almoço."
+  },
+  {
+   "id": "xp131",
+   "date": "2026-11-20",
+   "tags": [
+    "tecnologia"
+   ],
+   "text": "Configurei a impressora nova."
+  },
+  {
+   "id": "xp132",
+   "date": "2025-03-16",
+   "tags": [
+    "trabalho"
+   ],
+   "text": "Trabalho: treinei um colega novo no sistema de cobrança com a filial."
+  },
+  {
+   "id": "xp133",
+   "date": "2026-07-17",
+   "tags": [
+    "casa"
+   ],
+   "text": "Passei a manhã consertando a torneira que pingava e terminei antes do meio-dia."
+  },
+  {
+   "id": "xp134",
+   "date": "2026-09-18",
+   "tags": [
+    "clima"
+   ],
+   "text": "Dia nublado, fiquei em casa e organizei fotos."
+  },
+  {
+   "id": "xp135",
+   "date": "2025-11-29",
+   "tags": [
+    "cozinha"
+   ],
+   "text": "Cozinhei bolo de cenoura para o almoço de uma receita antiga."
+  },
+  {
+   "id": "xp136",
+   "date": "2026-12-06",
+   "tags": [
+    "esporte"
+   ],
+   "text": "Joguei dardos no clube."
+  },
+  {
+   "id": "xp137",
+   "date": "2026-02-20",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Pratiquei pintura em aquarela por 25 minutos."
+  },
+  {
+   "id": "xp138",
+   "date": "2025-10-10",
+   "tags": [
+    "lazer"
+   ],
+   "text": "Fui a uma exposição de fotografia no sábado."
+  },
+  {
+   "id": "xp139",
+   "date": "2025-04-24",
+   "tags": [
+    "leitura"
+   ],
+   "text": "Terminei de ler um romance de ficção científica no café."
+  },
+  {
+   "id": "xp140",
+   "date": "2025-05-02",
+   "tags": [
+    "social"
+   ],
+   "text": "Café com um amigo da escola, em casa às dez."
+  },
+  {
+   "id": "xp141",
+   "date": "2026-11-10",
+   "tags": [
+    "tarefas"
+   ],
+   "text": "Pendências: revisão do carro e troca de pneus."
+  },
+  {
+   "id": "xp142",
+   "date": "2025-05-11",
+   "tags": [
+    "tecnologia"
+   ],
+   "text": "Fiz backup das fotos num disco, demorou mais do que o esperado."
+  },
+  {
+   "id": "xp143",
+   "date": "2025-01-06",
+   "tags": [
+    "trabalho"
+   ],
+   "text": "Trabalho: planejamento do próximo ano antes do feriado."
+  },
+  {
+   "id": "xp144",
+   "date": "2026-06-03",
+   "tags": [
+    "casa"
+   ],
+   "text": "Passei a manhã lavando o carro e terminei antes do meio-dia."
+  },
+  {
+   "id": "xp145",
+   "date": "2026-11-14",
+   "tags": [
+    "clima"
+   ],
+   "text": "Dia de muito vento, fiquei em casa e arrumei o guarda-roupa."
+  },
+  {
+   "id": "xp146",
+   "date": "2025-10-22",
+   "tags": [
+    "cozinha"
+   ],
+   "text": "Cozinhei risoto de cogumelos para o almoço."
+  },
+  {
+   "id": "xp147",
+   "date": "2026-09-12",
+   "tags": [
+    "esporte"
+   ],
+   "text": "Joguei vôlei com a turma."
+  },
+  {
+   "id": "xp148",
+   "date": "2026-09-28",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Pratiquei violão por 15 minutos."
+  },
+  {
+   "id": "xp149",
+   "date": "2025-10-12",
+   "tags": [
+    "lazer"
+   ],
+   "text": "Fui a uma exposição de fotografia."
+  },
+  {
+   "id": "xp150",
+   "date": "2026-08-06",
+   "tags": [
+    "leitura"
+   ],
+   "text": "Terminei de ler a biografia de uma pintora numa tarde."
+  },
+  {
+   "id": "xp151",
+   "date": "2025-05-04",
+   "tags": [
+    "social"
+   ],
+   "text": "Noite de jogos de tabuleiro em casa, em casa às dez."
+  },
+  {
+   "id": "xp152",
+   "date": "2025-05-22",
+   "tags": [
+    "tarefas"
+   ],
+   "text": "Pendências: busquei roupas na lavanderia de manhã."
+  },
+  {
+   "id": "xp153",
+   "date": "2025-10-26",
+   "tags": [
+    "tecnologia"
+   ],
+   "text": "Limpei o teclado, demorou mais do que o esperado."
+  },
+  {
+   "id": "xp154",
+   "date": "2025-09-04",
+   "tags": [
+    "trabalho"
+   ],
+   "text": "Trabalho: o escritório mudou para o terceiro andar à tarde."
+  },
+  {
+   "id": "xp155",
+   "date": "2025-07-17",
+   "tags": [
+    "casa"
+   ],
+   "text": "Passei a manhã lavando o carro."
+  },
+  {
+   "id": "xp156",
+   "date": "2025-11-03",
+   "tags": [
+    "clima"
+   ],
+   "text": "Dia chuvoso, fiquei em casa e arrumei o guarda-roupa."
+  },
+  {
+   "id": "xp157",
+   "date": "2026-09-24",
+   "tags": [
+    "cozinha"
+   ],
+   "text": "Cozinhei escondidinho de mandioca para o almoço com um colega."
+  },
+  {
+   "id": "xp158",
+   "date": "2025-07-18",
+   "tags": [
+    "esporte"
+   ],
+   "text": "Joguei dardos com a turma."
+  },
+  {
+   "id": "xp159",
+   "date": "2026-01-19",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Pratiquei pintura em aquarela por 45 minutos à noite."
+  },
+  {
+   "id": "xp160",
+   "date": "2025-08-10",
+   "tags": [
+    "lazer"
+   ],
+   "text": "Fui a um recital de música clássica depois do trabalho."
+  },
+  {
+   "id": "xp161",
+   "date": "2026-11-21",
+   "tags": [
+    "leitura"
+   ],
+   "text": "Terminei de ler um livro de receitas da biblioteca no ônibus."
+  },
+  {
+   "id": "xp162",
+   "date": "2026-09-27",
+   "tags": [
+    "social"
+   ],
+   "text": "Café com um amigo da escola, muitas risadas."
+  },
+  {
+   "id": "xp163",
+   "date": "2026-05-05",
+   "tags": [
+    "tarefas"
+   ],
+   "text": "Pendências: busquei uma encomenda nos correios no caminho de casa."
+  },
+  {
+   "id": "xp164",
+   "date": "2026-02-27",
+   "tags": [
+    "tecnologia"
+   ],
+   "text": "Limpei o teclado no domingo."
+  },
+  {
+   "id": "xp165",
+   "date": "2025-08-18",
+   "tags": [
+    "trabalho"
+   ],
+   "text": "Trabalho: dia tranquilo respondendo e-mails."
+  },
+  {
+   "id": "xp166",
+   "date": "2026-12-09",
+   "tags": [
+    "casa"
+   ],
+   "text": "Passei a manhã arrumando a garagem ouvindo rádio."
+  },
+  {
+   "id": "xp167",
+   "date": "2026-07-10",
+   "tags": [
+    "clima"
+   ],
+   "text": "Dia cinzento e frio, fiquei em casa e montei um quebra-cabeça."
+  },
+  {
+   "id": "xp168",
+   "date": "2026-04-29",
+   "tags": [
+    "cozinha"
+   ],
+   "text": "Cozinhei sopa de abóbora para o almoço e congelei o resto."
+  },
+  {
+   "id": "xp169",
+   "date": "2025-08-27",
+   "tags": [
+    "esporte"
+   ],
+   "text": "Joguei badminton no clube."
+  },
+  {
+   "id": "xp170",
+   "date": "2025-05-04",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Pratiquei problemas de xadrez por 30 minutos."
+  },
+  {
+   "id": "xp171",
+   "date": "2026-06-07",
+   "tags": [
+    "lazer"
+   ],
+   "text": "Fui a uma oficina de cerâmica com amigos."
+  },
+  {
+   "id": "xp172",
+   "date": "2026-02-03",
+   "tags": [
+    "leitura"
+   ],
+   "text": "Terminei de ler uma história em quadrinhos."
+  },
+  {
+   "id": "xp173",
+   "date": "2026-07-24",
+   "tags": [
+    "social"
+   ],
+   "text": "Piquenique no parque com amigos."
+  },
+  {
+   "id": "xp174",
+   "date": "2026-08-06",
+   "tags": [
+    "tarefas"
+   ],
+   "text": "Pendências: comprei cortinas novas."
+  },
+  {
+   "id": "xp175",
+   "date": "2025-10-13",
+   "tags": [
+    "tecnologia"
+   ],
+   "text": "Fiz backup das fotos num disco no domingo."
+  },
+  {
+   "id": "xp176",
+   "date": "2025-09-17",
+   "tags": [
+    "trabalho"
+   ],
+   "text": "Trabalho: dia tranquilo respondendo e-mails com a filial."
+  },
+  {
+   "id": "xp177",
+   "date": "2025-02-04",
+   "tags": [
+    "casa"
+   ],
+   "text": "Passei a manhã costurando um botão no casaco ouvindo rádio."
+  },
+  {
+   "id": "xp178",
+   "date": "2025-06-16",
+   "tags": [
+    "clima"
+   ],
+   "text": "Dia de neblina, fiquei em casa e joguei cartas."
+  },
+  {
+   "id": "xp179",
+   "date": "2026-09-15",
+   "tags": [
+    "cozinha"
+   ],
+   "text": "Cozinhei macarrão ao molho de tomate para o almoço e congelei o resto."
+  },
+  {
+   "id": "xp180",
+   "date": "2026-04-25",
+   "tags": [
+    "esporte"
+   ],
+   "text": "Joguei frescobol com colegas."
+  },
+  {
+   "id": "xp181",
+   "date": "2025-07-29",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Pratiquei pintura em aquarela por 40 minutos à noite."
+  },
+  {
+   "id": "xp182",
+   "date": "2025-10-17",
+   "tags": [
+    "lazer"
+   ],
+   "text": "Fui a uma exposição de fotografia depois do trabalho."
+  },
+  {
+   "id": "xp183",
+   "date": "2025-07-08",
+   "tags": [
+    "leitura"
+   ],
+   "text": "Terminei de ler um guia de viagem do Chile no ônibus."
+  },
+  {
+   "id": "xp184",
+   "date": "2025-08-12",
+   "tags": [
+    "social"
+   ],
+   "text": "Noite de perguntas no bar, muitas risadas."
+  },
+  {
+   "id": "xp185",
+   "date": "2025-02-18",
+   "tags": [
+    "tarefas"
+   ],
+   "text": "Pendências: fui ao banco ver a poupança no caminho de casa."
+  },
+  {
+   "id": "xp186",
+   "date": "2026-04-13",
+   "tags": [
+    "tecnologia"
+   ],
+   "text": "Troquei a tela do celular no domingo."
+  },
+  {
+   "id": "xp187",
+   "date": "2026-08-05",
+   "tags": [
+    "trabalho"
+   ],
+   "text": "Trabalho: reunião longa por vídeo com o time de design à tarde."
+  },
+  {
+   "id": "xp188",
+   "date": "2026-05-07",
+   "tags": [
+    "casa"
+   ],
+   "text": "Passei a manhã organizando papéis antigos."
+  },
+  {
+   "id": "xp189",
+   "date": "2026-07-18",
+   "tags": [
+    "clima"
+   ],
+   "text": "Dia cinzento e frio, fiquei em casa e organizei fotos."
+  },
+  {
+   "id": "xp190",
+   "date": "2026-02-25",
+   "tags": [
+    "cozinha"
+   ],
+   "text": "Cozinhei peixe grelhado para o almoço e congelei o resto."
+  },
+  {
+   "id": "xp191",
+   "date": "2025-01-24",
+   "tags": [
+    "esporte"
+   ],
+   "text": "Joguei vôlei com colegas."
+  },
+  {
+   "id": "xp192",
+   "date": "2025-07-18",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Pratiquei tricô por 45 minutos."
+  },
+  {
+   "id": "xp193",
+   "date": "2026-10-05",
+   "tags": [
+    "lazer"
+   ],
+   "text": "Fui ao teatro de bonecos com amigos."
+  },
+  {
+   "id": "xp194",
+   "date": "2025-09-12",
+   "tags": [
+    "leitura"
+   ],
+   "text": "Terminei de ler um livro sobre aves no sofá."
+  },
+  {
+   "id": "xp195",
+   "date": "2026-09-15",
+   "tags": [
+    "social"
+   ],
+   "text": "Almoço de aniversário de um colega."
+  },
+  {
+   "id": "xp196",
+   "date": "2026-10-14",
+   "tags": [
+    "tarefas"
+   ],
+   "text": "Pendências: troquei o carregador do celular."
+  },
+  {
+   "id": "xp197",
+   "date": "2025-07-03",
+   "tags": [
+    "tecnologia"
+   ],
+   "text": "Passei os arquivos para o computador novo no domingo."
+  },
+  {
+   "id": "xp198",
+   "date": "2026-09-14",
+   "tags": [
+    "trabalho"
+   ],
+   "text": "Trabalho: o escritório mudou para o terceiro andar antes do feriado."
+  },
+  {
+   "id": "xp199",
+   "date": "2026-10-29",
+   "tags": [
+    "casa"
+   ],
+   "text": "Passei a manhã arrumando a garagem com música."
+  },
+  {
+   "id": "xp200",
+   "date": "2026-11-04",
+   "tags": [
+    "clima"
+   ],
+   "text": "Dia nublado, fiquei em casa e montei um quebra-cabeça."
+  },
+  {
+   "id": "xp201",
+   "date": "2026-07-15",
+   "tags": [
+    "cozinha"
+   ],
+   "text": "Cozinhei sopa de abóbora para o almoço."
+  },
+  {
+   "id": "xp202",
+   "date": "2026-11-27",
+   "tags": [
+    "esporte"
+   ],
+   "text": "Joguei tênis no clube."
+  },
+  {
+   "id": "xp203",
+   "date": "2025-08-21",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Pratiquei pintura em aquarela por 20 minutos."
+  },
+  {
+   "id": "xp204",
+   "date": "2026-06-10",
+   "tags": [
+    "lazer"
+   ],
+   "text": "Fui a um café de jogos de tabuleiro."
+  },
+  {
+   "id": "xp205",
+   "date": "2026-03-11",
+   "tags": [
+    "leitura"
+   ],
+   "text": "Terminei de ler um livro de história do Brasil no sofá."
+  },
+  {
+   "id": "xp206",
+   "date": "2025-11-06",
+   "tags": [
+    "social"
+   ],
+   "text": "Almoço de aniversário de um colega, em casa às dez."
+  },
+  {
+   "id": "xp207",
+   "date": "2026-10-29",
+   "tags": [
+    "tarefas"
+   ],
+   "text": "Pendências: devolvi livros na biblioteca no caminho de casa."
+  },
+  {
+   "id": "xp208",
+   "date": "2025-06-13",
+   "tags": [
+    "tecnologia"
+   ],
+   "text": "Atualizei o notebook, demorou mais do que o esperado."
+  },
+  {
+   "id": "xp209",
+   "date": "2025-06-09",
+   "tags": [
+    "trabalho"
+   ],
+   "text": "Trabalho: reunião longa por vídeo com o time de design antes do feriado."
+  },
+  {
+   "id": "xp210",
+   "date": "2025-09-18",
+   "tags": [
+    "casa"
+   ],
+   "text": "Passei a manhã organizando papéis antigos ouvindo rádio."
+  },
+  {
+   "id": "xp211",
+   "date": "2025-12-10",
+   "tags": [
+    "clima"
+   ],
+   "text": "Dia de neblina, fiquei em casa e organizei fotos."
+  },
+  {
+   "id": "xp212",
+   "date": "2025-11-05",
+   "tags": [
+    "cozinha"
+   ],
+   "text": "Cozinhei moqueca de peixe para o almoço e congelei o resto."
+  },
+  {
+   "id": "xp213",
+   "date": "2025-06-11",
+   "tags": [
+    "esporte"
+   ],
+   "text": "Joguei basquete no clube."
+  },
+  {
+   "id": "xp214",
+   "date": "2026-08-18",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Pratiquei desenho de retratos por 30 minutos."
+  },
+  {
+   "id": "xp215",
+   "date": "2026-08-20",
+   "tags": [
+    "lazer"
+   ],
+   "text": "Fui à feira livre no sábado."
+  },
+  {
+   "id": "xp216",
+   "date": "2026-03-09",
+   "tags": [
+    "leitura"
+   ],
+   "text": "Terminei de ler um livro de receitas da biblioteca numa tarde."
+  },
+  {
+   "id": "xp217",
+   "date": "2026-09-20",
+   "tags": [
+    "social"
+   ],
+   "text": "Noite de perguntas no bar."
+  },
+  {
+   "id": "xp218",
+   "date": "2025-12-27",
+   "tags": [
+    "tarefas"
+   ],
+   "text": "Pendências: devolvi livros na biblioteca."
+  },
+  {
+   "id": "xp219",
+   "date": "2026-01-20",
+   "tags": [
+    "tecnologia"
+   ],
+   "text": "Troquei a tela do celular, demorou mais do que o esperado."
+  },
+  {
+   "id": "xp220",
+   "date": "2026-02-02",
+   "tags": [
+    "trabalho"
+   ],
+   "text": "Trabalho: o escritório mudou para o terceiro andar com a filial."
+  },
+  {
+   "id": "xp221",
+   "date": "2026-07-15",
+   "tags": [
+    "casa"
+   ],
+   "text": "Passei a manhã consertando a torneira que pingava ouvindo rádio."
+  },
+  {
+   "id": "xp222",
+   "date": "2025-12-28",
+   "tags": [
+    "clima"
+   ],
+   "text": "Dia nublado, fiquei em casa e arrumei o guarda-roupa."
+  },
+  {
+   "id": "xp223",
+   "date": "2026-08-26",
+   "tags": [
+    "cozinha"
+   ],
+   "text": "Cozinhei bolo de cenoura para o almoço."
+  },
+  {
+   "id": "xp224",
+   "date": "2026-06-19",
+   "tags": [
+    "esporte"
+   ],
+   "text": "Joguei pingue-pongue no clube."
+  },
+  {
+   "id": "xp225",
+   "date": "2026-10-27",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Pratiquei inglês num aplicativo por 15 minutos depois do café."
+  },
+  {
+   "id": "xp226",
+   "date": "2025-01-30",
+   "tags": [
+    "lazer"
+   ],
+   "text": "Fui à biblioteca pública no sábado."
+  },
+  {
+   "id": "xp227",
+   "date": "2025-03-23",
+   "tags": [
+    "leitura"
+   ],
+   "text": "Terminei de ler um romance de ficção científica no sofá."
+  },
+  {
+   "id": "xp228",
+   "date": "2025-02-03",
+   "tags": [
+    "social"
+   ],
+   "text": "Assisti à final do campeonato com amigos."
+  },
+  {
+   "id": "xp229",
+   "date": "2025-10-10",
+   "tags": [
+    "tarefas"
+   ],
+   "text": "Pendências: fui ao banco ver a poupança de manhã."
+  },
+  {
+   "id": "xp230",
+   "date": "2025-04-21",
+   "tags": [
+    "tecnologia"
+   ],
+   "text": "Passei os arquivos para o computador novo, demorou mais do que o esperado."
+  },
+  {
+   "id": "xp231",
+   "date": "2025-06-17",
+   "tags": [
+    "trabalho"
+   ],
+   "text": "Trabalho: entrevistei dois candidatos com a filial."
+  },
+  {
+   "id": "xp232",
+   "date": "2026-10-06",
+   "tags": [
+    "casa"
+   ],
+   "text": "Passei a manhã montando uma estante pequena ouvindo rádio."
+  },
+  {
+   "id": "xp233",
+   "date": "2025-06-17",
+   "tags": [
+    "clima"
+   ],
+   "text": "Dia chuvoso, fiquei em casa e assisti a um documentário."
+  },
+  {
+   "id": "xp234",
+   "date": "2026-07-15",
+   "tags": [
+    "cozinha"
+   ],
+   "text": "Cozinhei risoto de cogumelos para o almoço e congelei o resto."
+  },
+  {
+   "id": "xp235",
+   "date": "2026-01-24",
+   "tags": [
+    "esporte"
+   ],
+   "text": "Joguei basquete com colegas."
+  },
+  {
+   "id": "xp236",
+   "date": "2025-08-31",
+   "tags": [
+    "hobby"
+   ],
+   "text": "Pratiquei violão por 25 minutos com um tutorial."
+  },
+  {
+   "id": "xp237",
+   "date": "2026-07-18",
+   "tags": [
+    "lazer"
+   ],
+   "text": "Fui a um show de jazz à noite."
+  },
+  {
+   "id": "xp238",
+   "date": "2026-01-28",
+   "tags": [
+    "leitura"
+   ],
+   "text": "Terminei de ler um romance policial numa tarde."
+  },
+  {
+   "id": "xp239",
+   "date": "2026-05-19",
+   "tags": [
+    "social"
+   ],
+   "text": "Karaokê com a equipe."
+  },
+  {
+   "id": "xp240",
+   "date": "2025-06-22",
+   "tags": [
+    "tarefas"
+   ],
+   "text": "Pendências: busquei roupas na lavanderia no caminho de casa."
+  }
+ ],
+ "questions": [
+  {
+   "id": "q01",
+   "lang": "en",
+   "text": "When did I feel tired after running?",
+   "relevant": [
+    "n01"
+   ]
+  },
+  {
+   "id": "q02",
+   "lang": "pt",
+   "text": "Quando dormi mal e acordei com calor?",
+   "relevant": [
+    "n02"
+   ]
+  },
+  {
+   "id": "q03",
+   "lang": "en",
+   "text": "Did I write about a headache after skipping a meal?",
+   "relevant": [
+    "n03"
+   ]
+  },
+  {
+   "id": "q04",
+   "lang": "pt",
+   "text": "Anotei dor no joelho depois do treino?",
+   "relevant": [
+    "n04",
+    "d_physio"
+   ]
+  },
+  {
+   "id": "q05",
+   "lang": "en",
+   "text": "What happened with my back after the standing desk?",
+   "relevant": [
+    "n05"
+   ]
+  },
+  {
+   "id": "q06",
+   "lang": "pt",
+   "text": "Tive tontura ao levantar da cama?",
+   "relevant": [
+    "n06"
+   ]
+  },
+  {
+   "id": "q07",
+   "lang": "en",
+   "text": "What did I note about the clinic calling about ferritin?",
+   "relevant": [
+    "n07"
+   ]
+  },
+  {
+   "id": "q08",
+   "lang": "pt",
+   "text": "Quando comecei a caminhar depois do jantar?",
+   "relevant": [
+    "n08"
+   ]
+  },
+  {
+   "id": "q09",
+   "lang": "en",
+   "text": "Notes about sneezing and itchy eyes",
+   "relevant": [
+    "n09"
+   ]
+  },
+  {
+   "id": "q10",
+   "lang": "pt",
+   "text": "O que a nutricionista recomendou?",
+   "relevant": [
+    "n10"
+   ]
+  },
+  {
+   "id": "q11",
+   "lang": "en",
+   "text": "Shoulder stiffness after swimming",
+   "relevant": [
+    "n11"
+   ]
+  },
+  {
+   "id": "q12",
+   "lang": "pt",
+   "text": "Anotações sobre estresse no trabalho",
+   "relevant": [
+    "n12"
+   ]
+  },
+  {
+   "id": "q13",
+   "lang": "en",
+   "text": "What happened at the dentist?",
+   "relevant": [
+    "n13"
+   ]
+  },
+  {
+   "id": "q14",
+   "lang": "pt",
+   "text": "Tive cãibra à noite?",
+   "relevant": [
+    "n14"
+   ]
+  },
+  {
+   "id": "q15",
+   "lang": "en",
+   "text": "How much water did I drink before the bike ride in the heat?",
+   "relevant": [
+    "n15"
+   ]
+  },
+  {
+   "id": "q16",
+   "lang": "pt",
+   "text": "Quando fiquei resfriado com dor de garganta?",
+   "relevant": [
+    "n16"
+   ]
+  },
+  {
+   "id": "q17",
+   "lang": "en",
+   "text": "Swollen ankles after a flight",
+   "relevant": [
+    "n17"
+   ]
+  },
+  {
+   "id": "q18",
+   "lang": "pt",
+   "text": "Quando voltei a meditar?",
+   "relevant": [
+    "n18"
+   ]
+  },
+  {
+   "id": "q19",
+   "lang": "en",
+   "text": "Was I fasting before the ultrasound appointment?",
+   "relevant": [
+    "n19"
+   ]
+  },
+  {
+   "id": "q20",
+   "lang": "pt",
+   "text": "O que fiz para a pele seca das mãos?",
+   "relevant": [
+    "n20",
+    "d_derm"
+   ]
+  },
+  {
+   "id": "q21",
+   "lang": "en",
+   "text": "Trouble finding a vein at the blood test",
+   "relevant": [
+    "n21"
+   ]
+  },
+  {
+   "id": "q22",
+   "lang": "pt",
+   "text": "Qual foi meu tempo na corrida de 10 km?",
+   "relevant": [
+    "n22"
+   ]
+  },
+  {
+   "id": "q23",
+   "lang": "en",
+   "text": "Heart racing after coffee",
+   "relevant": [
+    "n23"
+   ]
+  },
+  {
+   "id": "q24",
+   "lang": "pt",
+   "text": "Insônia por usar o celular até tarde",
+   "relevant": [
+    "n24"
+   ]
+  },
+  {
+   "id": "q25",
+   "lang": "en",
+   "text": "Back pain after moving furniture",
+   "relevant": [
+    "n25"
+   ]
+  },
+  {
+   "id": "q26",
+   "lang": "pt",
+   "text": "Olhos cansados depois do computador",
+   "relevant": [
+    "n26"
+   ]
+  },
+  {
+   "id": "q27",
+   "lang": "en",
+   "text": "When did I start the yoga class?",
+   "relevant": [
+    "n27"
+   ]
+  },
+  {
+   "id": "q28",
+   "lang": "pt",
+   "text": "Azia depois do jantar",
+   "relevant": [
+    "n28"
+   ]
+  },
+  {
+   "id": "q29",
+   "lang": "en",
+   "text": "What did the abdominal ultrasound say about the liver?",
+   "relevant": [
+    "imaging_report"
+   ]
+  },
+  {
+   "id": "q30",
+   "lang": "pt",
+   "text": "O ultrassom mostrou cálculos na vesícula?",
+   "relevant": [
+    "imaging_report"
+   ]
+  },
+  {
+   "id": "q31",
+   "lang": "en",
+   "text": "What did the ultrasound say about the kidneys?",
+   "relevant": [
+    "imaging_report"
+   ]
+  },
+  {
+   "id": "q32",
+   "lang": "pt",
+   "text": "O que diz a receita sobre a farmácia?",
+   "relevant": [
+    "prescription"
+   ]
+  },
+  {
+   "id": "q33",
+   "lang": "en",
+   "text": "General guidance written on the prescription about hydration",
+   "relevant": [
+    "prescription"
+   ]
+  },
+  {
+   "id": "q34",
+   "lang": "pt",
+   "text": "Comentário sobre a amostra processada em equipamento automatizado",
+   "relevant": [
+    "lab_typed_header18"
+   ]
+  },
+  {
+   "id": "q35",
+   "lang": "en",
+   "text": "Was the blood sample collected while fasting?",
+   "relevant": [
+    "lab_typed_header18"
+   ]
+  },
+  {
+   "id": "q36",
+   "lang": "pt",
+   "text": "Comentário técnico sobre calibração diária",
+   "relevant": [
+    "lab_single_header20"
+   ]
+  },
+  {
+   "id": "q37",
+   "lang": "en",
+   "text": "Note saying the ferritin result was checked in a second measurement",
+   "relevant": [
+    "lab_single_header20"
+   ]
+  },
+  {
+   "id": "q38",
+   "lang": "pt",
+   "text": "Observação sobre variação analítica",
+   "relevant": [
+    "lab_ocr_header16"
+   ]
+  },
+  {
+   "id": "q39",
+   "lang": "en",
+   "text": "Was the test run on calibrated equipment?",
+   "relevant": [
+    "lab_ocr_header16",
+    "lab_single_header20"
+   ]
+  },
+  {
+   "id": "q40",
+   "lang": "pt",
+   "text": "Avaliação da fisioterapia do joelho",
+   "relevant": [
+    "d_physio",
+    "n04"
+   ]
+  },
+  {
+   "id": "q41",
+   "lang": "en",
+   "text": "Physiotherapy exercises recommended for the knee",
+   "relevant": [
+    "d_physio"
+   ]
+  },
+  {
+   "id": "q42",
+   "lang": "pt",
+   "text": "O que o dermatologista orientou sobre a dermatite nas mãos?",
+   "relevant": [
+    "d_derm",
+    "n20"
+   ]
+  },
+  {
+   "id": "q43",
+   "lang": "en",
+   "text": "What did the ECG show about the heart rhythm?",
+   "relevant": [
+    "d_ecg"
+   ]
+  },
+  {
+   "id": "q44",
+   "lang": "pt",
+   "text": "Resultado do eletrocardiograma",
+   "relevant": [
+    "d_ecg"
+   ]
+  },
+  {
+   "id": "q45",
+   "lang": "en",
+   "text": "Ankle sprain emergency visit",
+   "relevant": [
+    "d_er"
+   ]
+  },
+  {
+   "id": "q46",
+   "lang": "pt",
+   "text": "Entorse no tornozelo, o que foi orientado?",
+   "relevant": [
+    "d_er"
+   ]
+  },
+  {
+   "id": "q47",
+   "lang": "en",
+   "text": "Notes about sleep problems",
+   "relevant": [
+    "n02",
+    "n24"
+   ]
+  },
+  {
+   "id": "q48",
+   "lang": "pt",
+   "text": "Quando senti dor nas costas?",
+   "relevant": [
+    "n05",
+    "n25"
+   ]
+  },
+  {
+   "id": "q49",
+   "lang": "en",
+   "text": "Notes from blood test and lab visits",
+   "relevant": [
+    "n07",
+    "n21"
+   ]
+  },
+  {
+   "id": "q50",
+   "lang": "pt",
+   "text": "Anotações sobre corrida e caminhada",
+   "relevant": [
+    "n01",
+    "n08",
+    "n22"
+   ]
+  },
+  {
+   "id": "q51",
+   "lang": "en",
+   "text": "Notes about my cat's vaccination",
+   "relevant": []
+  },
+  {
+   "id": "q52",
+   "lang": "pt",
+   "text": "Quando viajei para o Japão?",
+   "relevant": []
+  },
+  {
+   "id": "q53",
+   "lang": "en",
+   "text": "Did I record a broken wrist?",
+   "relevant": []
+  },
+  {
+   "id": "q54",
+   "lang": "pt",
+   "text": "Anotei algo sobre crise de asma?",
+   "relevant": []
+  },
+  {
+   "id": "q55",
+   "lang": "en",
+   "text": "What did the MRI of the brain show?",
+   "relevant": []
+  },
+  {
+   "id": "q56",
+   "lang": "pt",
+   "text": "Resultado da colonoscopia",
+   "relevant": []
+  },
+  {
+   "id": "q57",
+   "lang": "en",
+   "text": "Did I write about a migraine with visual aura?",
+   "relevant": []
+  },
+  {
+   "id": "q58",
+   "lang": "pt",
+   "text": "Quando tomei a vacina da gripe?",
+   "relevant": []
+  },
+  {
+   "id": "q59",
+   "lang": "en",
+   "text": "Notes about gardening on weekends",
+   "relevant": []
+  },
+  {
+   "id": "q60",
+   "lang": "pt",
+   "text": "O que anotei sobre o casamento da minha irmã?",
+   "relevant": []
+  },
+  {
+   "id": "q61",
+   "lang": "en",
+   "text": "When did I get a tetanus shot?",
+   "relevant": []
+  },
+  {
+   "id": "q62",
+   "lang": "en",
+   "text": "Did I note a nosebleed?",
+   "relevant": []
+  },
+  {
+   "id": "q63",
+   "lang": "en",
+   "text": "Notes about my hearing test",
+   "relevant": []
+  },
+  {
+   "id": "q64",
+   "lang": "en",
+   "text": "Did I write about a sunburn at the beach?",
+   "relevant": []
+  },
+  {
+   "id": "q65",
+   "lang": "en",
+   "text": "When did I donate blood?",
+   "relevant": []
+  },
+  {
+   "id": "q66",
+   "lang": "en",
+   "text": "Did I write about losing my voice?",
+   "relevant": []
+  },
+  {
+   "id": "q67",
+   "lang": "en",
+   "text": "Notes about a fever after a vaccine",
+   "relevant": []
+  },
+  {
+   "id": "q68",
+   "lang": "en",
+   "text": "What did the eye doctor say about new glasses?",
+   "relevant": []
+  },
+  {
+   "id": "q69",
+   "lang": "en",
+   "text": "Did I mention a rash after a hike?",
+   "relevant": []
+  },
+  {
+   "id": "q70",
+   "lang": "en",
+   "text": "Notes about food poisoning",
+   "relevant": []
+  },
+  {
+   "id": "q71",
+   "lang": "en",
+   "text": "When were my stitches removed?",
+   "relevant": []
+  },
+  {
+   "id": "q72",
+   "lang": "en",
+   "text": "Did I log anything about hiccups?",
+   "relevant": []
+  },
+  {
+   "id": "q73",
+   "lang": "pt",
+   "text": "Anotei algo sobre picada de abelha?",
+   "relevant": []
+  },
+  {
+   "id": "q74",
+   "lang": "pt",
+   "text": "Quando tive sangramento no nariz?",
+   "relevant": []
+  },
+  {
+   "id": "q75",
+   "lang": "pt",
+   "text": "O que anotei sobre o exame de audição?",
+   "relevant": []
+  },
+  {
+   "id": "q76",
+   "lang": "pt",
+   "text": "Tive febre depois da vacina?",
+   "relevant": []
+  },
+  {
+   "id": "q77",
+   "lang": "pt",
+   "text": "Anotações sobre intoxicação alimentar",
+   "relevant": []
+  },
+  {
+   "id": "q78",
+   "lang": "pt",
+   "text": "Quando tirei os pontos?",
+   "relevant": []
+  },
+  {
+   "id": "q79",
+   "lang": "pt",
+   "text": "Tive queimadura de sol na praia?",
+   "relevant": []
+  },
+  {
+   "id": "q80",
+   "lang": "pt",
+   "text": "O que o oftalmologista disse sobre os óculos?",
+   "relevant": []
+  },
+  {
+   "id": "q81",
+   "lang": "pt",
+   "text": "Quando doei sangue?",
+   "relevant": []
+  },
+  {
+   "id": "q82",
+   "lang": "pt",
+   "text": "Fiquei rouco ou sem voz?",
+   "relevant": []
+  },
+  {
+   "id": "q83",
+   "lang": "pt",
+   "text": "Anotei algo sobre soluço?",
+   "relevant": []
+  },
+  {
+   "id": "q84",
+   "lang": "pt",
+   "text": "Quando quebrei o dedo do pé?",
+   "relevant": []
+  }
+ ],
+ "frozen": {
+  "floor": 0.81,
+  "rule": "candidate: the highest floor on a 0.01 grid from 0.60 whose recall@5 is at most 0.02 below the unfloored recall@5 (0.78); overridden by the decision below",
+  "model": "Qdrant/multilingual-e5-large-onnx@ac6781cd1cf88b8306a536d7c9d18a5bd57cc14b",
+  "token_counter": "model tokenizer (embedding.load_token_counter)",
+  "chunk_version": "k1",
+  "benchmark_version": 2,
+  "measured": "2026-12-12",
+  "chunks": 519,
+  "questions": 84,
+  "unanswerable_questions": 34,
+  "selection": {
+   "lexical_gate": true,
+   "min_word": 4,
+   "low_margin": 0.03,
+   "low_max": 2,
+   "measured_as": "select_free_text over the floored hits; recall@5 counts the first 5 distinct sources kept"
+  },
+  "recall_at_5_unfloored": 0.9133,
+  "recall_at_5": 0.7833,
+  "recall_at_5_en": 0.66,
+  "recall_at_5_pt": 0.9067,
+  "unanswerable_with_hit": 0.1176,
+  "unanswerable_with_hit_count": "4 of 34",
+  "at_floor_by_selection": {
+   "none": {
+    "recall_at_5": 0.8533,
+    "recall_at_5_en": 0.8,
+    "recall_at_5_pt": 0.9067,
+    "unanswerable_with_hit": 0.6176
+   },
+   "gate": {
+    "recall_at_5": 0.7833,
+    "recall_at_5_en": 0.66,
+    "recall_at_5_pt": 0.9067,
+    "unanswerable_with_hit": 0.1176
+   },
+   "cap": {
+    "recall_at_5": 0.8333,
+    "recall_at_5_en": 0.76,
+    "recall_at_5_pt": 0.9067,
+    "unanswerable_with_hit": 0.6176
+   },
+   "gate_and_cap": {
+    "recall_at_5": 0.7833,
+    "recall_at_5_en": 0.66,
+    "recall_at_5_pt": 0.9067,
+    "unanswerable_with_hit": 0.1176
+   }
+  },
+  "per_turn_by_selection": {
+   "none": {
+    "recall_sent": 0.8533,
+    "unanswerable_with_hit": 0.6176,
+    "unanswerable_items_sent": 125,
+    "answerable_items_sent": 237
+   },
+   "gate": {
+    "recall_sent": 0.7833,
+    "unanswerable_with_hit": 0.1176,
+    "unanswerable_items_sent": 7,
+    "answerable_items_sent": 82
+   },
+   "cap": {
+    "recall_sent": 0.8533,
+    "unanswerable_with_hit": 0.6176,
+    "unanswerable_items_sent": 84,
+    "answerable_items_sent": 213
+   },
+   "gate_and_cap": {
+    "recall_sent": 0.7833,
+    "unanswerable_with_hit": 0.1176,
+    "unanswerable_items_sent": 6,
+    "answerable_items_sent": 79
+   }
+  },
+  "floor_grid_without_selection": {
+   "0.78": [
+    0.9133,
+    0.9706
+   ],
+   "0.81": [
+    0.8533,
+    0.6176
+   ],
+   "0.84": [
+    0.7267,
+    0.2059
+   ],
+   "0.85": [
+    0.63,
+    0.0588
+   ]
+  },
+  "v1": {
+   "recall_at_5_unfloored": 0.9233,
+   "recall_at_5": 0.8533,
+   "unanswerable_with_hit": 0.3,
+   "chunks": 39,
+   "unanswerable_with_hit_count": "3 of 10",
+   "rule_candidate": {
+    "floor": 0.78,
+    "recall_at_5": 0.9133,
+    "unanswerable_with_hit": 0.9
+   }
+  },
+  "decision": "12 Dec 2026: the lead chose minimisation over the 2-point rule. When nothing relevant exists, unrelated owner excerpts reaching OpenRouter matter more than about 6 points of recall@5, so the floor is 0.81 (3 of 10 unanswerable questions return a hit) instead of 0.78 (9 of 10). HS-BATCH-2 F-m10 (lead decision, 12 Dec 2026; ASKME-07d): the floor stays 0.81 and two selection steps follow it, still minimisation over recall. Measured on benchmark v2 (519 chunks, 84 questions, 34 unanswerable) with the pinned model: without them, 21 of 34 unanswerable questions return a hit at 0.81 (the v1 figure of 3 of 10 did not hold on the larger set) and 125 unrelated items would be sent for them. The lexical gate (a) cuts this to 4 of 34 and 7 items, and recall@5 from 0.8533 to 0.7833; the whole loss is in English questions whose relevant notes are Portuguese (cross-language), Portuguese recall is unchanged. The low-score cap (b) does not change whether a hit is returned; per turn it cuts items sent (unanswerable 125 to 84 alone, 7 to 6 with the gate; answerable 82 to 79 with the gate) without lowering recall."
+ }
+}

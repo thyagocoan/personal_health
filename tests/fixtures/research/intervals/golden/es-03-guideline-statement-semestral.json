@@ -1,0 +1,69 @@
+{
+  "fixture": "exam-interval-extraction-golden",
+  "fixture_version": 1,
+  "id": "es-03",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "es",
+  "case": "positive",
+  "tags": [
+    "guideline_statement",
+    "semestral",
+    "condition_population"
+  ],
+  "description": "Guía: control 'semestral' de la creatinina sérica en enfermedad renal crónica.",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-es-03",
+    "kind": "article",
+    "language": "spa",
+    "title": "Synthetic fixture: Guía sintética de seguimiento de la enfermedad renal crónica en atención primaria",
+    "journal": "Revista Sintética de Nefrología",
+    "year": 2024,
+    "indexed_study_types": [
+      "guideline",
+      "journal_article"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Recomendaciones",
+        "text": "Este texto sintético se redactó para pruebas de software. Se aconseja el control semestral de la creatinina sérica en pacientes con enfermedad renal crónica estadio 3."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:creatinine",
+        "label": "Creatinine",
+        "terms": [
+          "serum creatinine",
+          "plasma creatinine",
+          "creatinina"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "mentions": [
+      {
+        "topic_key": "exam:creatinine",
+        "statement_kind": "guideline_or_consensus",
+        "quote": "Se aconseja el control semestral de la creatinina sérica en pacientes con enfermedad renal crónica estadio 3.",
+        "interval_as_printed": "semestral",
+        "every_low": 6,
+        "every_high": null,
+        "unit": "months",
+        "population": "people_with_a_condition",
+        "population_span": "pacientes con enfermedad renal crónica estadio 3"
+      }
+    ],
+    "none_reason": null
+  },
+  "expected_locations": [
+    {
+      "part": "abstract",
+      "part_ordinal": 0,
+      "quote_offset": 58
+    }
+  ]
+}

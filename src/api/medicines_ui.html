@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="x-dns-prefetch-control" content="off">
+    <title>Medicines and supplements | Personal Health</title>
+    <script src="/theme.js"></script>
+    <link rel="stylesheet" href="/health-ui.css">
+    <link rel="stylesheet" href="/medicines.css">
+    <noscript><style>#page-status { display: none; }</style></noscript>
+    <script src="/medicines.js" defer></script>
+  </head>
+  <body class="health-page med-page">
+    <a class="health-skip-link" href="#medicines-content">Skip to content</a>
+    <div class="health-workspace">
+      <aside class="health-sidebar">
+        <div class="health-sidebar-top">
+          <a class="health-wordmark" href="/">Personal Health</a>
+          <button type="button" class="health-menu-toggle" aria-expanded="false" aria-controls="health-nav-panel" hidden>Menu</button>
+        </div>
+        <div class="health-nav-panel" id="health-nav-panel">
+          <nav class="health-category-links" aria-label="Health sections">
+            <a href="/#overview">Overview</a>
+            <a href="/health">Health stats</a>
+            <a href="/#cardiovascular">Cardiovascular</a>
+            <a href="/panels">Blood panels</a>
+            <a href="/#training">Training</a>
+            <a href="/#sleep">Sleep</a>
+            <a href="/#body-composition">Body composition</a>
+            <a href="/nutrition">Nutrition</a>
+            <a href="/records">Medical records</a>
+            <a href="/timeline">Timeline</a>
+            <a href="/medicines" aria-current="page">Medicines</a>
+            <a href="/research">Research</a>
+            <a href="/askme">Ask me</a>
+            <a href="/#data-sources">Data sources</a>
+            <a href="/profile">Profile</a>
+            <a href="/system">System</a>
+          </nav>
+          <div class="health-theme-switch" role="group" aria-labelledby="health-theme-label" aria-describedby="health-theme-note" hidden>
+            <span class="health-theme-label" id="health-theme-label">Appearance</span>
+            <span class="visually-hidden" id="health-theme-note">Auto follows the Windows light or dark setting.</span>
+            <div class="health-theme-options">
+              <button type="button" class="health-theme-option" data-theme-choice="auto" aria-pressed="false">Auto</button>
+              <button type="button" class="health-theme-option" data-theme-choice="light" aria-pressed="false">Light</button>
+              <button type="button" class="health-theme-option" data-theme-choice="dark" aria-pressed="false">Dark</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+      <main class="health-content" id="medicines-content" tabindex="-1">
+        <div class="intro med-intro">
+          <div class="med-head">
+            <h1 class="health-page-heading" id="page-title" tabindex="-1">Medicines and supplements</h1>
+            <div class="med-head-actions">
+              <button type="button" class="primary" id="add-medicine" disabled>Add</button>
+              <a class="med-link-button" id="print-link" href="/medicines/print">Print list</a>
+            </div>
+          </div>
+          <p class="med-notice" id="med-notice">Entered by you. This app does not check, suggest or change amounts or schedules, and does not check interactions. Discuss any change with your clinician.</p>
+          <p class="med-scope">A record only. Nothing here is looked up, checked, compared or worked out from what you enter, and nothing is imported from Apple Health Medications.</p>
+        </div>
+
+        <noscript><p class="health-card">Turn on JavaScript in your browser to see and edit your list.</p></noscript>
+        <p class="feedback" id="page-status" role="status">Loading your list…</p>
+        <p class="feedback error" id="page-error" role="alert" data-storage-line></p>
+        <button type="button" id="page-retry" hidden>Try again</button>
+
+        <p class="health-card med-empty" id="med-empty" hidden>No medicines or supplements entered yet. Choose Add to enter one as written on its prescription or label.</p>
+        <div class="med-groups" id="med-groups"></div>
+      </main>
+    </div>
+
+    <dialog class="med-dialog" id="editor" aria-labelledby="editor-title">
+      <form class="med-form" id="editor-form" novalidate>
+        <h2 id="editor-title" tabindex="-1">Add a medicine or supplement</h2>
+        <p class="hint">Copy each part as written on your prescription. Fields marked optional can stay empty.</p>
+        <p class="feedback error" id="editor-error" role="alert"></p>
+        <button type="button" id="editor-reload" hidden>Reload list</button>
+
+        <fieldset class="med-seg-field" id="kind-group" aria-describedby="kind-field-error">
+          <legend>Kind</legend>
+          <div class="med-seg med-seg-two">
+            <label><input type="radio" name="kind" value="medicine"><span>Medicine</span></label>
+            <label><input type="radio" name="kind" value="supplement"><span>Supplement</span></label>
+          </div>
+        </fieldset>
+        <div class="field med-seg-fallback">
+          <label for="kind-select">Kind</label>
+          <select id="kind-select" aria-describedby="kind-field-error">
+            <option value="">Choose a kind</option>
+            <option value="medicine">Medicine</option>
+            <option value="supplement">Supplement</option>
+          </select>
+        </div>
+        <p class="field-error" id="kind-field-error"></p>
+
+        <div class="field">
+          <label for="med-name">Name</label>
+          <input id="med-name" name="name" type="text" maxlength="120" autocomplete="off" spellcheck="false" aria-describedby="name-field-error" required>
+          <p class="field-error" id="name-field-error"></p>
+        </div>
+
+        <fieldset class="med-seg-field" id="form-group" aria-describedby="form-field-error">
+          <legend>Form</legend>
+          <div class="med-seg med-seg-many">
+            <label><input type="radio" name="form" value="tablet"><span>Tablet</span></label>
+            <label><input type="radio" name="form" value="capsule"><span>Capsule</span></label>
+            <label><input type="radio" name="form" value="liquid"><span>Liquid</span></label>
+            <label><input type="radio" name="form" value="injection"><span>Injection</span></label>
+            <label><input type="radio" name="form" value="topical"><span>Topical</span></label>
+            <label><input type="radio" name="form" value="patch"><span>Patch</span></label>
+            <label><input type="radio" name="form" value="inhaler"><span>Inhaler</span></label>
+            <label><input type="radio" name="form" value="drops"><span>Drops</span></label>
+            <label><input type="radio" name="form" value="powder"><span>Powder</span></label>
+            <label><input type="radio" name="form" value="other"><span>Other form</span></label>
+          </div>
+        </fieldset>
+        <div class="field med-seg-fallback">
+          <label for="form-select">Form</label>
+          <select id="form-select" aria-describedby="form-field-error">
+            <option value="">Choose a form</option>
+            <option value="tablet">Tablet</option>
+            <option value="capsule">Capsule</option>
+            <option value="liquid">Liquid</option>
+            <option value="injection">Injection</option>
+            <option value="topical">Topical</option>
+            <option value="patch">Patch</option>
+            <option value="inhaler">Inhaler</option>
+            <option value="drops">Drops</option>
+            <option value="powder">Powder</option>
+            <option value="other">Other form</option>
+          </select>
+        </div>
+        <p class="field-error" id="form-field-error"></p>
+
+        <div class="fields">
+          <div class="field wide">
+            <label for="med-amount">Amount (as entered) <span class="med-optional">optional</span></label>
+            <input id="med-amount" name="amount_text" type="text" maxlength="200" autocomplete="off" spellcheck="false" aria-describedby="amount-hint amount-field-error">
+            <p class="hint" id="amount-hint">Copy from your prescription</p>
+            <p class="field-error" id="amount-field-error"></p>
+          </div>
+          <div class="field wide">
+            <label for="med-schedule">Schedule (as entered) <span class="med-optional">optional</span></label>
+            <input id="med-schedule" name="schedule_text" type="text" maxlength="200" autocomplete="off" spellcheck="false" aria-describedby="schedule-hint schedule-field-error">
+            <p class="hint" id="schedule-hint">Copy from your prescription</p>
+            <p class="field-error" id="schedule-field-error"></p>
+          </div>
+          <div class="field">
+            <label for="med-start">Start date <span class="med-optional">optional</span></label>
+            <input id="med-start" name="start_date" type="date" min="1900-01-01" aria-describedby="start-field-error">
+            <p class="field-error" id="start-field-error"></p>
+          </div>
+          <div class="field">
+            <label for="med-stop">Stop date <span class="med-optional">optional</span></label>
+            <input id="med-stop" name="stop_date" type="date" min="1900-01-01" aria-describedby="stop-field-error">
+            <p class="field-error" id="stop-field-error"></p>
+          </div>
+          <div class="field wide">
+            <label for="med-notes">Notes <span class="med-optional">optional</span></label>
+            <textarea id="med-notes" name="notes" rows="3" maxlength="2000" aria-describedby="notes-field-error"></textarea>
+            <p class="field-error" id="notes-field-error"></p>
+          </div>
+        </div>
+
+        <div class="med-dialog-actions">
+          <button type="submit" id="editor-save">Save</button>
+          <button type="button" id="editor-cancel">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="med-dialog" id="dose-editor" aria-labelledby="dose-title">
+      <form class="med-form" id="dose-form" novalidate>
+        <h2 id="dose-title" tabindex="-1">Log a dose</h2>
+        <p class="hint" id="dose-for"></p>
+        <p class="feedback error" id="dose-error" role="alert"></p>
+        <button type="button" id="dose-reload" hidden>Reload list</button>
+        <div class="fields">
+          <div class="field">
+            <label for="dose-date">Date taken</label>
+            <input id="dose-date" name="taken_on" type="date" min="1900-01-01" aria-describedby="dose-date-field-error" required>
+            <button type="button" class="med-inline-button" id="dose-today">Use today’s date</button>
+            <p class="field-error" id="dose-date-field-error"></p>
+          </div>
+          <div class="field">
+            <label for="dose-time">Time <span class="med-optional">optional</span></label>
+            <input id="dose-time" name="time" type="time" aria-describedby="dose-time-field-error">
+            <p class="field-error" id="dose-time-field-error"></p>
+          </div>
+          <div class="field wide">
+            <label for="dose-amount">Amount (as entered) <span class="med-optional">optional</span></label>
+            <input id="dose-amount" name="amount_text" type="text" maxlength="200" autocomplete="off" spellcheck="false" aria-describedby="dose-amount-hint dose-amount-field-error">
+            <p class="hint" id="dose-amount-hint">Starts empty. Copy listed amount copies the amount you entered for this item, unchanged.</p>
+            <button type="button" class="med-inline-button" id="dose-copy">Copy listed amount</button>
+            <p class="field-error" id="dose-amount-field-error"></p>
+          </div>
+          <div class="field wide">
+            <label for="dose-note">Note <span class="med-optional">optional</span></label>
+            <textarea id="dose-note" name="note" rows="2" maxlength="500" aria-describedby="dose-note-field-error"></textarea>
+            <p class="field-error" id="dose-note-field-error"></p>
+          </div>
+        </div>
+        <div class="med-dialog-actions">
+          <button type="submit" id="dose-save">Save dose</button>
+          <button type="button" id="dose-cancel">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="med-dialog med-confirm" id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-detail">
+      <div class="med-form">
+        <h2 id="confirm-title" tabindex="-1">Delete</h2>
+        <p id="confirm-detail"></p>
+        <p class="feedback error" id="confirm-error" role="alert"></p>
+        <div class="med-dialog-actions">
+          <button type="button" class="danger" id="confirm-delete">Delete</button>
+          <button type="button" id="confirm-cancel">Cancel</button>
+        </div>
+      </div>
+    </dialog>
+  </body>
+</html>

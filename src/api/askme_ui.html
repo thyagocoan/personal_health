@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="x-dns-prefetch-control" content="off">
+    <title>Ask me | Personal Health</title>
+    <script src="/theme.js"></script>
+    <link rel="stylesheet" href="/health-ui.css">
+    <link rel="stylesheet" href="/askme.css">
+    <noscript><style>#page-status { display: none; }</style></noscript>
+    <script src="/askme.js" defer></script>
+  </head>
+  <body class="health-page askme-page">
+    <a class="health-skip-link" href="#askme-content">Skip to content</a>
+    <div class="health-workspace">
+      <aside class="health-sidebar">
+        <div class="health-sidebar-top">
+          <a class="health-wordmark" href="/">Personal Health</a>
+          <button type="button" class="health-menu-toggle" aria-expanded="false" aria-controls="health-nav-panel" hidden>Menu</button>
+        </div>
+        <div class="health-nav-panel" id="health-nav-panel">
+          <nav class="health-category-links" aria-label="Health sections">
+            <a href="/#overview">Overview</a>
+            <a href="/health">Health stats</a>
+            <a href="/#cardiovascular">Cardiovascular</a>
+            <a href="/panels">Blood panels</a>
+            <a href="/#training">Training</a>
+            <a href="/#sleep">Sleep</a>
+            <a href="/#body-composition">Body composition</a>
+            <a href="/nutrition">Nutrition</a>
+            <a href="/records">Medical records</a>
+            <a href="/timeline">Timeline</a>
+            <a href="/medicines">Medicines</a>
+            <a href="/research">Research</a>
+            <a href="/askme" aria-current="page">Ask me</a>
+            <a href="/#data-sources">Data sources</a>
+            <a href="/profile">Profile</a>
+            <a href="/system">System</a>
+          </nav>
+          <div class="health-theme-switch" role="group" aria-labelledby="health-theme-label" aria-describedby="health-theme-note" hidden>
+            <span class="health-theme-label" id="health-theme-label">Appearance</span>
+            <span class="visually-hidden" id="health-theme-note">Auto follows the Windows light or dark setting.</span>
+            <div class="health-theme-options">
+              <button type="button" class="health-theme-option" data-theme-choice="auto" aria-pressed="false">Auto</button>
+              <button type="button" class="health-theme-option" data-theme-choice="light" aria-pressed="false">Light</button>
+              <button type="button" class="health-theme-option" data-theme-choice="dark" aria-pressed="false">Dark</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+      <main class="health-content" id="askme-content" tabindex="-1">
+        <div class="intro">
+          <h1 class="health-page-heading" id="page-title" tabindex="-1">Ask me</h1>
+          <p>Your saved conversations about the research library and, when you choose, your own records.</p>
+        </div>
+
+        <aside class="askme-notice" aria-label="About Ask me">
+          <p id="page-notice">Ask me answers from the research library on this PC and, when you turn it on for a conversation, from your own records. Answers are written by AI, are not checked by a person and are not advice. It does not diagnose, suggest medicine or dose changes, or say when a test is due.</p>
+        </aside>
+
+        <noscript><p class="health-card">Turn on JavaScript in your browser to use Ask me.</p></noscript>
+        <p class="feedback" id="page-status" role="status">Loading Ask me…</p>
+        <p class="feedback error" id="page-error" role="alert"></p>
+        <button type="button" id="page-retry" hidden>Try again</button>
+
+        <div class="askme-banners" id="banners"></div>
+
+        <div class="askme-layout" id="layout" data-list="closed" hidden>
+          <button type="button" class="askme-list-toggle" id="list-toggle" aria-expanded="false" aria-controls="list-panel">Conversations</button>
+
+          <section class="health-card askme-list" id="list-panel" aria-labelledby="list-title">
+            <h2 id="list-title" tabindex="-1">Conversations</h2>
+            <button type="button" class="primary askme-new" id="new-conversation">New conversation</button>
+            <p class="feedback" id="list-status" role="status"></p>
+            <p class="feedback error" id="list-error" role="alert"></p>
+            <button type="button" id="list-retry" hidden>Try loading the list again</button>
+            <p class="empty" id="list-empty" hidden>No saved conversations yet.</p>
+            <ul class="conversation-list" id="conversation-list" aria-labelledby="list-title"></ul>
+            <button type="button" class="quiet" id="list-more" hidden>Show older conversations</button>
+            <button type="button" class="quiet askme-delete-all" id="delete-all">Delete all…</button>
+          </section>
+
+          <section class="health-card askme-thread" id="thread" aria-labelledby="conversation-title">
+            <div class="conversation-head">
+              <h2 id="conversation-title" tabindex="-1">New conversation</h2>
+              <p class="hint" id="conversation-meta"></p>
+              <div class="actions" id="conversation-actions" hidden>
+                <button type="button" class="quiet" id="rename">Rename</button>
+                <button type="button" class="quiet" id="delete-one">Delete…</button>
+              </div>
+              <form class="rename-form" id="rename-form" novalidate hidden>
+                <div class="field">
+                  <label for="rename-input">Conversation name</label>
+                  <input id="rename-input" type="text" maxlength="120" autocomplete="off" spellcheck="false" aria-describedby="rename-error">
+                  <p class="field-error" id="rename-error"></p>
+                </div>
+                <div class="actions">
+                  <button type="submit" id="rename-save">Save name</button>
+                  <button type="button" class="quiet" id="rename-cancel">Cancel</button>
+                </div>
+              </form>
+            </div>
+
+            <p class="feedback" id="conversation-status" role="status"></p>
+            <p class="feedback error" id="conversation-error" role="alert"></p>
+            <button type="button" id="conversation-retry" hidden>Try opening it again</button>
+            <div class="unreadable" id="unreadable" hidden>
+              <p>This conversation could not be read on this PC. It can still be deleted.</p>
+            </div>
+
+            <section class="conversation-settings" id="settings" aria-labelledby="settings-title" hidden>
+              <h3 id="settings-title" class="visually-hidden">Settings for this conversation</h3>
+              <div class="switch-row">
+                <button type="button" class="switch" id="own-data" aria-pressed="false" aria-describedby="own-data-state own-data-note">Use my health data</button>
+                <span class="switch-state" id="own-data-state">Off</span>
+              </div>
+              <p class="hint" id="own-data-note"></p>
+              <div class="actions" id="owner-data-actions" hidden>
+                <button type="button" class="quiet" id="allow-owner-data" hidden>Allow Ask me to use your health data…</button>
+                <button type="button" class="quiet" id="resume-sharing" hidden>Resume sharing…</button>
+              </div>
+              <fieldset class="categories" id="categories" hidden>
+                <legend>Data this conversation may use</legend>
+                <div class="category-ticks" id="category-ticks"></div>
+                <p class="field-error" id="categories-error"></p>
+              </fieldset>
+              <div class="ticks">
+                <label class="tick" id="age-sex-row" hidden><input type="checkbox" id="age-sex"> Include age and sex</label>
+                <label class="tick"><input type="checkbox" id="preview-each"> Show what will be sent before each question</label>
+              </div>
+              <p class="hint" id="index-note" hidden></p>
+              <p class="feedback" id="settings-status" role="status"></p>
+              <p class="feedback error" id="settings-error" role="alert"></p>
+            </section>
+
+            <p class="empty" id="turn-empty">No questions in this conversation yet.</p>
+            <ol class="turn-log" id="turn-log" aria-label="Questions and answers"></ol>
+
+            <div class="composer" id="composer">
+              <div class="own-data-banner" id="own-data-banner" hidden>
+                <p id="own-data-banner-text"></p>
+                <div class="actions">
+                  <button type="button" class="quiet" id="banner-change">Change</button>
+                  <button type="button" class="quiet" id="banner-off">Turn off</button>
+                </div>
+              </div>
+              <p class="calm-note" id="earlier-sent-note" hidden>Earlier questions in this conversation already sent your data; they are not sent again.</p>
+
+              <section class="preview" id="preview" aria-labelledby="preview-title" hidden>
+                <h3 id="preview-title" tabindex="-1">This will be sent to OpenRouter</h3>
+                <p class="feedback" id="preview-status" role="status"></p>
+                <div id="preview-body"></div>
+                <div class="actions">
+                  <button type="button" class="primary" id="preview-send">Send</button>
+                  <button type="button" id="preview-without">Send without my data</button>
+                  <button type="button" class="quiet" id="preview-cancel">Cancel</button>
+                </div>
+              </section>
+
+              <div class="field question-field">
+                <label for="question" id="question-label">Your question</label>
+                <textarea id="question" name="question" rows="3" maxlength="1000" autocomplete="off" spellcheck="true" aria-describedby="question-hint question-error send-block"></textarea>
+                <p class="hint" id="question-hint">Enter sends; Shift+Enter starts a new line. Up to 1,000 characters.</p>
+                <p class="field-error" id="question-error"></p>
+              </div>
+              <ul class="check-list" id="check-list"></ul>
+              <p class="feedback" id="send-block"></p>
+              <div class="actions">
+                <button type="button" class="primary" id="send">Send</button>
+              </div>
+              <p class="spend-line" id="spend-line"></p>
+              <p class="feedback" id="send-status" role="status"></p>
+              <p class="hint" id="progress-note" hidden>These steps are timed on this page. The dashboard reports only the finished answer.</p>
+              <p class="feedback error" id="send-error" role="alert"></p>
+              <button type="button" id="send-reload" hidden>Reload this conversation</button>
+            </div>
+          </section>
+        </div>
+
+        <p class="visually-hidden" id="announce" role="status"></p>
+      </main>
+    </div>
+
+    <dialog class="askme-dialog" id="dialog" aria-labelledby="dialog-title" aria-describedby="dialog-body">
+      <div class="dialog-form">
+        <h2 id="dialog-title" tabindex="-1"></h2>
+        <div class="dialog-body" id="dialog-body"></div>
+        <div class="field" id="dialog-typed-field" hidden>
+          <label for="dialog-typed" id="dialog-typed-label"></label>
+          <input id="dialog-typed" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="dialog-typed-error">
+          <p class="field-error" id="dialog-typed-error" role="alert"></p>
+        </div>
+        <p class="feedback error" id="dialog-error" role="alert"></p>
+        <div class="dialog-actions">
+          <button type="button" id="dialog-confirm"></button>
+          <button type="button" class="quiet" id="dialog-cancel">Cancel</button>
+        </div>
+      </div>
+    </dialog>
+  </body>
+</html>

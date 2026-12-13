@@ -2,33 +2,24 @@
 
 import Image from "next/image"
 import { useEffect, useState } from "react"
+import FileInput from "./file-input"
+import { downloadBlob, encodeBase64 } from "./lib/files"
+import { useAsyncAction } from "./lib/use-async-action"
 
-async function encode(blob) {
-  if (blob.size > 80 * 1024) throw new Error("Choose a synthetic DICOM fixture of 80 KiB or smaller.")
-  const bytes = new Uint8Array(await blob.arrayBuffer())
-  return btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""))
-}
+const maximumBytes = 80 * 1024
 
-export default function ImagingPanel({ token, request }) {
+export default function ImagingPanel({ token, request, signal }) {
   const [file, setFile] = useState(null)
   const [lookup, setLookup] = useState("")
   const [record, setRecord] = useState(null)
   const [imageUrl, setImageUrl] = useState("")
-  const [error, setError] = useState("")
-  const [busy, setBusy] = useState(false)
+  const { pending, busy, notice, error, setNotice, run } = useAsyncAction()
 
   useEffect(() => () => { if (imageUrl) URL.revokeObjectURL(imageUrl) }, [imageUrl])
 
-  async function run(operation) {
-    setBusy(true)
-    setError("")
-    try {
-      await operation()
-    } catch (failure) {
-      setError(failure.message)
-    } finally {
-      setBusy(false)
-    }
+  function encode(blob) {
+    if (blob.size > maximumBytes) throw new Error("Choose a synthetic DICOM fixture of 80 KiB or smaller.")
+    return encodeBase64(blob, () => setFile(null))
   }
 
   async function display(saved) {
@@ -52,9 +43,12 @@ export default function ImagingPanel({ token, request }) {
     event.preventDefault()
     const form = Object.fromEntries(new FormData(event.currentTarget))
     const { data_base64: data, imported, report } = record.payload
-    run(() => save(record.id, record.revision, data, {
-      ...form, source_sha256: imported.source.sha256,
-    }, report))
+    run(async () => {
+      await save(record.id, record.revision, data, {
+        ...form, source_sha256: imported.source.sha256,
+      }, report)
+      setNotice("Imaging review saved.")
+    }, "Saving the imaging review…")
   }
 
   return (
@@ -64,10 +58,13 @@ export default function ImagingPanel({ token, request }) {
         <div className="capture-forms">
           <form onSubmit={(event) => {
             event.preventDefault()
-            run(async () => save(crypto.randomUUID(), 0, await encode(file)))
+            run(async () => {
+              await save(crypto.randomUUID(), 0, await encode(file))
+              setNotice("Imaging file imported. Review it below.")
+            }, "Importing the imaging file…")
           }}>
             <label htmlFor="imaging-file">Synthetic DICOM file</label>
-            <input id="imaging-file" type="file" accept=".dcm,application/dicom" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+            <FileInput id="imaging-file" accept=".dcm,application/dicom" file={file} onFile={setFile} />
             <button type="submit" disabled={!file || busy}>Import DICOM</button>
             <button type="button" disabled={busy} onClick={() => run(async () => {
               const response = await request(token, "/v1/imaging/example")
@@ -75,20 +72,23 @@ export default function ImagingPanel({ token, request }) {
               await save(crypto.randomUUID(), 0, await encode(example), undefined, {
                 synthetic: true, title: "Synthetic visual reference", status: "fixture",
               })
-            })}>Import synthetic imaging example</button>
+              setNotice("Synthetic imaging example imported. Review it below.")
+            }, "Importing the synthetic imaging example…")}>Import synthetic imaging example</button>
           </form>
           <form onSubmit={(event) => {
             event.preventDefault()
             run(async () => {
               const response = await request(token, `/v1/records/imaging/${encodeURIComponent(lookup.trim())}`)
               await display(await response.json())
-            })
+              setNotice("Imaging record opened.")
+            }, "Opening the imaging record…")
           }}>
             <label htmlFor="imaging-record-id">Saved imaging record ID</label>
             <input id="imaging-record-id" value={lookup} maxLength={36} required onChange={(event) => setLookup(event.target.value)} />
             <button type="submit" disabled={busy}>Open imaging record</button>
           </form>
         </div>
+        <p role="status">{pending || notice}</p>
         {error && <p role="alert" className="error">{error}</p>}
       </section>
       {record && (
@@ -98,7 +98,9 @@ export default function ImagingPanel({ token, request }) {
           {record.payload.report && <p>Associated report: {record.payload.report.title}</p>}
           {imageUrl && <Image src={imageUrl} width={256} height={256} unoptimized alt="Synthetic grayscale DICOM preview" />}
           <ul>{record.payload.imported.warnings.map((warning) => <li key={warning}>{warning.replaceAll("_", " ")}</li>)}</ul>
-          <form key={record.revision} onSubmit={review}>
+          {/* Keyed by record and revision: the selects are uncontrolled, so another record at
+              the same revision must not inherit this record's choices. */}
+          <form key={`${record.id}:${record.revision}`} onSubmit={review}>
             <label htmlFor="imaging-burned">Burned-in text review</label>
             <select id="imaging-burned" name="burned_in_review" defaultValue={record.payload.review?.burned_in_review ?? "uncertain"}>
               <option value="uncertain">Uncertain</option><option value="present">Present</option><option value="not_seen">Not seen</option>
@@ -110,13 +112,9 @@ export default function ImagingPanel({ token, request }) {
             <button type="submit" disabled={busy}>Save imaging review</button>
             <button type="button" disabled={busy} onClick={() => run(async () => {
               const response = await request(token, `/v1/imaging/${record.id}/export`)
-              const url = URL.createObjectURL(await response.blob())
-              const anchor = document.createElement("a")
-              anchor.href = url
-              anchor.download = "synthetic-imaging-review.json"
-              anchor.click()
-              setTimeout(() => URL.revokeObjectURL(url), 1000)
-            })}>Export synthetic review metadata</button>
+              downloadBlob(await response.blob(), "synthetic-imaging-review.json", signal)
+              setNotice("Review metadata downloaded.")
+            }, "Preparing the review export…")}>Export synthetic review metadata</button>
           </form>
         </section>
       )}

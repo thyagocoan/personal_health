@@ -1,0 +1,53 @@
+{
+  "fixture": "exam-interval-extraction-golden",
+  "fixture_version": 1,
+  "id": "en-16",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "en",
+  "case": "negative",
+  "tags": [
+    "observed_practice"
+  ],
+  "description": "Describes how often tests happened in routine care, not how often they should or may be done.",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-en-16",
+    "kind": "article",
+    "language": "eng",
+    "title": "Synthetic fixture: Kidney function testing in routine care, a systematic review of cohort studies",
+    "journal": "Synthetic Journal of Health Services Research",
+    "year": 2026,
+    "indexed_study_types": [
+      "journal_article",
+      "systematic_review"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Results",
+        "text": "This synthetic abstract was written for software testing. Across the 6 included cohorts, the median time between consecutive serum creatinine tests in routine care ranged from 9 to 16 months."
+      },
+      {
+        "section": "Conclusions",
+        "text": "Testing frequency varied widely between health systems."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:creatinine",
+        "label": "Creatinine",
+        "terms": [
+          "serum creatinine",
+          "plasma creatinine",
+          "creatinina"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "mentions": [],
+    "none_reason": "no_interval_statement"
+  },
+  "expected_locations": []
+}

@@ -1,0 +1,36 @@
+{
+ "id": "lab_typed_header18",
+ "description": "Typed two-page lab report with an 18-line header repeated on each page; patient lines 14 and 15 sit after non-empty line 12, so only the first-result-line rule drops them on page 1.",
+ "media_type": "application/pdf",
+ "category": "lab",
+ "date": "2026-03-02",
+ "service": "text",
+ "pages": [
+  "LABORATÓRIO SINTÉTICO ALVORADA\nAv. das Acácias Sintéticas, 1450 - Bairro Modelo\nCidade Exemplo - SP - CEP 01234-567\nTelefone (11) 5555-0199 - www.lab-sintetico.example\nResponsável técnico: Dr. Xavier Plumbeo - CRM 55443-SP\n\nPaciente: QUENILDO VARGASTROM PAIXEIRO\nData de nascimento: 07/04/1983          Sexo: Masculino\nProntuário: PRT-4471932                 Pedido: 88213907\nConvênio: PLANO SINTÉTICO OURO          Carteirinha: 7731 0042 9981\nMédico solicitante: Dra. Ofélia Rimbauld - CRM 991122-SP\nUnidade de coleta: Posto Central Sintético\nData da coleta: 02/03/2026 07:40        Data do laudo: 02/03/2026 16:05\nNome social: QUENILDO V. PAIXEIRO\nIdade: 42 anos   Nascimento 07/04/1983\n\nRESULTADOS DE EXAMES LABORATORIAIS\nExame                     Resultado    Unidade    Valores de referência\nHEMOGRAMA\nHemoglobina                 13,5        g/dL       12,0 a 15,5\nHematócrito                 40,1        %          36,0 a 46,0\nLeucócitos                  6.200       /mm3       4.000 a 10.000\n\nComentário: amostra processada em equipamento automatizado sintético.\nFERRITINA\nResultado: 25 ng/mL    Valor de referência: 30 a 400 ng/mL\nMétodo: quimioluminescência\nObservação: valores de referência para adultos.\n\nResponsável técnico: Dr. Xavier Plumbeo - CRM 55443-SP\nPaciente: QUENILDO VARGASTROM PAIXEIRO - Pedido 88213907\nLaudo assinado eletronicamente - Página 1 de 2",
+  "LABORATÓRIO SINTÉTICO ALVORADA\nAv. das Acácias Sintéticas, 1450 - Bairro Modelo\nCidade Exemplo - SP - CEP 01234-567\nTelefone (11) 5555-0199 - www.lab-sintetico.example\nResponsável técnico: Dr. Xavier Plumbeo - CRM 55443-SP\n\nPaciente: QUENILDO VARGASTROM PAIXEIRO\nData de nascimento: 07/04/1983          Sexo: Masculino\nProntuário: PRT-4471932                 Pedido: 88213907\nConvênio: PLANO SINTÉTICO OURO          Carteirinha: 7731 0042 9981\nMédico solicitante: Dra. Ofélia Rimbauld - CRM 991122-SP\nUnidade de coleta: Posto Central Sintético\nData da coleta: 02/03/2026 07:40        Data do laudo: 02/03/2026 16:05\nNome social: QUENILDO V. PAIXEIRO\nIdade: 42 anos   Nascimento 07/04/1983\n\nRESULTADOS DE EXAMES LABORATORIAIS\nExame                     Resultado    Unidade    Valores de referência\nBIOQUÍMICA\nGlicose                     92          mg/dL      70 a 99\nCreatinina                  0,9         mg/dL      0,7 a 1,3\nVitamina B12                410         pg/mL      197 a 771\n\nInterpretação: os resultados devem ser avaliados pelo médico assistente.\nNota técnica: amostra coletada em jejum de 8 horas.\n\nResponsável técnico: Dr. Xavier Plumbeo - CRM 55443-SP\nPaciente: QUENILDO VARGASTROM PAIXEIRO - Pedido 88213907\nLaudo assinado eletronicamente - Página 2 de 2"
+ ],
+ "expect_kept": [
+  "Hematócrito",
+  "Comentário: amostra processada em equipamento automatizado sintético.",
+  "Observação: valores de referência para adultos.",
+  "Glicose",
+  "Nota técnica: amostra coletada em jejum de 8 horas."
+ ],
+ "expect_dropped": [
+  "Hemoglobina                 13,5",
+  "Nome social",
+  "Laudo assinado eletronicamente",
+  "LABORATÓRIO SINTÉTICO ALVORADA"
+ ],
+ "canary": {
+  "name": "QUENILDO VARGASTROM PAIXEIRO",
+  "name_tokens": [
+   "quenildo",
+   "vargastrom",
+   "paixeiro"
+  ],
+  "date_of_birth": "07/04/1983",
+  "record": "PRT-4471932"
+ },
+ "synthetic": true
+}

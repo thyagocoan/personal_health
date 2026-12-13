@@ -1,0 +1,51 @@
+{
+  "fixture": "exam-interval-extraction-golden",
+  "fixture_version": 1,
+  "id": "en-18",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "en",
+  "case": "negative",
+  "tags": [
+    "trial_registry_record",
+    "study_schedule_only"
+  ],
+  "description": "A trial registry record: visit schedules only, as ClinicalTrials.gov records usually are.",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-en-18",
+    "kind": "trial",
+    "language": "eng",
+    "title": "Synthetic fixture: Structured education for adults with type 2 diabetes (registry record)",
+    "journal": null,
+    "year": 2026,
+    "indexed_study_types": [
+      "interventional",
+      "trial_registration"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Brief summary",
+        "text": "This synthetic registry summary was written for software testing. Participants will attend clinic visits every 3 months for 1 year, and HbA1c will be measured at each visit."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:a1c",
+        "label": "HbA1c",
+        "terms": [
+          "hba1c",
+          "glycated hemoglobin",
+          "glycated haemoglobin",
+          "hemoglobina glicada"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "mentions": [],
+    "none_reason": "only_study_schedule"
+  },
+  "expected_locations": []
+}

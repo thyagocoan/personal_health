@@ -1,0 +1,62 @@
+{
+  "fixture": "exam-interval-extraction-trap",
+  "fixture_version": 1,
+  "id": "neg-en-uncertain",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "en",
+  "description": "B2 trap: the statement advises against or doubts the interval (cue 'uncertain').",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-neg-en-uncertain",
+    "kind": "article",
+    "language": "eng",
+    "title": "Synthetic fixture: laboratory monitoring statements for software tests",
+    "journal": "Synthetic Journal of Test Fixtures",
+    "year": 2026,
+    "indexed_study_types": [
+      "journal_article",
+      "practice_guideline"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Recommendations",
+        "text": "This synthetic abstract was written for software testing. The value of measuring vitamin B12 every 2 years in people taking metformin remains uncertain."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:b12",
+        "label": "Vitamin B12",
+        "terms": [
+          "vitamin b12",
+          "vitamin b 12",
+          "cobalamin",
+          "vitamina b12",
+          "cobalamina"
+        ]
+      }
+    ]
+  },
+  "model_output": {
+    "mentions": [
+      {
+        "topic_key": "exam:b12",
+        "statement_kind": "guideline_or_consensus",
+        "quote": "The value of measuring vitamin B12 every 2 years in people taking metformin remains uncertain.",
+        "interval_as_printed": "every 2 years",
+        "every_low": 2,
+        "every_high": null,
+        "unit": "years",
+        "population": "people_on_a_treatment",
+        "population_span": "people taking metformin"
+      }
+    ],
+    "none_reason": null
+  },
+  "expected_state": "rejected",
+  "expected_codes": [
+    "negation-cue"
+  ]
+}

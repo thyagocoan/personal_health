@@ -1,0 +1,48 @@
+{
+  "fixture": "exam-interval-extraction-golden",
+  "fixture_version": 1,
+  "id": "es-06",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "es",
+  "case": "negative",
+  "tags": [
+    "unrelated_test_interval"
+  ],
+  "description": "Intervalo para una ecografía hepática, que no es un tema del artículo.",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-es-06",
+    "kind": "article",
+    "language": "spa",
+    "title": "Synthetic fixture: Hemocromatosis hereditaria con ferritina elevada: guía sintética",
+    "journal": "Revista Sintética de Hepatología",
+    "year": 2025,
+    "indexed_study_types": [
+      "guideline",
+      "journal_article"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Recomendaciones",
+        "text": "Este texto sintético se redactó para pruebas de software. En personas con ferritina elevada por hemocromatosis y fibrosis avanzada, se recomienda una ecografía hepática cada 6 meses."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:ferritin",
+        "label": "Ferritin",
+        "terms": [
+          "ferritin",
+          "ferritina"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "mentions": [],
+    "none_reason": "not_about_listed_tests"
+  },
+  "expected_locations": []
+}

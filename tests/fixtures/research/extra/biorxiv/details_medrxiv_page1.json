@@ -1,0 +1,63 @@
+{
+ "messages": [
+  {
+   "status": "ok",
+   "category": "all",
+   "interval": "2026-12-08:2026-12-10",
+   "cursor": 0,
+   "count": 3,
+   "count_new_papers": "5",
+   "total": "7"
+  }
+ ],
+ "collection": [
+  {
+   "doi": "10.5555/2026.12.01.99000101",
+   "title": "Synthetic fixture: serum ferritin in a simulated adult cohort",
+   "authors": "Fixture, A.; Fixture, B.",
+   "author_corresponding": "A. Fixture",
+   "author_corresponding_institution": "Synthetic Fixture Institute",
+   "date": "2026-12-08",
+   "version": "1",
+   "type": "PUBLISHAHEADOFPRINT",
+   "license": "cc_by_nc_nd",
+   "category": "epidemiology",
+   "jatsxml": "https://www.medrxiv.org/content/early/2026/12/09/2026.12.01.99000101.source.xml",
+   "abstract": "Synthetic abstract. Invented numbers only: 12 simulated participants.",
+   "published": "NA",
+   "server": "medRxiv"
+  },
+  {
+   "doi": "10.5555/2026.12.01.99000101",
+   "title": "Synthetic fixture: serum ferritin and HbA1c in a simulated adult cohort",
+   "authors": "Fixture, A.; Fixture, B.",
+   "author_corresponding": "A. Fixture",
+   "author_corresponding_institution": "Synthetic Fixture Institute",
+   "date": "2026-12-09",
+   "version": "2",
+   "type": "PUBLISHAHEADOFPRINT",
+   "license": "cc_by_nc_nd",
+   "category": "epidemiology",
+   "jatsxml": "https://www.medrxiv.org/content/early/2026/12/09/2026.12.01.99000101.source.xml",
+   "abstract": "Synthetic abstract, revised. Glycated  haemoglobin\nwas simulated.",
+   "published": "NA",
+   "server": "medRxiv"
+  },
+  {
+   "doi": "10.5555/2026.12.02.99000102",
+   "title": "Synthetic fixture: an unrelated modelling study",
+   "authors": "Fixture, A.; Fixture, B.",
+   "author_corresponding": "A. Fixture",
+   "author_corresponding_institution": "Synthetic Fixture Institute",
+   "date": "2026-12-09",
+   "version": "1",
+   "type": "PUBLISHAHEADOFPRINT",
+   "license": "cc_no",
+   "category": "epidemiology",
+   "jatsxml": "https://www.medrxiv.org/content/early/2026/12/09/2026.12.02.99000102.source.xml",
+   "abstract": "Synthetic abstract about queueing models. Ferritinaemia is an invented word here.",
+   "published": "NA",
+   "server": "medRxiv"
+  }
+ ]
+}

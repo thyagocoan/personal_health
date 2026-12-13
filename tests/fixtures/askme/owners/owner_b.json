@@ -1,0 +1,50 @@
+{
+ "id": "owner_b",
+ "synthetic": true,
+ "description": "A second synthetic owner for ASKME-06: different identifiers and records, used to show that own-data-off turns send the same bytes for two owners and read no record store. Every value is invented.",
+ "canary": {
+  "name": "Wilmara Tescott Ibbardo",
+  "date_of_birth": "1990-11-23"
+ },
+ "profile": {
+  "name": "Wilmara Tescott Ibbardo",
+  "dob": "1990-11-23",
+  "location": "Vila Sintetica",
+  "height_cm": 165,
+  "height_at": "2026-02-01T09:00:00Z",
+  "weight_kg": 60.2,
+  "weight_at": "2026-12-01T07:00:00Z",
+  "training_plan": null,
+  "day_goals": {}
+ },
+ "planning": {"sex_for_reference": "female"},
+ "settings": {
+  "revision": 0,
+  "never_send": [],
+  "name_variants": [],
+  "preview_default": true,
+  "key_seen_at": null,
+  "consent_seen_at": null,
+  "consent": null
+ },
+ "source_labels": ["iPhone Wilmara"],
+ "documents": [
+  {"id": "b1000000000000000000000000000001", "title": "Laudo Ibbardo", "filename": "wt-2026.pdf", "category": "lab", "date": "2026-05-05"}
+ ],
+ "panels": {
+  "groups": [
+   {"key": "iron", "label": "Iron", "tests": [
+    {"exam_key": "ferritin", "name": "Ferritin", "unit": "ng/mL", "results": [
+     {"id": "rb-fe-1", "date": "2026-05-05", "value": "88", "unit": "ng/mL", "reference": "15 a 150", "flag": "within", "printed_flag": null, "verification": "owner", "document_id": "b1000000000000000000000000000001"}
+    ]}
+   ]}
+  ]
+ },
+ "daily": {"2026-12-10": {"steps": 5000, "active_energy_kcal": 200, "exercise_minutes": 5, "distance_km": 3.0, "sleep_hours": 8.0}},
+ "families": {},
+ "blood_pressure": [],
+ "workouts": [],
+ "medicines": [],
+ "journal_hits": [],
+ "document_hits": []
+}

@@ -1,7 +1,9 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import DiaryStorageControls from "./diary-storage-controls"
+import { CatalogNotice } from "./nutrition-catalog"
+import { localToday } from "./lib/dates"
 
 const errors = { 422: "Check the selected portions and recipe yields." }
 const quantityPattern = "[0-9]{1,6}([.][0-9]{1,6})?"
@@ -54,28 +56,19 @@ function PortionList({ portions, foodNames, onRemove, pending }) {
   )
 }
 
-export default function NutritionPanel({ token, request, entries, setEntries }) {
-  const [catalog, setCatalog] = useState(null)
+export default function NutritionPanel({ token, request, catalog: sharedCatalog, entries, setEntries }) {
+  const catalog = sharedCatalog.foods
   const [ingredients, setIngredients] = useState([])
   const [recipes, setRecipes] = useState([])
-  const [day, setDay] = useState(() => {
-    const now = new Date()
-    return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
-  })
+  const [day, setDay] = useState(localToday)
   const [result, setResult] = useState(null)
   const [calculatedEntries, setCalculatedEntries] = useState(null)
-  const [pending, setPending] = useState(false)
+  const [calculating, setCalculating] = useState(false)
+  const [storing, setStoring] = useState(false)
   const [error, setError] = useState("")
   const nextKey = useRef(0)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    request(token, "/v1/nutrition/catalog", { signal: controller.signal })
-      .then((response) => response.json())
-      .then((data) => { if (!controller.signal.aborted) setCatalog(data) })
-      .catch((failure) => { if (!controller.signal.aborted) setError(failure.message) })
-    return () => controller.abort()
-  }, [token, request])
+  // One busy flag for this view: calculating totals, or saving or opening a stored diary.
+  const pending = calculating || storing
 
   function addPortion(setPortions, portion) {
     const key = nextKey.current++
@@ -109,7 +102,8 @@ export default function NutritionPanel({ token, request, entries, setEntries }) 
   }
 
   async function calculate() {
-    setPending(true)
+    if (pending) return
+    setCalculating(true)
     setResult(null)
     setError("")
     try {
@@ -123,7 +117,7 @@ export default function NutritionPanel({ token, request, entries, setEntries }) 
     } catch (failure) {
       setError(failure.message)
     } finally {
-      setPending(false)
+      setCalculating(false)
     }
   }
 
@@ -150,9 +144,10 @@ export default function NutritionPanel({ token, request, entries, setEntries }) 
 
   return (
     <div className="workspace">
-      <DiaryStorageControls token={token} request={request} draft={draft} busy={pending} onDay={setDay} onLoad={loadDiary} onNew={newDiary} />
+      <DiaryStorageControls token={token} request={request} draft={draft} busy={pending} onBusy={setStoring} onDay={setDay} onLoad={loadDiary} onNew={newDiary} />
       {error && <p className="error" role="alert">{error}</p>}
-      {catalog ? (
+      <CatalogNotice catalog={sharedCatalog} />
+      {catalog && (
         <>
           <section className="panel capture-panel" aria-labelledby="nutrition-diary-title">
             <h2 id="nutrition-diary-title">Synthetic food diary</h2>
@@ -163,7 +158,7 @@ export default function NutritionPanel({ token, request, entries, setEntries }) 
                 {entries.length === 0 ? <p className="muted">Add a portion to calculate totals.</p> : (
                   <PortionList portions={entries} foodNames={foodNames} onRemove={(key) => removePortion(setEntries, key)} pending={pending} />
                 )}
-                <button type="button" className="primary" disabled={!entries.length || pending} onClick={calculate}>{pending ? "Calculating…" : "Calculate nutrition totals"}</button>
+                <button type="button" className="primary" disabled={!entries.length || pending} onClick={calculate}>{calculating ? "Calculating…" : "Calculate nutrition totals"}</button>
               </div>
             </div>
             <details className="wearable-provenance">
@@ -191,7 +186,7 @@ export default function NutritionPanel({ token, request, entries, setEntries }) 
             {recipes.length > 0 && <p>Available recipes: {recipes.map((recipe) => recipe.id).join(", ")}</p>}
           </section>
         </>
-      ) : !error && <p role="status">Loading the synthetic food catalog…</p>}
+      )}
       {result && calculatedEntries === entries && (
         <section className="panel" aria-labelledby="nutrition-totals-title">
           <h2 id="nutrition-totals-title">Nutrition totals</h2>

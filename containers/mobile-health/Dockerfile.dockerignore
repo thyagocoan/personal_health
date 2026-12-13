@@ -1,0 +1,14 @@
+**
+!pyproject.toml
+!uv.lock
+!src/
+src/**
+!src/api/
+src/api/**
+!src/api/__init__.py
+!src/api/apple_auto_export_payload.py
+!src/api/apple_export_http.py
+!src/api/apple_full_export.py
+!src/api/health_overview.py
+!src/api/mobile_health.py
+!src/api/sync_store.py

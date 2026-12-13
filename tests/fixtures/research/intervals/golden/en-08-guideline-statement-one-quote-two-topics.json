@@ -1,0 +1,106 @@
+{
+  "fixture": "exam-interval-extraction-golden",
+  "fixture_version": 1,
+  "id": "en-08",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "en",
+  "case": "positive",
+  "tags": [
+    "guideline_statement",
+    "one_quote_two_topics",
+    "listed_topic_term_absent",
+    "at_least_annually"
+  ],
+  "description": "'at least annually' for two listed tests, each test followed by its own interval so that no other test lies between a test and its interval (ER2); the creatinine topic has no term of its own in the sentence ('albumin-to-creatinine ratio' is not a creatinine term), so it gets no mention.",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-en-08",
+    "kind": "article",
+    "language": "eng",
+    "title": "Synthetic fixture: Monitoring chronic kidney disease in adults, a guideline summary",
+    "journal": "Synthetic Journal of Nephrology Practice",
+    "year": 2025,
+    "indexed_study_types": [
+      "journal_article",
+      "practice_guideline"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Summary",
+        "text": "This synthetic summary was written for software testing. In adults with chronic kidney disease, estimated glomerular filtration rate should be assessed at least annually and urine albumin-to-creatinine ratio at least annually. More frequent assessment depends on the stage and the treating team."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:egfr",
+        "label": "eGFR",
+        "terms": [
+          "estimated glomerular filtration rate",
+          "glomerular filtration rate",
+          "estimated gfr",
+          "taxa de filtracao glomerular"
+        ]
+      },
+      {
+        "topic_key": "exam:urine_acr",
+        "label": "Urine albumin-to-creatinine ratio",
+        "terms": [
+          "albumin-to-creatinine ratio",
+          "albumin creatinine ratio",
+          "albumin-creatinine ratio",
+          "uacr"
+        ]
+      },
+      {
+        "topic_key": "exam:creatinine",
+        "label": "Creatinine",
+        "terms": [
+          "serum creatinine",
+          "plasma creatinine",
+          "creatinina"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "mentions": [
+      {
+        "topic_key": "exam:egfr",
+        "statement_kind": "guideline_or_consensus",
+        "quote": "In adults with chronic kidney disease, estimated glomerular filtration rate should be assessed at least annually and urine albumin-to-creatinine ratio at least annually.",
+        "interval_as_printed": "annually",
+        "every_low": 1,
+        "every_high": null,
+        "unit": "years",
+        "population": "people_with_a_condition",
+        "population_span": "adults with chronic kidney disease"
+      },
+      {
+        "topic_key": "exam:urine_acr",
+        "statement_kind": "guideline_or_consensus",
+        "quote": "In adults with chronic kidney disease, estimated glomerular filtration rate should be assessed at least annually and urine albumin-to-creatinine ratio at least annually.",
+        "interval_as_printed": "annually",
+        "every_low": 1,
+        "every_high": null,
+        "unit": "years",
+        "population": "people_with_a_condition",
+        "population_span": "adults with chronic kidney disease"
+      }
+    ],
+    "none_reason": null
+  },
+  "expected_locations": [
+    {
+      "part": "abstract",
+      "part_ordinal": 0,
+      "quote_offset": 57
+    },
+    {
+      "part": "abstract",
+      "part_ordinal": 0,
+      "quote_offset": 57
+    }
+  ]
+}

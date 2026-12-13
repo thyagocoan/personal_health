@@ -1,0 +1,90 @@
+{
+  "fixture": "exam-interval-extraction-golden",
+  "fixture_version": 1,
+  "id": "en-09",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "en",
+  "case": "positive",
+  "tags": [
+    "review_finding",
+    "days_unit",
+    "weeks_unit",
+    "one_quote_two_intervals",
+    "treatment_population"
+  ],
+  "description": "One sentence with two intervals for the same test (days, then weeks); two mentions share the quote.",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-en-09",
+    "kind": "article",
+    "language": "eng",
+    "title": "Synthetic fixture: INR monitoring when starting warfarin, a systematic review of guidance documents",
+    "journal": "Synthetic Reviews in Thrombosis",
+    "year": 2024,
+    "indexed_study_types": [
+      "journal_article",
+      "systematic_review"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Results",
+        "text": "This synthetic abstract was written for software testing. Across included guidance documents, in people starting warfarin the international normalized ratio is checked every 2 to 3 days until two consecutive results are within the target range, then every 4 weeks."
+      },
+      {
+        "section": "Conclusions",
+        "text": "Guidance on warfarin monitoring was broadly consistent across documents."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:inr",
+        "label": "INR",
+        "terms": [
+          "international normalized ratio",
+          "international normalised ratio"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "mentions": [
+      {
+        "topic_key": "exam:inr",
+        "statement_kind": "review_finding",
+        "quote": "Across included guidance documents, in people starting warfarin the international normalized ratio is checked every 2 to 3 days until two consecutive results are within the target range, then every 4 weeks.",
+        "interval_as_printed": "every 2 to 3 days",
+        "every_low": 2,
+        "every_high": 3,
+        "unit": "days",
+        "population": "people_on_a_treatment",
+        "population_span": "people starting warfarin"
+      },
+      {
+        "topic_key": "exam:inr",
+        "statement_kind": "review_finding",
+        "quote": "Across included guidance documents, in people starting warfarin the international normalized ratio is checked every 2 to 3 days until two consecutive results are within the target range, then every 4 weeks.",
+        "interval_as_printed": "every 4 weeks",
+        "every_low": 4,
+        "every_high": null,
+        "unit": "weeks",
+        "population": "people_on_a_treatment",
+        "population_span": "people starting warfarin"
+      }
+    ],
+    "none_reason": null
+  },
+  "expected_locations": [
+    {
+      "part": "abstract",
+      "part_ordinal": 0,
+      "quote_offset": 58
+    },
+    {
+      "part": "abstract",
+      "part_ordinal": 0,
+      "quote_offset": 58
+    }
+  ]
+}

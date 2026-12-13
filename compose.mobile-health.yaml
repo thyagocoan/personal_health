@@ -1,0 +1,31 @@
+services:
+  mobile-api:
+    build:
+      context: .
+      dockerfile: containers/mobile-health/Dockerfile
+    read_only: true
+    tmpfs: ["/tmp:noexec,nosuid,nodev"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    user: "${PHI_MOBILE_UID:-10001}:${PHI_MOBILE_GID:-10001}"
+    environment:
+      PHI_MOBILE_DATA_DIR: /data
+      PHI_MOBILE_SECRET_DIR: /run/mobile-secrets
+    volumes:
+      - type: bind
+        source: ${PHI_MOBILE_DATA_ROOT:?Provide a protected data directory outside the checkout}
+        target: /data
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${PHI_MOBILE_SECRET_ROOT:?Provide a protected secrets directory outside the checkout}
+        target: /run/mobile-secrets
+        read_only: true
+        bind: { create_host_path: false }
+    ports:
+      - "127.0.0.1:${PHI_MOBILE_HTTP_PORT:-8745}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+      start_period: 5s
