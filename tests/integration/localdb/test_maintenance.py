@@ -1300,6 +1300,22 @@ def leftovers(docker: str, project: str) -> list[str]:
     return found
 
 
+def compose_diagnostics(docker: str, env_file: Path, project: str) -> str:
+    """`docker compose ps` and the qdrant log, so a failed start explains itself in CI."""
+    base = [docker, "compose", "--env-file", str(env_file), "-p", project, "-f",
+            str(REPO_ROOT / "compose.local-health.yaml")]
+    parts = []
+    for args in (["ps", "--all"], ["logs", "--no-color", "--tail", "100", "qdrant"]):
+        try:
+            result = subprocess.run([*base, *args], capture_output=True, text=True,
+                                    check=False, timeout=60)
+            parts.append(f"$ docker compose {' '.join(args)} (exit {result.returncode})\n"
+                         f"{result.stdout}{result.stderr}")
+        except (OSError, subprocess.TimeoutExpired) as error:
+            parts.append(f"$ docker compose {' '.join(args)} failed: {error}")
+    return "\n".join(parts)
+
+
 @postgres
 def test_end_to_end_through_compose(tmp_path, capsys, monkeypatch):
     """init, start (L5), migrate, backup with research, verify, status, drill, reset."""
@@ -1330,7 +1346,16 @@ def test_end_to_end_through_compose(tmp_path, capsys, monkeypatch):
         settings = json.loads(settings_file.read_text())
         settings["data_class"] = "test"
         settings_file.write_text(json.dumps(settings))
-        assert cli("start", "--project", project, "--wait-seconds", 30) == 0, outputs[-1]
+        # The retired stack targets Docker Desktop, which mounts file secrets from a Windows
+        # path as root-owned 0777. On Linux, Compose bind-mounts them with the host owner and
+        # mode, so the unprivileged Qdrant (uid 1000) cannot read init's 0600 keys unless the
+        # host user is uid 1000 (the GitHub runner is 1001): `cat` fails in start-qdrant.sh and
+        # the container never turns healthy. Make the two Qdrant keys world-readable; the
+        # 0700 secrets directory still keeps other host users out.
+        for name in ("qdrant-api-key", "qdrant-read-key"):
+            (home / "storage" / "secrets" / name).chmod(0o644)
+        assert cli("start", "--project", project, "--wait-seconds", 30) == 0, (
+            outputs[-1] + "\n" + compose_diagnostics(docker, env_file, project))
         assert migrate.main(["apply", "--home", str(home), "--initialize-class", "test",
                              "--store-key-file", str(home / "store-key")],
                             out=io.StringIO(), err=io.StringIO()) == 0
