@@ -301,6 +301,8 @@ class Stored:
     item_id: uuid.UUID | None
     state: str  # new, changed, tagged, unchanged or a conflict code
     kind: str | None = None
+    # RESEARCH-LIVE: this upsert newly marked a stored item retracted or withdrawn.
+    flagged: bool = False
 
 
 def _row(item: Item, digest: bytes) -> dict[str, Any]:
@@ -450,11 +452,32 @@ class Store:
             ),
         )
 
+    def save_run_progress(self, run_id: int, live: Mapping[str, Any]) -> None:
+        """The open run's live stage and counters (RESEARCH-LIVE), `counts = {"live": ...}`.
+
+        Codes, integers and a timestamp only (`run_progress`). A closed run is never touched,
+        and no closed run keeps a live part: `close_run` replaces the whole document (with the
+        final counters as `progress`), and `close_stale_runs` moves `live.counts` to `progress`.
+        """
+        self.conn.execute(
+            "UPDATE research.fetch_run SET counts = %s WHERE run_id = %s AND finished_at IS NULL",
+            (Jsonb({"live": dict(live)}), run_id),
+        )
+
     def close_stale_runs(self, now: datetime) -> int:
-        """Runs left open by a killed process; another run cannot hold the lock meanwhile."""
+        """Runs left open by a killed process, closed as failed (`interrupted`). Called by the
+        holder of the run lock, so no open row can belong to a live command.
+
+        RESEARCH-LIVE: the last live counters (`counts["live"]["counts"]`) are kept as
+        `counts["progress"]`, the place a closed run's counters are read from, and the live
+        part (stage and time) is dropped; other keys of the document are left as they are.
+        """
         cursor = self.conn.execute(
             "UPDATE research.fetch_run SET finished_at = GREATEST(%s, started_at),"
-            " outcome = 'failed', error_codes = ARRAY['interrupted']"
+            " outcome = 'failed', error_codes = ARRAY['interrupted'],"
+            " counts = CASE WHEN jsonb_typeof(counts -> 'live' -> 'counts') = 'object'"
+            " THEN (counts - 'live') || jsonb_build_object('progress', counts -> 'live' -> 'counts')"
+            " ELSE counts - 'live' END"
             " WHERE finished_at IS NULL",
             (now,),
         )
@@ -571,7 +594,10 @@ class Store:
                         return Stored(item_id, "tagged", item.kind)
                     return Stored(item_id, "unchanged", item.kind)
                 self._update(item_id, existing, digest, merged, new_digest, now)
-                return Stored(item_id, "changed", item.kind)
+                flagged = (
+                    merged.status in REMOVED_STATUSES and existing.status not in REMOVED_STATUSES
+                )
+                return Stored(item_id, "changed", item.kind, flagged)
         except normalise.InvalidItem as error:
             return Stored(None, f"merge:{error.code}")
         except (psycopg.errors.IntegrityError, psycopg.errors.DataError) as error:
@@ -750,6 +776,59 @@ class Store:
             (since, list(SEARCHABLE_STATUSES), limit),
         ).fetchall()
         return [row[0] for row in rows]
+
+    # RESEARCH-BATCH-2: the enrichment queues walked in a fixed order from a cursor kept in
+    # the run record, so a capped run enriches a slice and the next run carries on after it
+    # (items an enricher never answers for no longer hold the front of the queue). `ids`
+    # restricts a queue to the given identifiers (this run's new papers).
+
+    def europepmc_queue(
+        self, since: datetime, limit: int, *, after: int | None = None, ids=None
+    ) -> list[int]:
+        rows = self.conn.execute(
+            "SELECT pmid FROM research.item WHERE pmid IS NOT NULL AND kind = 'article'"
+            " AND licence IS NULL AND is_open_access IS NULL AND first_seen_at >= %(since)s"
+            " AND status = ANY(%(statuses)s)"
+            " AND (%(after)s::bigint IS NULL OR pmid > %(after)s::bigint)"
+            " AND (%(ids)s::bigint[] IS NULL OR pmid = ANY(%(ids)s::bigint[]))"
+            " ORDER BY pmid LIMIT %(limit)s",
+            {"since": since, "statuses": list(SEARCHABLE_STATUSES), "after": after,
+             "ids": None if ids is None else list(ids), "limit": limit},
+        ).fetchall()  # fmt: skip
+        return [row[0] for row in rows]
+
+    def openalex_queue(
+        self, since: datetime, limit: int, *, after: str | None = None, ids=None
+    ) -> list[str]:
+        rows = self.conn.execute(
+            "SELECT DISTINCT doi FROM research.item WHERE doi IS NOT NULL AND kind <> 'trial'"
+            " AND is_open_access IS NULL AND first_seen_at >= %(since)s"
+            " AND status = ANY(%(statuses)s)"
+            " AND (%(after)s::text IS NULL OR doi > %(after)s::text)"
+            " AND (%(ids)s::text[] IS NULL OR doi = ANY(%(ids)s::text[]))"
+            " ORDER BY doi LIMIT %(limit)s",
+            {"since": since, "statuses": list(SEARCHABLE_STATUSES), "after": after,
+             "ids": None if ids is None else list(ids), "limit": limit},
+        ).fetchall()  # fmt: skip
+        return [row[0] for row in rows]
+
+    def trial_queue(self, limit: int, *, after: str | None = None) -> list[str]:
+        rows = self.conn.execute(
+            "SELECT nct_id FROM research.item WHERE kind = 'trial' AND nct_id IS NOT NULL"
+            " AND (%(after)s::text IS NULL OR nct_id > %(after)s::text)"
+            " ORDER BY nct_id LIMIT %(limit)s",
+            {"after": after, "limit": limit},
+        ).fetchall()
+        return [row[0] for row in rows]
+
+    def enrich_cursors(self) -> dict[str, Any]:
+        """The enrichment cursors the newest closed run recorded (`counts["enrich_cursor"]`)."""
+        row = self.conn.execute(
+            "SELECT counts -> 'enrich_cursor' FROM research.fetch_run"
+            " WHERE finished_at IS NOT NULL AND counts ? 'enrich_cursor'"
+            " ORDER BY run_id DESC LIMIT 1"
+        ).fetchone()
+        return dict(row[0]) if row is not None and isinstance(row[0], dict) else {}
 
     def unlinked_preprints(self, limit: int = 2000) -> list[tuple[uuid.UUID, uuid.UUID]]:
         """(preprint, article) pairs where the article is stored but the two are not linked."""

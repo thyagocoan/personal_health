@@ -271,10 +271,10 @@ def test_fixed_texts_and_pointers():
     assert L9_WARNING in page
     assert LIBRARY_COMMAND in page
     # The command is the build script's own (design 2.2 as amended by NUT-02b), written as the
-    # README writes it.
+    # user guide (docs/USER_GUIDE.md) writes it.
     script = (CHECKOUT / "scripts" / "food_library.py").read_text(encoding="utf-8")
     assert "python -m scripts.food_library build" in script and "[--home DIR]" in script
-    readme = (CHECKOUT / "README.md").read_text(encoding="utf-8")
+    readme = (CHECKOUT / "docs" / "USER_GUIDE.md").read_text(encoding="utf-8")
     assert LIBRARY_COMMAND.replace("<research home>", "'<research home>'") in readme
     assert f'href="{FEED}" download' in _read(HTML)
     for words in (SEX_HINT, CONFIRM_HINT):

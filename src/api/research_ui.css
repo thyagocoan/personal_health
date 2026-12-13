@@ -230,3 +230,5 @@ details.ai-summary > summary:hover, details.ai-summary[open] > summary { backgro
 .research-side h3 { margin-top: 1.1rem; }
 .research-side .facts > div { grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr); }
 @media (max-width: 22rem) { .research-side .facts > div { grid-template-columns: minmax(0, 1fr); } }
+/* PIPELINE-VIEW: the research pipeline picture (health_ui.css .rp) in the library panel. */
+.library-picture { margin: .6rem 0 .8rem; }

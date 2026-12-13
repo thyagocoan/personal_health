@@ -36,6 +36,7 @@ ROUTES = [
     ("GET", "/v1/research/usage", None),
     ("POST", "/v1/research/chat", {"q": "iron and fatigue", "consent": True}),
     ("GET", "/v1/research/topics/exam%3Aferritin/intervals?limit=50", None),  # EXAMS-09
+    ("GET", "/v1/research/library", None),  # RESEARCH-LIVE
 ]
 
 

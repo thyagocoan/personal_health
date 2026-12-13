@@ -103,8 +103,8 @@ def test_schema_behind_names_the_registered_tasks_and_the_readme_steps():
     assert text == (
         "The database needs an update before your data can be shown. Stop the Personal Health "
         "Dashboard and Receiver tasks, run this command in the project folder (it makes a backup "
-        "first), then start them again. The steps are in the README under "
-        '"Updating the database".'
+        "first), then start them again. The steps are in the user guide, "
+        'docs/USER_GUIDE.md, under "Updating the database".'
     )
     tasks = (CHECKOUT / "scripts" / "register_local_health.ps1").read_text(encoding="utf-8")
     assert "'Personal Health Dashboard'" in tasks and "'Personal Health Receiver'" in tasks

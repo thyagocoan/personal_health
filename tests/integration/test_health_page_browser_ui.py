@@ -1045,7 +1045,7 @@ def test_loading_empty_error_and_recovery_states(harness, width):
     assert errors["zones"] == "Could not load the zone time. Try again."
     assert (
         errors["usage"]
-        == 'The research database needs an update before this can be shown. The steps are in the README under "Updating the database".'
+        == 'The research database needs an update before this can be shown. The steps are in the user guide, docs/USER_GUIDE.md, under "Updating the database".'
     )
     # A request that never answers (aborted here) gets the general message.
     assert errors["sends"] == "Could not load the send record. Try again."

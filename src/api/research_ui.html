@@ -204,6 +204,25 @@
         </div>
 
         <div class="research-side">
+          <section class="health-card" id="library-panel" aria-labelledby="library-title">
+            <h2 id="library-title">Research library</h2>
+            <p class="hint">How many public papers this PC has downloaded, indexed and used. The counts update by themselves while the daily update runs.</p>
+            <p class="feedback" id="library-status" role="status"></p>
+            <p class="feedback error" id="library-error"></p>
+            <div id="library-live" hidden>
+              <h3 id="library-live-title">Daily update running now</h3>
+              <p class="update-line" id="library-live-line"></p>
+              <dl class="facts" id="library-live-facts" aria-labelledby="library-live-title"></dl>
+            </div>
+            <h3 id="library-totals-title">In the library</h3>
+            <dl class="facts" id="library-facts" aria-labelledby="library-totals-title"></dl>
+            <p class="hint" id="library-used-note">Used in answers counts the papers sent with Ask AI and research chat answers. Ask me answers are not counted here: which papers they used is kept only in the encrypted Ask me record.</p>
+            <h3 id="library-last-title">Last finished daily update</h3>
+            <dl class="facts" id="library-last-facts" aria-labelledby="library-last-title"></dl>
+            <p class="update-line" id="library-checked"></p>
+            <button type="button" class="quiet" id="library-refresh">Refresh counts</button>
+          </section>
+
           <section class="health-card" id="recent-panel" aria-labelledby="recent-title">
             <h2 id="recent-title" tabindex="-1">Recent publications</h2>
             <p class="hint" id="recent-topic">Choose a topic to see its newest indexed publications.</p>

@@ -117,6 +117,17 @@ STOPPED_UNTIL_RESTART_TEXT = (
 )
 # research.topic.topic_key (0002_corpus.sql).
 TOPIC_KEY = re.compile(r"(exam|activity|goal|custom):[a-z0-9_]{1,64}")
+# `GET /v1/research/library` (RESEARCH-LIVE). The page polls it every few seconds during a run,
+# so the library totals and the Qdrant count are reused for this long; the run part is always
+# read fresh. The Qdrant count has its own short timeout, so a stuck index cannot hold the page.
+LIBRARY_TOTALS_SECONDS = 15.0
+LIBRARY_QDRANT_TIMEOUT_SECONDS = 3.0
+# The page's "Refresh counts" button sends this header (value "1") to read the totals now,
+# skipping the reuse above; the polls never send it. The route takes no query string.
+LIBRARY_REFRESH_HEADER = "x-research-refresh"
+# `search.mode`: what a search would use now, from the index and the local model state.
+LIBRARY_MODEL_STATES = ("present", "missing", "not_configured")
+LIBRARY_QDRANT_STATES = ("ok", "no_collection", "not_configured", "unavailable")
 
 # Reasons in the `storage` field of a 503, as the health pages use it (LOCAL_STORAGE §1.4),
 # plus the research-only ones.
@@ -277,6 +288,8 @@ class ResearchRuntime:
         self.share_switch = share_switch.OwnerDataSwitch(
             self.profile, checkout=checkout, latch=share_latch or share_switch.LATCH
         )
+        # RESEARCH-LIVE: the library totals with the monotonic time they were read, per config.
+        self._library: tuple[float, config.UiConfig, dict[str, Any]] | None = None
 
     # ---- configuration
 
@@ -436,6 +449,70 @@ class ResearchRuntime:
                     self.connect, self._qdrant(cfg), embedder=self._embedder(cfg)
                 )
             return self._searcher
+
+    # ---- library status (RESEARCH-LIVE)
+
+    def _library_qdrant(self, cfg: config.UiConfig) -> index.QdrantClient | None:
+        """The read-only Qdrant client with a short timeout, for the point count only."""
+        if self._qdrant_override is not None:
+            return self._qdrant_override
+        url = config.CONTAINER_QDRANT_URL if cfg.container else cfg.qdrant_url
+        if url is None or cfg.qdrant_read_key_file is None:
+            return None
+        try:
+            key = index.read_qdrant_key(cfg.qdrant_read_key_file)
+            return index.QdrantClient(url, key, timeout_seconds=LIBRARY_QDRANT_TIMEOUT_SECONDS)
+        except index.QdrantError:
+            return None
+
+    def _library_index(self, cfg: config.UiConfig) -> dict[str, Any]:
+        """`qdrant` and `search` of the library status; codes and one count only."""
+        client = self._library_qdrant(cfg)
+        points: int | None = None
+        if client is None:
+            qdrant_state = "not_configured"
+        else:
+            try:
+                points = index.count_points(client, index.ALIAS)
+                qdrant_state = "ok" if points is not None else "no_collection"
+            except index.QdrantError:
+                qdrant_state = "unavailable"
+        if cfg.research_home is None:
+            model = "not_configured"
+        else:
+            directory = embedding.model_directory(cfg.research_home)
+            model = "present" if embedding.model_files_present(directory) else "missing"
+        if qdrant_state != "ok":
+            mode = "full_text"
+        elif model != "present":
+            mode = "sparse_only"
+        else:
+            mode = "hybrid"
+        return {
+            "qdrant": {"state": qdrant_state, "collection": index.ALIAS, "points": points},
+            "search": {"mode": mode, "model": model},
+        }
+
+    def library_totals(self, conn, cfg: config.UiConfig, *, fresh: bool = False) -> dict[str, Any]:
+        """The totals, read again when `fresh`, older than `LIBRARY_TOTALS_SECONDS` or the
+        config changed (thread-safe; two first readers may both read, which is harmless)."""
+        clock = self._clock or time.monotonic
+        now = clock()
+        with self._lock:
+            cached = self._library
+        if (
+            not fresh
+            and cached is not None
+            and cached[1] is cfg
+            and 0 <= now - cached[0] < LIBRARY_TOTALS_SECONDS
+        ):
+            return cached[2]
+        totals = ui_store.library_totals(conn, now=self.now())
+        totals.update(self._library_index(cfg))
+        totals["totals_at"] = self.now().isoformat()
+        with self._lock:
+            self._library = (now, cfg, totals)
+        return totals
 
     # ---- Ask AI
 
@@ -787,6 +864,31 @@ def create_research_router(
                 "turn_worst_case_usd": state.turn_worst_case(),
             }
             return report
+
+        return await guarded(work)
+
+    @router.get("/v1/research/library")
+    async def research_library(request: Request):
+        # RESEARCH-LIVE: counts and codes only, never a title, a question or an item ID. Takes
+        # no query; the page polls it while a run is active.
+        if request.query_params:
+            return _bad(BadRequest(422, "query-unknown-key"))
+        fresh = request.headers.get(LIBRARY_REFRESH_HEADER) == "1"
+
+        def work():
+            cfg = state.config()
+            if not cfg.enabled:
+                return {"enabled": False}
+            state.ready()
+            with state.connect() as conn:
+                totals = state.library_totals(conn, cfg, fresh=fresh)
+                runs = ui_store.library_runs(conn, now=state.now())
+            return {
+                "enabled": True,
+                "generated_at": state.now().isoformat(),
+                **totals,
+                **runs,
+            }
 
         return await guarded(work)
 

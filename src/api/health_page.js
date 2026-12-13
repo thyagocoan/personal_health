@@ -109,7 +109,7 @@ const sendStatuses = new Map([
 // "not_configured", "config_invalid" and "disabled" are the calm not-set-up state (setUpWords).
 const researchReasons = {
   starting: "The research database is starting. Try again in a moment.",
-  schema_behind: "The research database needs an update before this can be shown. The steps are in the README under \"Updating the database\".",
+  schema_behind: "The research database needs an update before this can be shown. The steps are in the user guide, docs/USER_GUIDE.md, under \"Updating the database\".",
   wrong_database: "The dashboard is connected to a database that is not set up as the research store.",
   unavailable: "The research database or search index is unavailable right now. Try again in a few minutes.",
 }
@@ -135,7 +135,7 @@ const storageDetail = "Local storage unavailable"
 const storageMessages = {
   starting: ["The database is starting. Docker Desktop may still be loading."],
   schema_behind: [
-    "The database needs an update before your data can be shown. Stop the Personal Health Dashboard and Receiver tasks, run this command in the project folder (it makes a backup first), then start them again. The steps are in the README under \"Updating the database\".",
+    "The database needs an update before your data can be shown. Stop the Personal Health Dashboard and Receiver tasks, run this command in the project folder (it makes a backup first), then start them again. The steps are in the user guide, docs/USER_GUIDE.md, under \"Updating the database\".",
     "uv run --locked python -m src.api.localdb.migrate apply",
   ],
   key_mismatch: [

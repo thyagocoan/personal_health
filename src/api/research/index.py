@@ -36,6 +36,7 @@ the internal network; still no proxy and no redirects. Outside container mode an
 URL is refused, as before.
 """
 
+import contextlib
 import http.client
 import json
 import math
@@ -430,6 +431,21 @@ def server_version(client: QdrantClient) -> tuple[int, int, int]:
     if match is None:
         raise QdrantError("version-unknown")
     return (int(match.group(1)), int(match.group(2)), int(match.group(3)))
+
+
+def count_points(client: QdrantClient, name: str = ALIAS) -> int | None:
+    """Points in the collection or alias `name` (`POST .../points/count`, exact); None when
+    there is no such collection. Works with the read-only key (RESEARCH-LIVE)."""
+    try:
+        result = client.request("POST", _collection_path(name, "/points/count"), {"exact": True})
+    except QdrantError as error:
+        if error.code == "not-found":
+            return None
+        raise
+    count = result.get("count") if isinstance(result, Mapping) else None
+    if type(count) is not int or count < 0:
+        raise QdrantError("invalid-response")
+    return count
 
 
 def switch_alias(client: QdrantClient, build: str, alias: str = ALIAS) -> str | None:
@@ -921,6 +937,7 @@ class Indexer:
         fallback_local: bool = False,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         batch: int = BATCH,
+        progress: Callable[[Mapping[str, int]], None] | None = None,
     ):
         if local is None and hosted is None:
             raise IndexBuildError("no-embedder")
@@ -934,8 +951,23 @@ class Indexer:
         self.fallback_local = fallback_local
         self._now = now
         self._batch = batch
+        # RESEARCH-LIVE: called after each written batch with `chunks_written` and
+        # `chunks_pending` (integers only). A failing callback never stops the index run.
+        self._progress = progress
 
     # ---- helpers
+
+    def _report(self, state: dict) -> None:
+        if self._progress is None:
+            return
+        counts = state["counts"]
+        with contextlib.suppress(Exception):
+            self._progress(
+                {
+                    "chunks_written": int(counts["chunks_written"]),
+                    "chunks_pending": int(counts.get("chunks_pending", 0)),
+                }
+            )
 
     def _dense(
         self, rows: Sequence[ChunkRow], reused: Mapping[uuid.UUID, list[float]], state: dict
@@ -1138,11 +1170,19 @@ class Indexer:
 
     # ---- run
 
-    def run(self, *, mode: str = "incremental", build: str | None = None) -> IndexReport:
+    def run(
+        self, *, mode: str = "incremental", build: str | None = None, limit: int | None = None
+    ) -> IndexReport:
         """Index pending chunks; `full` writes every searchable chunk into `build` and, after
-        validation, switches the alias to it (the previous build is kept for rollback)."""
+        validation, switches the alias to it (the previous build is kept for rollback).
+
+        `limit` (incremental only, RESEARCH-BATCH): write at most this many chunks; the rest
+        stay pending for the next run, `counts["limited"]` says so and the outcome is `done`.
+        """
         if mode not in {"incremental", "full"}:
             raise IndexBuildError("mode-invalid")
+        if limit is not None and (type(limit) is not int or limit < 1 or mode != "incremental"):
+            raise IndexBuildError("limit-invalid")
         check_separation(self.qdrant)
         previous = alias_target(self.qdrant)
         if build is None:
@@ -1164,6 +1204,7 @@ class Indexer:
                 "items_removed": 0,
                 "items_payload_refreshed": 0,
                 "sparse_version": SPARSE_VERSION,
+                "limited": False,
             },
         }
         started = self._now()
@@ -1207,10 +1248,17 @@ class Indexer:
                 after = _NIL
                 stopped = False
                 while True:
+                    size = self._batch
+                    if limit is not None:
+                        size = min(size, limit - state["counts"]["chunks_written"])
+                        if size <= 0:
+                            counts = state["counts"]
+                            counts["limited"] = counts["chunks_written"] < counts["chunks_pending"]
+                            break
                     rows = [
                         _row(r)
                         for r in conn.execute(
-                            _PENDING_SQL, {**params, "after": after, "limit": self._batch}
+                            _PENDING_SQL, {**params, "after": after, "limit": size}
                         ).fetchall()
                     ]
                     if not rows:
@@ -1234,6 +1282,7 @@ class Indexer:
                     )
                     conn.commit()
                     state["counts"]["chunks_written"] += len(rows)
+                    self._report(state)
                 if stopped:
                     outcome = "partial"
                 else:

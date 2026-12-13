@@ -770,3 +770,13 @@ def test_the_receipt_says_the_health_page_lists_only_own_data_sends():
         "Details of what was sent are not available for this question. It may have reached "
         "OpenRouter. If Use my health data was on, the Health page lists the send."
     )
+
+
+def test_the_own_data_notice_opens_the_ask_me_tab_of_the_system_page():
+    """SYSTEM-TABS L5: the System page is in tabs; the notice opens the Ask me and sharing tab."""
+    start = SCRIPT.index('const link = element("a", "", "Open System page")')
+    block = SCRIPT[start : start + 120]
+    assert 'link.href = "/system#askme"' in block
+    assert 'link.href = "/system"\n' not in SCRIPT
+    assert 'id="tab-askme"' in SYSTEM_PAGE
+    assert 'id="askme" aria-labelledby="askme-title"' in SYSTEM_PAGE

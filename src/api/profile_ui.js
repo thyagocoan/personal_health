@@ -49,7 +49,7 @@ const storageDetail = "Local storage unavailable"
 const storageMessages = {
   starting: ["The database is starting. Docker Desktop may still be loading."],
   schema_behind: [
-    "The database needs an update before your data can be shown. Stop the Personal Health Dashboard and Receiver tasks, run this command in the project folder (it makes a backup first), then start them again. The steps are in the README under \"Updating the database\".",
+    "The database needs an update before your data can be shown. Stop the Personal Health Dashboard and Receiver tasks, run this command in the project folder (it makes a backup first), then start them again. The steps are in the user guide, docs/USER_GUIDE.md, under \"Updating the database\".",
     "uv run --locked python -m src.api.localdb.migrate apply",
   ],
   key_mismatch: [

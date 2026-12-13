@@ -637,6 +637,7 @@ async function loadPage(moveFocus = false) {
   if (status.last_run == null) setText(byId("results-empty"), "No daily update has run yet, so there is nothing to search.")
   if (moveFocus) byId("research-content").focus()
   loadTopics()
+  loadLibrary(false)
 }
 
 async function refreshStatus(announce) {
@@ -774,6 +775,641 @@ function askSettingText(ai) {
   if (ai.ask_enabled === false) return "Switched off"
   if (ai.ask_enabled !== true) return missing("Not reported")
   return ai.ask_configured === false ? "Switched on, but no OpenRouter key for Ask AI" : "Switched on"
+}
+
+// ----- Research pipeline picture (PIPELINE-VIEW) -----
+// A decorative picture of the daily research update: the public sources on the left, then each
+// step to "Ready to search", with packets flowing into the step being worked on. It is
+// aria-hidden: the counts in text beside it stay what a screen reader reads. CSS animations of
+// transform and opacity only, none with prefers-reduced-motion, paused while the page is hidden.
+// The same block is in system_ui.js and research_ui.js; tests/unit/test_research_pipeline_ui.py
+// keeps the two equal. Glyphs are simple line drawings made for this page, not logos.
+const researchPipeline = (() => {
+  const svgNS = "http://www.w3.org/2000/svg"
+  const numbers = new Intl.NumberFormat()
+  const glyphs = {
+    pubmed: [["path", "M12 6.5C10 5 7 4.6 4 5v13c3-.4 6 0 8 1.5 2-1.5 5-1.9 8-1.5V5c-3-.4-6 0-8 1.5Z"], ["path", "M12 6.5V19"]],
+    europepmc: [["circle", "12 12 8"], ["path", "M4 12h16"], ["path", "M12 4c2.4 2.2 3.5 5 3.5 8s-1.1 5.8-3.5 8c-2.4-2.2-3.5-5-3.5-8s1.1-5.8 3.5-8Z"]],
+    ctgov: [["path", "M8 5H6.5A1.5 1.5 0 0 0 5 6.5v13A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 17.5 5H16"], ["path", "M9 3.5h6V6H9Z"], ["path", "M8.5 13.5l2.5 2.5 4.5-5"]],
+    rxiv: [["path", "M9.5 3.5h5M10.5 3.5V9l-5 9.2A1.9 1.9 0 0 0 7.2 21h9.6a1.9 1.9 0 0 0 1.7-2.8L13.5 9V3.5"], ["path", "M7.8 15h8.4"]],
+    crossref: [["path", "M10.5 13.5a3.5 3.5 0 0 1 0-5l2-2a3.5 3.5 0 0 1 5 5l-1.2 1.2"], ["path", "M13.5 10.5a3.5 3.5 0 0 1 0 5l-2 2a3.5 3.5 0 0 1-5-5l1.2-1.2"]],
+    openalex: [["path", "M6.5 7l5.5 5.5M17.5 6.5 12 12.5M12 12.5l-5 5M12 12.5l5.5 4.5"], ["circle", "6.5 7 2"], ["circle", "17.5 6.5 2"], ["circle", "12 12.5 2.2"], ["circle", "7 17.5 2"], ["circle", "17.5 17 2"]],
+    download: [["path", "M12 4v10.5"], ["path", "M7.5 10 12 14.5 16.5 10"], ["path", "M5 19.5h14"]],
+    chunks: [["path", "M5 4.5h14v4H5Z"], ["path", "M5 10.5h6v4H5ZM13 10.5h6v4h-6Z"], ["path", "M5 16.5h3.5v3H5ZM10.25 16.5h3.5v3h-3.5ZM15.5 16.5H19v3h-3.5Z"]],
+    vectors: [["path", "M12 3.5l7.5 4.2v8.6L12 20.5l-7.5-4.2V7.7Z"], ["path", "M12 12l7.5-4.3M12 12v8.5M12 12 4.5 7.7"]],
+    summaries: [["path", "M5 7h6M5 11h5M5 15h9M5 19h11"], ["path", "M17 3.5l1.1 2.6 2.6 1.1-2.6 1.1L17 10.9l-1.1-2.6-2.6-1.1 2.6-1.1Z"]],
+    ready: [["circle", "10.5 10.5 6.5"], ["path", "M15.3 15.3 20 20"], ["path", "M7.8 10.6l2 2 3.6-3.6"]],
+    check: [["path", "M5.5 12.5l4 4 9-9"]],
+  }
+  const sources = [["pubmed", "PubMed"], ["europepmc", "Europe PMC"], ["ctgov", "ClinicalTrials.gov"],
+    ["rxiv", "medRxiv and bioRxiv"], ["crossref", "Crossref"], ["openalex", "OpenAlex"]]
+  // The sources asked again in the "enrich" stage (licence, open access and updates;
+  // api.research.run_progress RESEARCH-BATCH-2): only these flow then.
+  const enrichers = new Set(["europepmc", "ctgov", "crossref", "openalex"])
+  // count: the number shown; done/total: a part-of meter; rate: ms per item; pace: the count
+  // whose rise speeds up the packets flowing into the step.
+  const steps = [
+    { key: "download", title: "Download", count: "new_items", units: ["new paper", "new papers"], rate: "ms_per_new_item", per: "paper", done: "windows_done", total: "windows_total", of: "source windows", extra: "enrich_done", pace: "fetched" },
+    { key: "chunks", title: "Split into chunks", count: "chunks_written", units: ["chunk", "chunks"], pace: "chunks_written" },
+    { key: "vectors", title: "Vectorise", note: "Qdrant", count: "vectors_upserted", units: ["vector", "vectors"], rate: "ms_per_vector", per: "vector", done: "vectors_upserted", total: "vectors_queue", cap: "vectorise_cap", of: "in the queue", pace: "vectors_upserted" },
+    { key: "summaries", title: "AI summaries", count: "summaries_written", units: ["summary", "summaries"], rate: "ms_per_summary", per: "summary", done: "summaries_written", total: "summaries_queue", of: "in the queue", pace: "summaries_written" },
+    { key: "ready", title: "Ready to search" },
+  ]
+  const countKeys = ["fetched", "new_items", "chunks_written", "vectors_upserted", "vectors_queue", "vectorise_cap", "summaries_written", "summaries_queue", "windows_done", "windows_total", "enrich_done", "enrich_total", "ms_per_new_item", "ms_per_vector", "ms_per_summary"]
+  // The step each run stage feeds (api.research.run_progress.STAGES); "starting" feeds none yet.
+  const stageSteps = { starting: -1, sources: 0, enrich: 0, chunks: 1, vectors: 2, summaries: 3, intervals: 4, finishing: 4 }
+  // research.daily progress codes and the stage after each (run_progress._STAGE_OF), and the
+  // stage after each number of finished platform steps (research_jobs.DAILY_STEP).
+  const phaseStages = { "run.start": "sources", "sources.batch": "sources", "sources.enrich": "enrich", "run.sources": "chunks", "chunks.batch": "chunks", "index.batch": "vectors", "run.index": "summaries", "summaries.item": "summaries", "run.summaries": "intervals", "run.done": "finishing" }
+  const finishedStages = ["sources", "chunks", "summaries", "intervals", "finishing"]
+  // Seconds a packet takes along a connector: counts not rising for a while, then faster rises.
+  const paces = [3.6, 2.4, 1.6, 1]
+  const paceSamples = new Map()
+
+  document.addEventListener("visibilitychange", () => document.documentElement.toggleAttribute("data-rp-paused", document.hidden))
+
+  function rpCount(value) {
+    return Number.isSafeInteger(value) && value >= 0 ? value : null
+  }
+
+  function rpNode(tag, className, text) {
+    const node = document.createElement(tag)
+    if (className) node.className = className
+    if (text !== undefined) node.textContent = text
+    return node
+  }
+
+  function rpGlyph(name, className) {
+    const svg = document.createElementNS(svgNS, "svg")
+    svg.setAttribute("viewBox", "0 0 24 24")
+    svg.setAttribute("class", className)
+    svg.setAttribute("focusable", "false")
+    for (const [tag, value] of glyphs[name]) {
+      const shape = document.createElementNS(svgNS, tag)
+      if (tag === "circle") {
+        const [cx, cy, r] = value.split(" ")
+        shape.setAttribute("cx", cx)
+        shape.setAttribute("cy", cy)
+        shape.setAttribute("r", r)
+      } else {
+        shape.setAttribute("d", value)
+      }
+      svg.append(shape)
+    }
+    return svg
+  }
+
+  function rpSeconds(ms) {
+    const value = rpCount(ms)
+    if (value === null) return ""
+    const seconds = value / 1000
+    if (seconds < 0.01) return "under 0.01 s"
+    const digits = seconds < 1 ? 2 : seconds < 10 ? 1 : 0
+    return (digits ? seconds.toFixed(digits) : numbers.format(Math.round(seconds))) + " s"
+  }
+
+  // The counts the picture uses, whole numbers only; anything else is left out.
+  function pick(counts) {
+    const found = {}
+    const values = typeof counts === "object" && counts !== null ? counts : {}
+    for (const key of countKeys) if (rpCount(values[key]) !== null) found[key] = values[key]
+    return found
+  }
+
+  // The run stage from a research.daily progress code, else from the steps finished so far.
+  function stageOf(phase, finished) {
+    if (typeof phase === "string" && phase.startsWith("intervals.")) return "intervals"
+    if (Object.hasOwn(phaseStages, phase)) return phaseStages[phase]
+    const done = rpCount(finished)
+    return done === null ? null : finishedStages[Math.min(done, finishedStages.length - 1)]
+  }
+
+  // 0 to 3 from how fast `value` rose since the last different value seen under `key`.
+  function rpPace(key, value) {
+    if (value === null) return 1
+    const now = Date.now()
+    const seen = paceSamples.get(key)
+    if (!seen || value < seen.value) {
+      if (paceSamples.size > 32) paceSamples.clear()
+      paceSamples.set(key, { value, at: now, level: 1 })
+      return 1
+    }
+    if (value === seen.value) {
+      if (now - seen.at > 20000) seen.level = 0
+      return seen.level
+    }
+    const rate = (value - seen.value) / Math.max(0.5, (now - seen.at) / 1000)
+    const level = rate >= 20 ? 3 : rate >= 2 ? 2 : 1
+    paceSamples.set(key, { value, at: now, level })
+    return level
+  }
+
+  function rpLink(state, packets, className) {
+    const link = rpNode("div", className)
+    link.dataset.state = state
+    link.append(rpNode("span", "rp-track"))
+    if (state === "flow") for (let index = 0; index < packets; index += 1) link.append(rpNode("span", "rp-packet"))
+    return link
+  }
+
+  function rpStep(step, state, values, live) {
+    const node = rpNode("div", "rp-step")
+    node.dataset.step = step.key
+    node.dataset.state = state
+    const icon = rpNode("span", "rp-icon")
+    icon.append(rpGlyph(step.key, "rp-svg"))
+    node.append(icon)
+    if (state === "done") {
+      const badge = rpNode("span", "rp-check")
+      badge.append(rpGlyph("check", "rp-svg"))
+      node.append(badge)
+    } else if (state === "active") {
+      node.append(rpNode("span", "rp-now", "Now"))
+    }
+    const title = rpNode("span", "rp-title", step.title)
+    if (step.note) title.append(" ", rpNode("span", "rp-note", step.note))
+    node.append(title)
+    const value = rpCount(values[step.count])
+    const amount = rpNode("span", "rp-amount")
+    if (value === null) {
+      amount.classList.add("rp-missing")
+      amount.textContent = live ? "Not reported yet" : "Not recorded"
+    } else {
+      amount.append(rpNode("span", "rp-number", numbers.format(value)), " ", rpNode("span", "rp-unit", step.units[value === 1 ? 0 : 1]))
+    }
+    node.append(amount)
+    const done = rpCount(values[step.done])
+    let total = rpCount(values[step.total])
+    const cap = rpCount(values[step.cap])
+    if (total !== null && cap) total = Math.min(total, cap)
+    if (done !== null && total && done <= total) {
+      node.append(rpNode("span", "rp-sub", numbers.format(done) + " of " + numbers.format(total) + " " + step.of))
+      const meter = rpNode("span", "rp-meter")
+      const fill = rpNode("span", "rp-fill")
+      fill.style.setProperty("--rp-fill", String(done / total))
+      meter.append(fill)
+      node.append(meter)
+    }
+    const checked = rpCount(values[step.extra])
+    const toCheck = rpCount(values[step.extra && step.extra.replace("_done", "_total")])
+    if (checked !== null && toCheck && checked <= toCheck) {
+      node.append(rpNode("span", "rp-sub", numbers.format(checked) + " of " + numbers.format(toCheck) + " checked for licence and open access"))
+    }
+    const seconds = rpSeconds(values[step.rate])
+    if (seconds) node.append(rpNode("span", "rp-rate", seconds + " per " + step.per))
+    return node
+  }
+
+  function rpReady(state, stage, outcome, ready) {
+    const node = rpNode("div", "rp-step rp-ready")
+    node.dataset.step = "ready"
+    node.dataset.state = state
+    const icon = rpNode("span", "rp-icon")
+    icon.append(rpGlyph("ready", "rp-svg"))
+    node.append(icon)
+    if (state === "done") {
+      const badge = rpNode("span", "rp-check")
+      badge.append(rpGlyph("check", "rp-svg"))
+      node.append(badge)
+    } else if (state === "active") {
+      node.append(rpNode("span", "rp-now", "Now"))
+    }
+    node.append(rpNode("span", "rp-title", "Ready to search"))
+    const words = outcome === "done" ? "Ready" : outcome === "partial" ? "Partly finished" : outcome === "stopped" ? "Did not finish"
+      : outcome ? "Not recorded" : stage === "intervals" ? "Searchable now" : stage === "finishing" ? "Finishing" : "Waiting"
+    const amount = rpNode("span", "rp-amount rp-words", words)
+    if (outcome === "partial" || outcome === "stopped") amount.classList.add("rp-attention")
+    node.append(amount)
+    if (stage === "intervals") node.append(rpNode("span", "rp-sub", "Looking for test intervals (AI)"))
+    const count = rpCount(ready)
+    if (outcome === "done" && count !== null) node.append(rpNode("span", "rp-sub", numbers.format(count) + (count === 1 ? " paper" : " papers") + " searchable"))
+    return node
+  }
+
+  // state: {live: true, stage, counts, key} while a run goes on, or {live: false, outcome:
+  // "done" | "partial" | "stopped" | "unknown", counts, ready} for the last finished run.
+  function build(state) {
+    const live = state.live === true
+    const values = pick(state.counts)
+    const at = live ? (stageSteps[state.stage] ?? -1) : null
+    const outcome = live ? null : ["done", "partial", "stopped"].includes(state.outcome) ? state.outcome : "unknown"
+    const root = rpNode("div", "rp")
+    root.setAttribute("aria-hidden", "true")
+    root.dataset.mode = live ? "live" : "last"
+    if (live && state.stage) root.dataset.stage = state.stage
+    const flowing = live && at >= 0 ? steps[at] : null
+    const enriching = live && state.stage === "enrich"
+    const paceKey = enriching ? "enrich_done" : flowing?.pace
+    const level = flowing ? rpPace(String(state.key) + ":" + (enriching ? "enrich" : flowing.key), rpCount(values[paceKey])) : 1
+    root.style.setProperty("--rp-dur", paces[level] + "s")
+    // A negative delay from the page clock keeps the packets where they were when the block is
+    // drawn again with new counts.
+    root.style.setProperty("--rp-t", (-performance.now() / 1000).toFixed(3) + "s")
+
+    const head = rpNode("div", "rp-head")
+    const pill = rpNode("span", "rp-pill")
+    pill.append(rpNode("span", "rp-dot"), live ? "Live" : "Last finished run")
+    head.append(rpNode("span", "rp-heading", "Research pipeline"), pill)
+    const scene = rpNode("div", "rp-scene")
+    const plane = rpNode("div", "rp-plane")
+    const linkState = (index) => live ? (index === at ? "flow" : index < at ? "done" : "wait") : outcome === "done" ? "done" : "idle"
+    const stepState = (index) => live ? (index === at ? "active" : index < at ? "done" : "wait") : outcome === "done" ? "done" : "idle"
+
+    const tiles = rpNode("div", "rp-sources")
+    tiles.dataset.state = linkState(0) === "flow" ? "active" : linkState(0)
+    for (const [key, name] of sources) {
+      const tile = rpNode("div", "rp-tile")
+      tile.dataset.source = key
+      const tileLink = enriching && !enrichers.has(key) ? "done" : linkState(0)
+      tile.dataset.state = tileLink === "flow" ? "active" : tileLink
+      const chip = rpNode("span", "rp-chip")
+      chip.append(rpGlyph(key, "rp-svg"))
+      const label = rpNode("span", "rp-name")
+      // "ClinicalTrials.gov" may wrap before its dot, never inside a word.
+      const dot = name.lastIndexOf(".")
+      if (dot > 0) label.append(name.slice(0, dot), document.createElement("wbr"), name.slice(dot))
+      else label.textContent = name
+      tile.append(chip, label, rpLink(tileLink, 1, "rp-stub"))
+      tiles.append(tile)
+    }
+    plane.append(tiles)
+    steps.forEach((step, index) => {
+      plane.append(rpLink(linkState(index), 3, "rp-link"))
+      plane.append(step.key === "ready"
+        ? rpReady(stepState(index), live ? state.stage : null, outcome, state.ready)
+        : rpStep(step, stepState(index), values, live))
+    })
+    scene.append(plane)
+    root.append(head, scene)
+    return root
+  }
+
+  // The same counts in one sentence, for a place with no counts in text beside the picture.
+  function summary(state) {
+    const values = pick(state.counts)
+    return steps.filter((step) => step.count).map((step) => {
+      const value = rpCount(values[step.count])
+      return step.title + ": " + (value === null ? "not recorded" : numbers.format(value) + " " + step.units[value === 1 ? 0 : 1])
+    }).join(". ") + "."
+  }
+
+  return { build, pick, stageOf, summary }
+})()
+// ----- End of the research pipeline picture -----
+
+// ----- Research library (GET /v1/research/library, RESEARCH-LIVE) -----
+
+// Polled every 4 s while a daily update runs, otherwise on load and at most once a minute, and
+// never while the page is hidden. Counts only: no title or question is in this answer.
+const libraryLivePoll = 4000
+const libraryIdlePoll = 60000
+// A running update whose counts are older than this gets a "No progress reported" note.
+const libraryQuietMs = 10 * 60 * 1000
+const libraryStageWords = {
+  starting: "Starting",
+  sources: "Downloading from the public databases",
+  enrich: "Checking licences and open access",
+  chunks: "Splitting new papers into text chunks",
+  vectors: "Vectorising text chunks for meaning search",
+  summaries: "Writing AI summaries",
+  intervals: "Looking for test intervals in papers (AI)",
+  finishing: "Finishing",
+}
+const libraryOutcomeWords = {
+  done: "Completed",
+  partial: "Partly completed: some steps did not finish",
+  failed: "Failed",
+}
+// [label, count key, optional key of the total it counts towards]
+const libraryRunCounts = [
+  ["Downloaded", "fetched"],
+  ["Requests to public databases", "requests"],
+  ["New papers found", "new_items"],
+  ["Already in the library", "known_items"],
+  ["Updated", "changed_items"],
+  ["Retractions flagged", "retractions_flagged"],
+  ["Indexed (text chunks)", "chunks_written"],
+  ["Vectorised for meaning search", "vectors_upserted", "vectors_queue"],
+  ["AI summaries written", "summaries_written", "summaries_queue"],
+  ["AI summaries refused by the checks", "summaries_rejected"],
+  ["AI summaries skipped, no key", "summaries_skipped_no_key"],
+  ["Problems recorded", "failures"],
+]
+const libraryModeWords = {
+  hybrid: "Meaning and keyword search",
+  sparse_only: "Keyword search only",
+  full_text: "Basic text search only",
+}
+const libraryModelWords = {
+  present: "On this PC",
+  missing: "Missing, so meaning search is off",
+  not_configured: "Not set up",
+}
+const libraryIndexWords = {
+  no_collection: "No search index has been built yet",
+  not_configured: "The search index is not set up for this page",
+  unavailable: "the search index did not answer",
+}
+let library = null
+let libraryTimer = 0
+let libraryBusy = false
+let libraryLastAt = 0
+let libraryState = ""
+
+function libraryRunning() {
+  return library?.current_run?.state === "running"
+}
+
+// Zero is a count; a value the server did not send is "Not recorded"; a value it could not
+// read is "Unknown". The three look different.
+function libraryCount(value, total) {
+  const number = count(value)
+  if (number === null) return missing("Not recorded")
+  const whole = count(total)
+  // "X of Y" only while Y is a real bound: a step can write more than it found waiting.
+  const bounded = whole !== null && whole > 0 && number <= whole
+  return numberFormat.format(number) + (bounded ? " of " + numberFormat.format(whole) : "")
+}
+
+function libraryUnknown(reason) {
+  const node = element("span")
+  node.append(element("span", "badge-inline", "Unknown"))
+  if (reason) node.append(" " + reason)
+  return node
+}
+
+function elapsedText(seconds) {
+  const total = count(seconds)
+  if (total === null) return ""
+  const whole = Math.floor(total)
+  const hours = Math.floor(whole / 3600)
+  const minutes = Math.floor((whole % 3600) / 60)
+  const rest = whole % 60
+  if (hours) return hours + " h " + String(minutes).padStart(2, "0") + " min"
+  if (minutes) return minutes + " min " + String(rest).padStart(2, "0") + " s"
+  return rest + " s"
+}
+
+// Whole minutes since the run last wrote its counts, by the server's clock (`generated_at`),
+// when that is more than libraryQuietMs; otherwise null.
+function quietMinutes(updatedAt, generatedAt) {
+  const written = Date.parse(text(updatedAt))
+  if (Number.isNaN(written)) return null
+  const server = Date.parse(text(generatedAt))
+  const age = (Number.isNaN(server) ? Date.now() : server) - written
+  return age > libraryQuietMs ? Math.floor(age / 60000) : null
+}
+
+// RESEARCH-BATCH: per-document times and the run's limits.
+function secondsText(ms) {
+  const value = count(ms)
+  if (value === null) return ""
+  const seconds = value / 1000
+  if (seconds < 0.01) return "under 0.01 s"
+  const digits = seconds < 1 ? 2 : seconds < 10 ? 1 : 0
+  return (digits ? seconds.toFixed(digits) : numberFormat.format(Math.round(seconds))) + " s"
+}
+
+function rateText(ms, what) {
+  const seconds = secondsText(ms)
+  if (!seconds) return missing("Not measured yet")
+  return (seconds.startsWith("under") ? "" : "about ") + seconds + " per " + what
+}
+
+function megabytes(bytes) {
+  const value = count(bytes)
+  if (value === null) return ""
+  const mb = value / 1048576
+  return (mb < 10 ? mb.toFixed(1) : numberFormat.format(Math.round(mb))) + " MB"
+}
+
+// "about 3.2 h" or "about 40 min" for `items` at `ms` each; "" without a measured rate.
+function estimateText(items, ms) {
+  const waiting = count(items)
+  const each = count(ms)
+  if (waiting === null || each === null || waiting === 0) return ""
+  const minutes = (waiting * each) / 60000
+  if (minutes < 60) return "about " + Math.max(1, Math.round(minutes)) + " min"
+  const hours = minutes / 60
+  return "about " + (hours < 10 ? hours.toFixed(1) : numberFormat.format(Math.round(hours))) + " h"
+}
+
+function skippedText(values) {
+  const skipped = count(values.sources_skipped_cap)
+  if (skipped === null) return missing("Not recorded")
+  if (skipped === 0) return "0"
+  const downloaded = count(values.download_bytes)
+  const budget = count(values.download_cap_bytes)
+  const newCap = count(values.new_items_cap)
+  const windows = numberFormat.format(skipped) + (skipped === 1 ? " window" : " windows")
+  if (downloaded !== null && budget !== null && budget > 0 && downloaded >= budget) {
+    return windows + ": this run's download limit reached (continues next run)"
+  }
+  if (newCap !== null && newCap > 0 && count(values.new_items) >= newCap) {
+    return windows + ": this run's limit on new papers reached (continues next run)"
+  }
+  return windows + ": this run's limit reached (continues next run)"
+}
+
+function addRunCounts(container, counts, finished = false) {
+  const values = isObject(counts) ? counts : null
+  if (values === null) {
+    for (const [label] of libraryRunCounts) addFact(container, label, missing("Not recorded"))
+    return
+  }
+  const newCap = count(values.new_items_cap)
+  if (newCap !== null && newCap > 0) addFact(container, "Papers this run", libraryCount(values.new_items, newCap))
+  const vectorCap = count(values.vectorise_cap)
+  for (const [label, key, totalKey] of libraryRunCounts) {
+    let total = totalKey ? values[totalKey] : null
+    if (key === "vectors_upserted" && vectorCap !== null && vectorCap > 0 && count(total) !== null) total = Math.min(total, vectorCap)
+    addFact(container, label, libraryCount(values[key], total))
+  }
+  addFact(container, "Source windows", libraryCount(values.windows_done, values.windows_total))
+  // RESEARCH-BATCH-2: Europe PMC, OpenAlex, Crossref and CT.gov checks of stored papers.
+  const checked = libraryCount(values.enrich_done, values.enrich_total)
+  addFact(container, "Checking licences and open access", typeof checked === "string" ? checked + " papers" : checked)
+  addFact(container, "Skipped", skippedText(values))
+  const downloaded = megabytes(values.download_bytes)
+  const budget = megabytes(values.download_cap_bytes)
+  addFact(container, "Downloaded this run", downloaded
+    ? downloaded + (budget ? " of the " + budget + " limit" : "") : missing("Not recorded"))
+  addFact(container, "Time per paper downloaded", rateText(values.ms_per_new_item, "paper downloaded"))
+  addFact(container, "Time per chunk vectorised", rateText(values.ms_per_vector, "chunk vectorised"))
+  addFact(container, "Time per AI summary", rateText(values.ms_per_summary, "AI summary"))
+  if (finished) {
+    for (const [label, key] of [
+      ["Time downloading", "stage_seconds_sources"],
+      ["Time splitting into chunks", "stage_seconds_chunks"],
+      ["Time vectorising", "stage_seconds_vectors"],
+      ["Time writing AI summaries", "stage_seconds_summaries"],
+    ]) addFact(container, label, elapsedText(values[key]) || missing("Not recorded"))
+  }
+}
+
+// The newest measured time per chunk vectorised: this run's, else the last finished run's.
+function vectorRate(data) {
+  for (const run of [data.current_run, data.last_run]) {
+    const ms = count(object(object(run).counts).ms_per_vector)
+    if (ms !== null) return ms
+  }
+  return null
+}
+
+// PIPELINE-VIEW: the decorative pipeline picture beside the counts (aria-hidden; the facts stay
+// the text). Its holder is made once, right after the element `afterId`.
+const libraryPictureOutcomes = { done: "done", partial: "partial", failed: "stopped" }
+
+function libraryPicture(id, afterId) {
+  let holder = byId(id)
+  if (!holder) {
+    holder = document.createElement("div")
+    holder.id = id
+    holder.className = "library-picture"
+    byId(afterId).after(holder)
+  }
+  return holder
+}
+
+function renderLibrary() {
+  const data = object(library)
+  const run = isObject(data.current_run) ? data.current_run : null
+  const live = byId("library-live")
+  live.hidden = run === null
+  if (run !== null) {
+    const running = run.state === "running"
+    setText(byId("library-live-title"), running ? "Daily update running now" : "Daily update stopped before it finished")
+    const stage = libraryStageWords[text(run.stage)] ?? "Step not reported"
+    const parts = [(running ? "Now: " : "Stopped during: ") + stage]
+    const elapsed = elapsedText(run.elapsed_seconds)
+    if (elapsed) parts.push((running ? "running for " : "started ") + elapsed + (running ? "" : " ago"))
+    const written = formatTime(run.updated_at)
+    if (written) parts.push("counts written " + written)
+    const quiet = quietMinutes(run.updated_at, data.generated_at)
+    if (running && quiet !== null) parts.push("No progress reported for " + quiet + " min")
+    if (!running) parts.push("the next daily update closes it and carries on")
+    setText(byId("library-live-line"), parts.join(" · "))
+    const picture = libraryPicture("library-live-picture", "library-live-line")
+    picture.hidden = !running
+    picture.replaceChildren(...(running ? [researchPipeline.build({
+      live: true, stage: text(run.stage) || null, counts: run.counts, key: "library:" + text(run.started_at),
+    })] : []))
+    const facts = byId("library-live-facts")
+    facts.replaceChildren()
+    addRunCounts(facts, run.counts)
+  }
+
+  const items = object(data.items)
+  const chunks = object(data.chunks)
+  const summaries = object(data.summaries)
+  const used = object(data.used)
+  const qdrant = object(data.qdrant)
+  const search = object(data.search)
+  const facts = byId("library-facts")
+  facts.replaceChildren()
+  addFact(facts, "Papers", libraryCount(items.total))
+  addFact(facts, "Journal articles", libraryCount(items.article))
+  addFact(facts, "Preprints", libraryCount(items.preprint))
+  addFact(facts, "Trial registrations", libraryCount(items.trial))
+  addFact(facts, "Searchable", libraryCount(items.searchable))
+  addFact(facts, "Hidden by you", libraryCount(items.hidden))
+  addFact(facts, "Retracted or withdrawn", libraryCount(items.retracted))
+  addFact(facts, "Indexed (text chunks)", libraryCount(chunks.total))
+  addFact(facts, "Vectorised for meaning search", libraryCount(chunks.vectorised))
+  const waitingNode = libraryCount(chunks.waiting)
+  const estimate = estimateText(chunks.waiting, vectorRate(data))
+  addFact(facts, "Waiting to be vectorised", typeof waitingNode === "string" && estimate
+    ? waitingNode + ", " + estimate + " at the last measured rate" : waitingNode)
+  const indexState = text(qdrant.state)
+  addFact(facts, "Vectors in the search index", indexState === "ok"
+    ? libraryCount(qdrant.points)
+    : indexState === "unavailable" ? libraryUnknown(libraryIndexWords.unavailable)
+      : indexState ? missing(libraryIndexWords[indexState] ?? "Not reported") : missing("Not recorded"))
+  addFact(facts, "Search mode", libraryModeWords[text(search.mode)] ?? missing("Not reported"))
+  addFact(facts, "Local search model", libraryModelWords[text(search.model)] ?? missing("Not reported"))
+  addFact(facts, "AI summaries written", libraryCount(summaries.written))
+  addFact(facts, "Waiting for an AI summary", libraryCount(summaries.waiting))
+  addFact(facts, "Used in answers (30 days)", libraryCount(used.papers_30d))
+  addFact(facts, "Used in answers (all time)", libraryCount(used.papers_total))
+
+  const last = isObject(data.last_run) ? data.last_run : null
+  // The last finished run's picture, only while no update is running (that one is shown above).
+  const lastPicture = libraryPicture("library-last-picture", "library-last-title")
+  const showLast = last !== null && run === null
+  lastPicture.hidden = !showLast
+  lastPicture.replaceChildren(...(showLast ? [researchPipeline.build({
+    live: false, outcome: libraryPictureOutcomes[text(last.state)] ?? "unknown", counts: last.counts, ready: items.searchable,
+  })] : []))
+  const lastFacts = byId("library-last-facts")
+  lastFacts.replaceChildren()
+  if (last === null) {
+    addFact(lastFacts, "Finished", missing("No daily update has finished yet"))
+  } else {
+    addFact(lastFacts, "Finished", formatTime(last.finished_at))
+    addFact(lastFacts, "Outcome", libraryOutcomeWords[text(last.state)] ?? text(last.state))
+    addFact(lastFacts, "Took", elapsedText(last.elapsed_seconds))
+    if (last.counts == null) {
+      addFact(lastFacts, "Counts", missing("Not recorded for this update"))
+    } else {
+      addRunCounts(lastFacts, last.counts, true)
+    }
+  }
+  const checked = formatTime(data.totals_at)
+  setText(byId("library-checked"), checked ? "Library counts checked " + checked + "." : "")
+}
+
+function scheduleLibrary() {
+  clearTimeout(libraryTimer)
+  libraryTimer = 0
+  if (document.hidden || byId("research-layout").hidden || byId("library-panel").hidden) return
+  const wait = libraryRunning() ? libraryLivePoll : libraryIdlePoll
+  libraryTimer = setTimeout(() => loadLibrary(false), Math.max(0, libraryLastAt + wait - Date.now()))
+}
+
+async function loadLibrary(announce) {
+  if (libraryBusy) return
+  libraryBusy = true
+  clearTimeout(libraryTimer)
+  libraryTimer = 0
+  const wasRunning = libraryRunning()
+  if (announce) setText(byId("library-status"), "Refreshing the library counts…")
+  try {
+    // The button asks for the totals now; the polls take the server's 15 s copy.
+    const data = await request(apiPath + "/library", announce ? { headers: { "X-Research-Refresh": "1" } } : {})
+    libraryLastAt = Date.now()
+    if (data.enabled === false) {
+      byId("library-panel").hidden = true
+      return
+    }
+    library = data
+    setText(byId("library-error"), "")
+    renderLibrary()
+    const state = text(library?.current_run?.state)
+    if (state !== libraryState) {
+      if (state === "running") setText(byId("library-status"), "The daily update is running. The counts below update every few seconds.")
+      else if (libraryState === "running") setText(byId("library-status"), "The daily update has finished.")
+      libraryState = state
+    } else if (announce) {
+      setText(byId("library-status"), "Library counts refreshed.")
+    }
+    if (wasRunning && !libraryRunning()) refreshStatus(false)
+  } catch (error) {
+    libraryLastAt = Date.now()
+    setText(byId("library-error"), "The library counts could not be loaded. " + problemText[problem(error)])
+    if (announce) setText(byId("library-status"), "")
+  } finally {
+    libraryBusy = false
+    scheduleLibrary()
+  }
+}
+
+function libraryVisibility() {
+  if (document.hidden) {
+    clearTimeout(libraryTimer)
+    libraryTimer = 0
+    return
+  }
+  if (library !== null || libraryLastAt) scheduleLibrary()
 }
 
 // ----- Topics -----
@@ -1463,6 +2099,8 @@ function start() {
   })
   byId("mine-toggle").addEventListener("click", toggleMine)
   byId("status-refresh").addEventListener("click", () => refreshStatus(true))
+  byId("library-refresh").addEventListener("click", () => loadLibrary(true))
+  document.addEventListener("visibilitychange", libraryVisibility)
   startChat()
   loadPage(false)
 }

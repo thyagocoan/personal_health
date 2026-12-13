@@ -5,7 +5,7 @@ Retired. The Personal Health system runs in containers; this is kept only for ro
 .DESCRIPTION
 Since the container cutover (13 December 2026) the system runs on the container platform
 and is controlled from http://127.0.0.1:3110/system, or with the docker compose commands in
-README.md ("Run everything in containers"). Without -Legacy this script only says so and
+docs/USER_GUIDE.md ("Run everything in containers"). Without -Legacy this script only says so and
 changes nothing (CONT-20, decision C5 of docs/architecture/CONTAINER_PLATFORM.md).
 
 -Legacy keeps what the rollback in docs/runbooks/CONTAINER_CUTOVER.md needs, until the owner
@@ -49,7 +49,7 @@ $ErrorActionPreference = 'Stop'
 if (-not $Legacy) {
     Write-Host 'The Personal Health system now runs in containers.' -ForegroundColor Cyan
     Write-Host 'Control it from http://127.0.0.1:3110/system, or with the docker compose commands in'
-    Write-Host 'README.md under "Run everything in containers". The health command no longer starts or'
+    Write-Host 'docs\USER_GUIDE.md under "Run everything in containers". The health command no longer starts or'
     Write-Host 'stops anything.'
     Write-Host ''
     Write-Host 'Rollback to the Windows sign-in tasks only (docs\runbooks\CONTAINER_CUTOVER.md):'
@@ -74,7 +74,7 @@ $Only = @($Only | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim().
 foreach ($part in $Only) {
     if ($changing -and $part -in @('storage', 'mobile')) {
         Write-Host "Refused: '$Action' no longer acts on $part. It runs on the container platform; use" -ForegroundColor Red
-        Write-Host 'http://127.0.0.1:3110/system or the docker compose commands in README.md. Nothing was changed.' -ForegroundColor Red
+        Write-Host 'http://127.0.0.1:3110/system or the docker compose commands in docs\USER_GUIDE.md. Nothing was changed.' -ForegroundColor Red
         exit 1
     }
     if ($part -notin $allowed) {

@@ -6,6 +6,12 @@ Subcommands:
                cursors (windows per source, queue, spend, key source) and sends nothing,
                loads no model and writes nothing. `--backfill-years N` sets how far back a
                topic with no cursor starts (default from research.json, else 5).
+               `--max-new-items N` stores at most N new papers and `--max-vectorise N`
+               vectorises at most N chunks this run (defaults: research.json `run`
+               `max_new_items_per_run` and `max_vectorise_per_run`, else no cap); the next
+               run carries on from where this one stopped. `--max-enrich N` bounds each
+               enricher (Europe PMC, OpenAlex, Crossref updates, the CT.gov refresh); without
+               it, a run with a new-papers cap enriches its new papers plus a slice of 100.
   status       Runs, cursor ages, item, chunk and summary counts, outbound requests per host
                over 30 days, AI spend against the caps, the summary queue, rejection codes,
                the key source and the price table age. Counts and ages only: no title,
@@ -59,6 +65,7 @@ output says so. No key, password, title or abstract is ever printed.
 Usage, from the checkout root:
 
   uv run --locked python -m scripts.research_daily run [--home PATH] [--backfill-years N]
+      [--max-new-items N] [--max-vectorise N] [--max-enrich N]
   uv run --locked python -m scripts.research_daily run --dry-run [--home PATH]
   uv run --locked python -m scripts.research_daily status [--home PATH]
   uv run --locked python -m scripts.research_daily resummarise [--home PATH]
@@ -95,6 +102,17 @@ DEBUG_VARIABLE = "PHI_RESEARCH_DEBUG"
 PLATFORM_RUN_VARIABLE = "PHI_OPS_RUN_ID"
 # CONTAINER_PLATFORM CP1 `params_schema`: limit 1..100000.
 MAX_INTERVAL_LIMIT = 100_000
+
+
+def _bounded(high: int):
+    """An argparse type: a plain integer from 1 to `high` (RESEARCH-BATCH per-run caps)."""
+
+    def parse(text: str) -> int:
+        if not (text.isascii() and text.isdecimal()) or not 1 <= int(text) <= high:
+            raise argparse.ArgumentTypeError(f"1 to {high}")
+        return int(text)
+
+    return parse
 
 
 class _Parser(argparse.ArgumentParser):
@@ -143,7 +161,12 @@ def execute(args: argparse.Namespace, deps: job.Deps | None = None) -> int:
         elif args.dry_run:
             report = worker.dry_run(backfill_years=args.backfill_years)
         else:
-            report = worker.run(backfill_years=args.backfill_years)
+            report = worker.run(
+                backfill_years=args.backfill_years,
+                max_new_items=args.max_new_items,
+                max_vectorise=args.max_vectorise,
+                max_enrich=args.max_enrich,
+            )
     except KeyboardInterrupt:
         return _failed(command, "interrupted", job.EXIT_PARTIAL)
     except Exception as error:
@@ -169,6 +192,24 @@ def build_parser() -> argparse.ArgumentParser:
         choices=range(7),
         metavar="0-6",
         help="first-run history for topics without a cursor",
+    )
+    run.add_argument(
+        "--max-new-items",
+        type=_bounded(config.MAX_NEW_ITEMS_PER_RUN),
+        metavar="N",
+        help="store at most N new papers this run; the next run continues (default: research.json)",
+    )
+    run.add_argument(
+        "--max-vectorise",
+        type=_bounded(config.MAX_VECTORISE_PER_RUN),
+        metavar="N",
+        help="vectorise at most N chunks this run; the rest waits (default: research.json)",
+    )
+    run.add_argument(
+        "--max-enrich",
+        type=_bounded(config.MAX_ENRICH_PER_RUN),
+        metavar="N",
+        help="each enricher checks at most N papers this run (default: research.json)",
     )
     status = commands.add_parser("status", help="counts and ages, no titles")
     status.add_argument("--home", help="research home")

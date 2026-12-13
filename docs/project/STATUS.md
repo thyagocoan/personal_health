@@ -270,7 +270,7 @@ The sign-in tasks run from this checkout, so any restart serves the working tree
 
 **Other 13 December additions.**
 - The cutover runbook [`docs/runbooks/CONTAINER_CUTOVER.md`](../runbooks/CONTAINER_CUTOVER.md): about 21 minutes of downtime expected (16 measured plus 5 for the recovery key); plan for 45.
-- `README.md` sections "Run everything in containers" (CONT-19), "Ask me" (ASKME-14) and "Plan next exams" under Blood panels (EXAMS-15).
+- User guide sections (then in `README.md`, now `docs/USER_GUIDE.md`) "Run everything in containers" (CONT-19), "Ask me" (ASKME-14) and "Plan next exams" under Blood panels (EXAMS-15).
 - The commands in `docs/security/RECOVERY.md` were corrected.
 - The Health page gained an "Ask me sends" card, with paging, over `GET /v1/askme/shares`.
 
@@ -319,11 +319,11 @@ CONT-23 and CONT-24 (update check) are deferred to TASK-042.
 
 **Gaps the PM found on 12 December, rechecked on 13 December.** The PM confirmed each file is now present, or the gap is tracked.
 - **CONT-17 migration rehearsal: resolved.** `tests/integration/platform/test_migration_rehearsal.py` and `tests/fixtures/legacy_profile/generate.py` are in the tree, and the 2 M-sample run and its downtime are recorded above and in the runbook (R-025).
-- **Cutover runbook and README: resolved.** `docs/runbooks/CONTAINER_CUTOVER.md` exists, and `README.md` has the container, Ask me and exam-planning sections (CONT-19, ASKME-14, EXAMS-15). CONT-21 is no longer blocked by CONT-19.
+- **Cutover runbook and README: resolved.** `docs/runbooks/CONTAINER_CUTOVER.md` exists, and the user guide (now `docs/USER_GUIDE.md`) has the container, Ask me and exam-planning sections (CONT-19, ASKME-14, EXAMS-15). CONT-21 is no longer blocked by CONT-19.
 - **Test files: resolved or tracked.** `test_system_browser.py` (CONT-16) and `test_askme_browser.py` (ASKME-12) are in the tree. `test_compose_rehearsal.py` is still absent and is tracked as TASK-044.
 - **Update check: tracked.** `test_update_flow.py` (CONT-24) and `src/api/platform/update_check.py` (CONT-23) are still absent and are deferred to TASK-042.
 
-**Not run, or not verified by the PM.** On 13 December the PM ran only `validate_framework.py`. It checked that the named files exist, and that the archived OCR score table, ADR-024, the runbook's measurements, `compose.platform.yaml` and the README headings match the lead's figures. Every test result above is the lead's or an agent's report; the PM did not rerun the migration rehearsal, the browser suites or the full suite. Not run: hosted CI, the full-suite rerun on the final tree (in progress), any step of the live cutover, and any request to the owner's live services.
+**Not run, or not verified by the PM.** On 13 December the PM ran only `validate_framework.py`. It checked that the named files exist, and that the archived OCR score table, ADR-024, the runbook's measurements, `compose.platform.yaml` and the user guide headings (then in `README.md`) match the lead's figures. Every test result above is the lead's or an agent's report; the PM did not rerun the migration rehearsal, the browser suites or the full suite. Not run: hosted CI, the full-suite rerun on the final tree (in progress), any step of the live cutover, and any request to the owner's live services.
 
 ### OCR-AGREE-12 C3 re-rehearsal (M-B), 13 December 2026
 

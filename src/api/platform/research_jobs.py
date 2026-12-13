@@ -77,6 +77,13 @@ DAILY_KIND = "research.daily"
 RUN_PROGRESS_KEYS = (
     "requests", "fetched", "new_items", "changed_items", "retracted", "chunks_indexed",
     "summaries_written", "summaries_rejected", "sources_ok", "sources_failed", "spend_microusd",
+    "known_items", "retractions_flagged", "chunks_written", "vectors_queue", "vectors_upserted",
+    "summaries_queue", "summaries_skipped_no_key", "failures",
+    "capped", "new_items_cap", "vectorise_cap", "sources_skipped_cap", "windows_done",
+    "windows_total", "download_bytes", "download_cap_bytes", "stage_seconds_sources",
+    "stage_seconds_chunks", "stage_seconds_vectors", "stage_seconds_summaries",
+    "ms_per_new_item", "ms_per_vector", "ms_per_summary",
+    "enrich_done", "enrich_total", "enrich_cap",
 )  # fmt: skip
 #: ``api.research.job.INTERVAL_PROGRESS_KEYS`` (pinned by a test).
 INTERVAL_PROGRESS_KEYS = (
@@ -92,11 +99,22 @@ PARITY_KEYS = ("requests", "spend_microusd", "passed")
 #: ``scripts.research_daily``: backfill years 0-6 and ``--limit`` 1-100000 (pinned by a test).
 MAX_BACKFILL_YEARS = 6
 MAX_LIMIT = 100_000
-#: Steps of ``research.daily`` (``api.research.job.RUN_PROGRESS_CODES`` and the interval step).
+#: ``research.daily`` ``max_new_items`` and ``max_vectorise`` (RESEARCH-BATCH), the same bounds
+#: as research.json ``run.max_new_items_per_run`` and ``run.max_vectorise_per_run``
+#: (``api.research.config``, pinned by a test).
+MAX_NEW_ITEMS = 100_000
+MAX_VECTORISE = 1_000_000
+MAX_ENRICH = 100_000
+#: Steps of ``research.daily`` (``api.research.job.RUN_PROGRESS_CODES``, the batch codes of
+#: ``api.research.job.BATCH_PROGRESS_CODES`` and the interval step): steps finished so far.
 DAILY_STEPS = 4
 DAILY_STEP = {
     "run.start": 0,
+    "sources.batch": 0,
+    "sources.enrich": 0,
     "run.sources": 1,
+    "chunks.batch": 1,
+    "index.batch": 1,
     "run.index": 2,
     "summaries.item": 2,
     "run.summaries": 3,
@@ -122,7 +140,13 @@ JOBS = (
         max_minutes=180,
         exclusive_group=INDEX_GROUP,
         schedule=Schedule(time(14, 30)),
-        params={"backfill_years": IntParam(0, MAX_BACKFILL_YEARS, "--backfill-years")},
+        params={
+            "backfill_years": IntParam(0, MAX_BACKFILL_YEARS, "--backfill-years"),
+            # RESEARCH-BATCH: this run only; scheduled runs use research.json's `run` caps.
+            "max_new_items": IntParam(1, MAX_NEW_ITEMS, "--max-new-items"),
+            "max_vectorise": IntParam(1, MAX_VECTORISE, "--max-vectorise"),
+            "max_enrich": IntParam(1, MAX_ENRICH, "--max-enrich"),
+        },
         progress_keys=DAILY_PROGRESS_KEYS,
         secrets=_SECRETS,
         db_roles=(DB_ROLE,),

@@ -74,6 +74,7 @@ def test_registry_constants_are_pinned_to_the_research_values():
     assert research_jobs.RUN_PROGRESS_KEYS == job.RUN_PROGRESS_KEYS
     assert research_jobs.INTERVAL_PROGRESS_KEYS == job.INTERVAL_PROGRESS_KEYS
     assert set(job.RUN_PROGRESS_CODES) <= set(research_jobs.DAILY_STEP)
+    assert set(job.BATCH_PROGRESS_CODES) <= set(research_jobs.DAILY_STEP)
     assert research_jobs.MAX_LIMIT == research_daily.MAX_INTERVAL_LIMIT
     assert research_jobs.JOB_KEY_SECRET == config.JOB_KEY_SECRET
     assert research_jobs.QDRANT_KEY_SECRET == config.QDRANT_KEY_SECRET

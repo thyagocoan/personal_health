@@ -670,3 +670,24 @@ def qdrant_server(request: pytest.FixtureRequest) -> Iterator[QdrantServer]:
         yield server
     finally:
         _remove_container(cli, ref)
+
+
+@pytest.fixture(autouse=True)
+def _reset_sharing_latch() -> Iterator[None]:
+    """Leave the process-wide sharing stop as each test found it.
+
+    Some tests stop sharing on `share_switch.LATCH` (the dashboard's shared latch). Without
+    this reset a later test in the same process, such as the PostgreSQL clinical store tests
+    that run after the unit tests in CI, sees sharing stopped and fails with `sharing-stopped`.
+    """
+    from api.research import share_switch
+
+    latch = share_switch.LATCH
+    was_stopped = latch.stopped
+    hook = latch._persist
+    yield
+    latch.set_persistence(hook)
+    if was_stopped:
+        latch._event.set()
+    else:
+        latch._event.clear()

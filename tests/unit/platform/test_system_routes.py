@@ -99,6 +99,10 @@ class FakeOps:
         self.drill_reads = 0
         self.reopens: list[datetime] = []
         self.reopen_error: Exception | None = None
+        # Whole seconds of succeeded runs per kind, newest first (SYSTEM-LIVE).
+        self.durations: dict[str, list[int]] = {}
+        # The params of each queued command, by command id (SYSTEM-LIVE caps).
+        self.command_params: dict[int, dict[str, Any]] = {}
 
     def _check(self) -> None:
         if self.fail is not None:
@@ -137,6 +141,7 @@ class FakeOps:
             clean = {}
         command_id = len(self.commands) + 1
         self.queued.append((kind, action, clean))
+        self.command_params[command_id] = dict(clean)
         self.commands[command_id] = {"id": command_id, "kind": kind, "outcome": None,
                                      "outcome_code": None, "run_id": None, "action": action,
                                      "requested_at": NOW.isoformat(),
@@ -239,6 +244,14 @@ class FakeOps:
         self.secret_rows[name] = {"set_at": set_at, "verified_at": verified_at,
                                   "verify_code": verify_code,
                                   "limit_remaining_usd": limit_remaining_usd}  # fmt: skip
+
+    def run_params(self, command_ids):
+        self._check()
+        return {i: dict(self.command_params[i]) for i in command_ids if i in self.command_params}
+
+    def run_durations(self):
+        self._check()
+        return {kind: list(values) for kind, values in self.durations.items()}
 
     def migration_steps(self):
         return []
@@ -1565,3 +1578,90 @@ def test_bodies_must_be_json_objects(tmp_path):
     assert text.status_code == 415
     listed = client.put(path, json=["done"], headers=writes())
     assert listed.json() == {"code": "invalid_request"}
+
+
+# --------------------------------------------------------------------------- SYSTEM-LIVE
+
+
+def _running_job(kind: str, **extra: Any) -> dict[str, Any]:
+    return {"kind": kind, "worker": "research", "web_allowed": True, "schedulable": False,
+            "schedule": None, "failing": False, "params_schema": {}, "last_run": None,
+            "active_run": None, **extra}  # fmt: skip
+
+
+def test_overview_jobs_carry_the_active_run_progress_and_the_median_of_succeeded_runs(tmp_path):
+    ops = FakeOps()
+    active = {"id": 7, "kind": "research.daily", "state": "running",
+              "started_at": (NOW - timedelta(minutes=12)).isoformat(), "finished_at": None,
+              "progress": {"phase": "sources.batch", "step": 0, "steps": 4,
+                           "counts": {"requests": 40, "sources_ok": 3}}}  # fmt: skip
+    ops.overview = [
+        _running_job("research.daily", active_run=active),
+        _running_job("research.prices"),
+        _running_job("backup.manual"),
+        _running_job("research.verify"),
+    ]
+    # Newest first; only the newest five count. Odd, even and none.
+    ops.durations = {"research.prices": [60, 600, 120], "backup.manual": [100, 200, 300, 400],
+                     "research.verify": [10, 20, 30, 40, 50, 9999]}  # fmt: skip
+    app, _ctx, _ = build(tmp_path, ops)
+    body = owner_client(app).get(BASE + "/overview").json()
+    jobs_ = {job["kind"]: job for job in body["jobs"]}
+    daily = jobs_["research.daily"]
+    # The page's live card reads these as they are: codes and counts only.
+    assert daily["active_run"]["started_at"] == active["started_at"]
+    assert daily["active_run"]["progress"] == active["progress"]
+    assert (daily["median_seconds"], daily["median_runs"]) == (None, 0)
+    medians = {kind: (job["median_seconds"], job["median_runs"]) for kind, job in jobs_.items()}
+    assert medians["research.prices"] == (120, 3)
+    assert medians["backup.manual"] == (250, 4)
+    assert medians["research.verify"] == (30, 5)
+
+
+def test_a_failed_duration_read_leaves_the_median_out_and_the_overview_loads(tmp_path):
+    ops = FakeOps()
+    ops.overview = [_running_job("research.prices")]
+
+    def broken():
+        raise RuntimeError("synthetic")
+
+    ops.run_durations = broken
+    app, _ctx, _ = build(tmp_path, ops)
+    response = owner_client(app).get(BASE + "/overview")
+    assert response.status_code == 200
+    job = response.json()["jobs"][0]
+    assert (job["median_seconds"], job["median_runs"]) == (None, 0)
+
+
+def test_the_median_ignores_values_that_are_not_whole_non_negative_seconds():
+    assert system_routes._median_seconds([True, -1, 1.5, "60", None, 90, 30]) == (60, 2)
+    assert system_routes._median_seconds(None) == (None, 0)
+    assert system_routes.DURATION_RUNS == 5
+
+
+def test_an_active_run_carries_the_params_it_was_started_with_allowlisted(tmp_path):
+    ops = FakeOps()
+    schema = {"backfill_years": {"type": "int", "min": 0, "max": 6},
+              "max_new_items": {"type": "int", "min": 1, "max": 100000}}  # fmt: skip
+    active = {"id": 8, "kind": "research.daily", "state": "running", "command_id": 41,
+              "started_at": NOW.isoformat(), "finished_at": None, "progress": None}  # fmt: skip
+    ops.overview = [
+        _running_job("research.daily", params_schema=schema, active_run=active),
+        _running_job("research.prices", active_run={**active, "id": 9, "command_id": None}),
+    ]
+    # Names the kind does not take, and values that are neither whole numbers nor codes, go.
+    ops.command_params = {41: {"max_new_items": 50, "backfill_years": 2, "other": 1,
+                               "max_vectorise": True, "nested": {"a": 1}}}  # fmt: skip
+    app, _ctx, _ = build(tmp_path, ops)
+    jobs_ = {job["kind"]: job for job in owner_client(app).get(BASE + "/overview").json()["jobs"]}
+    assert jobs_["research.daily"]["active_run"]["params"] == {"max_new_items": 50,
+                                                               "backfill_years": 2}  # fmt: skip
+    assert jobs_["research.prices"]["active_run"]["params"] == {}
+    assert jobs_["research.daily"]["active_run"]["command_id"] == 41
+
+    def broken(ids):
+        raise RuntimeError("synthetic")
+
+    ops.run_params = broken
+    body = owner_client(app).get(BASE + "/overview").json()
+    assert body["jobs"][0]["active_run"]["params"] == {}

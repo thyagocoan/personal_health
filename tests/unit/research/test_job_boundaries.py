@@ -513,6 +513,9 @@ class _RunStore:
     def prior_today(self, now):
         return {}
 
+    def enrich_cursors(self):  # RESEARCH-BATCH-2
+        return {}
+
     def purge_removed(self):
         self.calls.append("purge_removed")
         return {}

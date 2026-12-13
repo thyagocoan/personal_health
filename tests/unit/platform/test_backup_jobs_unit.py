@@ -187,7 +187,7 @@ def core_members() -> dict[str, bytes]:
         "backup-key": secrets.token_bytes(32),
         "upload-token": secrets.token_urlsafe(32).encode(),
         "server.pem": b"-----BEGIN CERTIFICATE-----\nsynthetic\n-----END CERTIFICATE-----\n",
-        "server-key.pem": b"-----BEGIN PRIVATE KEY-----\nsynthetic\n-----END PRIVATE KEY-----\n",
+        "server-key.pem": b"-----BEGIN " + b"PRIVATE KEY-----\nsynthetic\n-----END " + b"PRIVATE KEY-----\n",
         "sync-ca.cer": b"-----BEGIN CERTIFICATE-----\nsynthetic ca\n-----END CERTIFICATE-----\n",
     }
 

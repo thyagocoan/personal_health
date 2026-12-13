@@ -37,6 +37,7 @@ import json
 import os
 import re
 import secrets as _secrets
+import statistics
 import threading
 import time
 from collections import deque
@@ -55,6 +56,9 @@ from ..owner_request import owner_only
 from . import backup_jobs, jobs, ops_store, secrets_api
 
 API = "/v1/system"
+#: Succeeded runs per kind behind ``median_seconds`` (SYSTEM-LIVE): the page's finish estimate
+#: for a running job when its progress has no done/total pair.
+DURATION_RUNS = 5
 VELOCITY_PATH = "/v1/askme/velocity"
 CONTAINER_ONLY = "container_only"
 MAX_BODY = 4096
@@ -384,6 +388,32 @@ class PgOps:
                 "limit_remaining_usd = EXCLUDED.limit_remaining_usd",
                 (name, set_at, verified_at, verify_code, limit_remaining_usd),
             )
+
+    def run_durations(self, limit: int = DURATION_RUNS) -> dict[str, list[int]]:
+        """Whole seconds of the newest ``limit`` succeeded runs of each kind, newest first."""
+        with self._conn() as conn:
+            rows = conn.execute(
+                "SELECT kind, GREATEST(0, EXTRACT(EPOCH FROM finished_at - started_at))::bigint "
+                "FROM (SELECT kind, started_at, finished_at, row_number() OVER (PARTITION BY kind "
+                "ORDER BY started_at DESC, id DESC) AS n FROM ops.job_run WHERE state = 'succeeded' "
+                "AND finished_at IS NOT NULL) AS r WHERE r.n <= %s ORDER BY kind, n",
+                (limit,),
+            ).fetchall()
+        durations: dict[str, list[int]] = {}
+        for kind, seconds in rows:
+            durations.setdefault(kind, []).append(int(seconds))
+        return durations
+
+    def run_params(self, command_ids: Iterable[int]) -> dict[int, dict[str, Any]]:
+        """The ``run_now`` params of the commands that started runs (SYSTEM-LIVE caps)."""
+        ids = sorted({i for i in command_ids if type(i) is int})
+        if not ids:
+            return {}
+        with self._conn() as conn:
+            rows = conn.execute(
+                "SELECT id, params FROM ops.job_command WHERE id = ANY(%s)", (ids,)
+            ).fetchall()
+        return {row[0]: dict(row[1]) for row in rows if isinstance(row[1], Mapping)}
 
     def migration_steps(self) -> list[dict[str, Any]]:
         with self._conn() as conn:
@@ -764,12 +794,32 @@ def _service_entries(
     return entries
 
 
+def _median_seconds(durations: Iterable[Any] | None) -> tuple[int | None, int]:
+    """``(median, runs)`` over whole, non-negative seconds; ``(None, 0)`` when there are none."""
+    values = [int(v) for v in durations or () if type(v) is int and v >= 0][:DURATION_RUNS]
+    if not values:
+        return None, 0
+    return round(statistics.median(values)), len(values)
+
+
 def _job_entries(
-    overview: list[dict[str, Any]], last: Mapping[str, Mapping[str, Any]]
+    overview: list[dict[str, Any]],
+    last: Mapping[str, Mapping[str, Any]],
+    durations: Mapping[str, Iterable[Any]] | None = None,
+    run_params: Mapping[int, Mapping[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     entries = []
     for job in overview:
         kind = job["kind"]
+        active = job.get("active_run")
+        if isinstance(active, Mapping):
+            # SYSTEM-LIVE: the params the run was started with, only names the kind allows and
+            # only whole numbers or codes, so the page can show a cap beside its count.
+            allowed = job.get("params_schema") or {}
+            given = (run_params or {}).get(active.get("command_id")) or {}
+            params = {name: value for name, value in given.items()
+                      if name in allowed and (type(value) is int or isinstance(value, str))}  # fmt: skip
+            job = {**job, "active_run": {**active, "params": params}}
         actions = []
         if job.get("web_allowed") and kind not in OWN_ROUTE_KINDS:
             actions.append("run_now")
@@ -779,9 +829,13 @@ def _job_entries(
             actions.append("cancel")
         schedule = job.get("schedule")
         failing = bool(job.get("failing"))
+        median, runs = _median_seconds((durations or {}).get(kind))
         entries.append(
             {
                 **job,
+                # SYSTEM-LIVE: the median whole seconds of the newest succeeded runs, and how many.
+                "median_seconds": median,
+                "median_runs": runs,
                 "next_run_at": schedule.get("next_run") if isinstance(schedule, Mapping) else None,
                 "consecutive_failures": 3 if failing else 0,
                 "actions": actions,
@@ -1214,7 +1268,17 @@ def create_system_router(ctx: SystemContext) -> APIRouter:
             last_jobs = {**last_jobs, DRILL_KIND: {
                 "id": drill.command_id, "outcome": None, "outcome_code": None,
                 "claimed_at": None, "requested_at": _iso(now)}}  # fmt: skip
-        job_entries = _job_entries(data["jobs"], last_jobs)
+        try:
+            # Only a finish estimate depends on it, so a failed read leaves it out.
+            durations = await run_in_threadpool(ctx.ops.run_durations)
+        except Exception:  # noqa: BLE001 - no estimate from earlier runs this time
+            durations = {}
+        started_by = [(job.get("active_run") or {}).get("command_id") for job in data["jobs"]]
+        try:
+            run_params = await run_in_threadpool(ctx.ops.run_params, started_by)
+        except Exception:  # noqa: BLE001 - no caps shown this time
+            run_params = {}
+        job_entries = _job_entries(data["jobs"], last_jobs, durations, run_params)
         by_kind = {job["kind"]: job for job in job_entries}
         try:
             restore_ok = bool(await run_in_threadpool(ctx.restore_available))

@@ -12,7 +12,8 @@ const byId = (id) => document.getElementById(id)
 const api = "/v1/system"
 const requestTimeout = 30000
 const runPollMs = 2000
-const overviewBusyMs = 5000
+// While a job runs or a command waits (SYSTEM-LIVE: every 3 to 5 s while a job runs).
+const overviewBusyMs = 4000
 const overviewIdleMs = 30000
 const keysPendingMs = 3000
 const keysPendingTries = 10
@@ -99,6 +100,10 @@ const reasonTexts = new Map([
   ["key_missing", "An OpenRouter key is not set."],
   ["three_unsuccessful", "The last three scheduled runs did not finish."],
   ["migration_scratch_not_empty", "The migration scratch volume still holds private copies of your old data. It is emptied and removed once the move has been checked."],
+  // Page-wide codes of the overview (system_routes.py). The page says each in its own words when
+  // it can, so these are shown only when it cannot.
+  ["job_failing", "Three or more runs of a job in a row did not finish."],
+  ["restore_incomplete", "A restore stopped before it finished. Running it again under Backups resumes it."],
 ])
 // Codes of design revision 3 (sections 2.4, 3.2, 4.11, 7.3, 8.1 and the M6 rules). They can
 // arrive as service reasons or as run codes, so both maps carry them.
@@ -262,6 +267,23 @@ const phases = new Map([
   ["compare", "Comparing"],
   ["copy", "Copying"],
   ["cleanup", "Tidying up"],
+  // research.daily (research_jobs.DAILY_STEP and the interval step), SYSTEM-LIVE.
+  ["run.start", "Starting"],
+  ["sources.batch", "Reading sources"],
+  ["sources.enrich", "Checking licences and open access"],
+  ["run.sources", "Sources read"],
+  ["chunks.batch", "Splitting papers into chunks"],
+  ["index.batch", "Vectorising chunks for search"],
+  ["run.index", "Search index updated"],
+  ["summaries.item", "Writing summaries"],
+  ["run.summaries", "Summaries written"],
+  ["intervals.start", "Searching for test intervals"],
+  ["intervals.item_batch", "Searching for test intervals"],
+  ["intervals.cap_reached", "Test interval search stopped at its spending cap"],
+  ["intervals.done", "Test interval search finished"],
+  ["run.done", "Finishing"],
+  ["selftest.start", "Self-test starting"],
+  ["selftest.tick", "Self-test running"],
 ])
 const countNames = new Map([
   ["requests", "Requests"],
@@ -280,12 +302,54 @@ const countNames = new Map([
   ["items", "Items"],
   ["rows", "Rows"],
   ["sets", "Backup sets"],
+  ["files_total", "Files in all"],
+  ["files_done", "Files done"],
+  ["files_downloaded", "Files downloaded"],
+  ["bytes_total", "Size in all"],
+  ["bytes_done", "Downloaded so far"],
+  ["windows_total", "Windows in all"],
+  ["windows_done", "Windows done"],
+  // research.daily, RESEARCH-LIVE and RESEARCH-BATCH (api/research/run_progress.py).
+  ["known_items", "Papers already in the library"],
+  ["retractions_flagged", "Retractions flagged"],
+  ["chunks_written", "Text chunks written"],
+  ["vectors_queue", "Chunks waiting for vectors"],
+  ["vectors_upserted", "Chunks vectorised"],
+  ["summaries_queue", "Papers waiting for a summary"],
+  ["summaries_skipped_no_key", "Summaries skipped, no key"],
+  ["failures", "Problems recorded"],
+  ["capped", "Stopped at a run limit"],
+  ["new_items_cap", "Most new papers this run"],
+  ["vectorise_cap", "Most chunks to vectorise this run"],
+  ["sources_skipped_cap", "Windows skipped at a run limit"],
+  ["download_bytes", "Downloaded this run"],
+  ["download_cap_bytes", "Download limit"],
+  ["stage_seconds_sources", "Seconds downloading"],
+  ["stage_seconds_chunks", "Seconds splitting into chunks"],
+  ["stage_seconds_vectors", "Seconds vectorising"],
+  ["stage_seconds_summaries", "Seconds writing summaries"],
+  ["ms_per_new_item", "Milliseconds per new paper"],
+  ["ms_per_vector", "Milliseconds per chunk vectorised"],
+  ["ms_per_summary", "Milliseconds per summary"],
+  ["enrich_done", "Papers checked for licence and open access"],
+  ["enrich_total", "Papers to check for licence and open access"],
+  ["enrich_cap", "Most papers each check covers this run"],
 ])
 const paramNames = new Map([
   ["backfill_years", "Years to fill in"],
   ["mode", "Mode"],
   ["limit", "Most items"],
+  ["max_new_items", "Most new papers this run"],
+  ["max_vectorise", "Most text chunks to vectorise this run"],
+  ["max_enrich", "Most papers each licence and open-access check covers this run"],
 ])
+// Params that may be left blank, meaning no limit; a blank one is not sent (SYSTEM-LIVE).
+const optionalParams = new Set(["max_new_items", "max_vectorise", "max_enrich"])
+// A cap from the run's params beside the count it limits, on Running now: [param, count, label].
+const capRows = [
+  ["max_new_items", "new_items", "Papers this run"],
+  ["max_vectorise", "vectors_upserted", "Chunks vectorised this run"],
+]
 const enumNames = new Map([
   ["backfill", "Fill in"],
   ["reextract", "Read again"],
@@ -316,8 +380,8 @@ const stepStates = new Map([
 ])
 const stepLinks = new Map([
   ["receiver", ["#receiver", "Go to Receiver"]],
-  ["openrouter_keys", ["#keys", "Go to OpenRouter keys"]],
-  ["spend_caps", ["#spend", "Go to Spend"]],
+  ["openrouter_keys", ["#keys", "Go to Keys and spend"]],
+  ["spend_caps", ["#spend", "Go to Spend, on the Keys and spend tab"]],
   ["model", ["#jobs", "Go to Jobs"]],
   ["schedules", ["#jobs", "Go to Jobs"]],
   ["backups", ["#backups", "Go to Backups"]],
@@ -384,7 +448,7 @@ const storageDetail = "Local storage unavailable"
 const storageMessages = {
   starting: ["The database is starting. Docker Desktop may still be loading."],
   schema_behind: [
-    "The database needs an update before your data can be shown. Stop the Personal Health Dashboard and Receiver tasks, run this command in the project folder (it makes a backup first), then start them again. The steps are in the README under \"Updating the database\".",
+    "The database needs an update before your data can be shown. Stop the Personal Health Dashboard and Receiver tasks, run this command in the project folder (it makes a backup first), then start them again. The steps are in the user guide, docs/USER_GUIDE.md, under \"Updating the database\".",
     "uv run --locked python -m src.api.localdb.migrate apply",
   ],
   key_mismatch: [
@@ -798,7 +862,7 @@ function money(value) {
 
 function countText(key, value) {
   if (key === "spend_microusd") return money(value / 1e6)
-  if (key === "bytes" || key.endsWith("_bytes")) return formatBytes(value)
+  if (key === "bytes" || key.endsWith("_bytes") || key.startsWith("bytes_")) return formatBytes(value)
   return numberFormat.format(value)
 }
 
@@ -958,6 +1022,7 @@ async function loadOverview() {
     const data = await request("/overview")
     if (!isObject(data)) throw Object.assign(new Error("Unreadable answer"), { status: 200 })
     overview = data
+    overviewAt = Date.now()
     render()
     setText(byId("page-status"), "")
     showError(byId("page-error"), null)
@@ -992,13 +1057,15 @@ document.addEventListener("visibilitychange", () => {
 
 function render() {
   useZone(overview.time_zone)
-  for (const id of ["services", "jobs", "backups", "storage", "keys", "spend", "askme", "sharing", "receiver", "updates"]) section(id).hidden = false
-  byId("jump").hidden = false
+  for (const id of ["overview", "services", "jobs", "backups", "storage", "keys", "spend", "askme", "sharing", "receiver", "updates"]) section(id).hidden = false
+  const first = byId("sys-tabs-area").hidden
+  byId("sys-tabs-area").hidden = false
   renderBanners()
   renderSetup()
   renderMigration()
   renderServices()
   renderJobs()
+  renderRunning()
   renderBackups()
   renderStorage()
   renderSpend()
@@ -1008,6 +1075,8 @@ function render() {
   renderReceiver()
   renderUpdates()
   syncCapsForm()
+  // An address that named an element before the page had drawn it is shown now.
+  if (first) revealPending()
 }
 
 function renderBanners() {
@@ -1015,7 +1084,8 @@ function renderBanners() {
   const restore = object(overview.restore)
   const warnings = list(overview.warnings).map(code).filter(Boolean)
   const replacedAt = instant(object(overview.recovery).replaced_at) === null ? null : overview.recovery.replaced_at
-  const data = { agree: revision.agree, dirty: revision.dirty_build, restore, warnings, replacedAt, replacedMessage, zone }
+  const failing = failingJobs().length > 0
+  const data = { agree: revision.agree, dirty: revision.dirty_build, restore, warnings, replacedAt, replacedMessage, zone, failing }
   renderOnce("banners", data, byId("banners"), () => {
     const nodes = []
     // Design 7.3: a restore that stopped leaves the health database closed until it is resumed.
@@ -1033,16 +1103,767 @@ function renderBanners() {
       nodes.push(box)
     }
     if (replacedAt !== null) nodes.push(replacedBanner(replacedAt))
-    if (revision.agree === false) nodes.push(caution("The services are running different builds. Run the start command so that they all use the same build. The services list shows which build each one runs."))
-    if (revision.dirty_build === true) nodes.push(caution(reasonTexts.get("dirty_build")))
+    if (revision.agree === false) nodes.push(linkedCaution(element("p", "", "The services are running different builds. Run the start command so that they all use the same build. The services list shows which build each one runs."), "#services", "Go to Services", "banner:builds"))
+    if (revision.dirty_build === true) nodes.push(linkedCaution(element("p", "", reasonTexts.get("dirty_build")), "#updates", "Go to Updates", "banner:dirty"))
     // Page-wide warnings as codes, for example migration_scratch_not_empty (design 2.4, L4).
     for (const warning of warnings) {
+      // Said already, in more detail: the restore banner above, the failing jobs below.
+      if (warning === "restore_incomplete" && restore.state === "incomplete") continue
+      if (warning === "job_failing" && failing) continue
       const box = codeParagraph(warning, reasonTexts)
-      box.classList.add("caution")
-      nodes.push(box)
+      const link = warningLinks.get(warning)
+      if (link) {
+        nodes.push(linkedCaution(box, link[0], link[1], "banner:" + warning))
+      } else {
+        box.classList.add("caution")
+        nodes.push(box)
+      }
     }
     byId("banners").replaceChildren(...nodes)
   })
+  renderOverview()
+}
+
+// The tab that says more about a page-wide code.
+const warningLinks = new Map([
+  ["job_failing", ["#jobs", "Go to Jobs"]],
+  ["restore_incomplete", ["#backups", "Go to Backups"]],
+  ["migration_scratch_not_empty", ["#migration", "Go to Data move"]],
+])
+
+// A link to the tab or element named by `href`; in-page links open its tab (see Tabs below).
+function jumpLink(href, text, key) {
+  const link = element("a", "sys-jump-link", text)
+  link.href = href
+  link.dataset.key = key
+  return link
+}
+
+function linkedCaution(paragraph, href, text, key) {
+  const box = element("div", "caution sys-banner")
+  box.append(paragraph, jumpLink(href, text, key))
+  return box
+}
+
+function failingJobs() {
+  return list(overview?.jobs).filter((job) => isObject(job) && typeof job.kind === "string" && kindPattern.test(job.kind) && count(job.consecutive_failures) >= 3)
+}
+
+// ----- Overview tab --------------------------------------------------------------------------
+// A short summary of the latest status, then each warning the other tabs show, in the same
+// words, with a link to its tab. The banners above count as warnings too. Nothing here is new
+// information: when a tab and this list disagree, the tab is right.
+
+// Each alert has a category, fixed for the condition it reports, so its link keeps keyboard focus
+// when the wording changes (an age, a count) and the list is drawn again.
+function overviewAlerts() {
+  const alerts = []
+  const add = (category, text, href, label) => {
+    if (!alerts.some((alert) => alert.text === text)) alerts.push({ category, text, href, label })
+  }
+  const now = serverNow()
+
+  const steps = setupSteps()
+  const finished = steps.filter((step) => step.state === "done" || step.state === "skipped").length
+  if (object(overview.setup).complete !== true && steps.length && finished < steps.length) {
+    add("setup", "Set-up is not finished: " + finished + " of " + steps.length + " steps are done or skipped.", "#setup", "Go to Set-up")
+  }
+
+  const attention = list(overview.services)
+    .filter((service) => isObject(service) && serviceNames.has(service.name))
+    .map((service) => [serviceNames.get(service.name), serviceState(service)])
+    .filter(([, [, tone]]) => tone === "attention")
+  if (attention.length) {
+    add("services", "Services to check: " + attention.map(([name, [text]]) => name + " (" + text.charAt(0).toLowerCase() + text.slice(1) + ")").join(", ") + ".", "#services", "Go to Services")
+  }
+
+  const failing = failingJobs()
+  if (failing.length) add("jobs-failing", "Three or more runs in a row did not finish: " + failing.map((job) => jobName(job.kind)).join(", ") + ".", "#jobs", "Go to Jobs")
+
+  const backups = object(overview.backups)
+  const newest = instant(backups.newest_at)
+  const sets = count(backups.count)
+  const old = newest !== null && Math.floor((now - newest) / 3600000) > backupAgeHours
+  if (newest === null && sets === 0) add("backup-none", "No backup has been made yet.", "#backups", "Go to Backups")
+  else if (old) add("backup-age", "The newest backup is " + ageText(now - newest) + " old.", "#backups", "Go to Backups")
+  const backupFree = count(backups.free_bytes)
+  const lowBackupDisk = backupFree !== null && backupFree < lowDiskBytes
+  if (lowBackupDisk) add("backup-disk", "Less than 10 GB is free on the backup drive. Backups stop when there is not room for two more sets.", "#backups", "Go to Backups")
+  if (backups.last_drill_state && backups.last_drill_state !== "succeeded" && instant(backups.last_drill_at) !== null) add("backup-drill", reasonTexts.get("drill_not_passed"), "#backups", "Go to Backups")
+  // Every reason code the Backups tab lists, in its words or the general sentence with the code.
+  // The age and disk codes are left out only when the line above already says the same.
+  for (const value of list(backups.reason_codes).map(code)) {
+    if (!value || (value === "backup_stale" && old) || (value === "disk_low" && lowBackupDisk)) continue
+    const known = reasonTexts.get(value) ?? (value.startsWith("storage-error:") ? "The database reported a problem." : "")
+    add("backup-code:" + value, known || general + " (" + value + ")", "#backups", "Go to Backups")
+  }
+  const recovery = recoveryState()
+  if (recovery.pending === true) add("recovery-pending", "A new recovery key is pending until confirmed. A pending key is dropped after 24 hours.", "#recovery-card-title", "Go to the recovery key under Backups")
+
+  const dockerFree = count(object(overview.storage).docker_free_bytes)
+  if (dockerFree !== null && dockerFree < lowDiskBytes) add("storage-disk", "Less than 10 GB is free on the Docker disk. Free some space in Docker Desktop or on the system drive.", "#storage", "Go to Storage")
+
+  const receiver = object(overview.receiver)
+  const expires = instant(receiver.certificate_expires_at)
+  const daysLeft = expires === null ? null : Math.floor((expires - now) / 86400000)
+  if (daysLeft !== null && daysLeft < 0) add("receiver-cert", reasonTexts.get("cert_expired"), "#receiver", "Go to Receiver")
+  else if (daysLeft !== null && daysLeft <= certificateDays) add("receiver-cert", reasonTexts.get("cert_expiring"), "#receiver", "Go to Receiver")
+  if (receiver.uploads_paused === true) add("receiver-paused", reasonTexts.get("uploads_paused"), "#receiver", "Go to Receiver")
+
+  if (keyChanges.size) add("keys-changed", keyChanges.size === 1 ? "An OpenRouter key changed since this page last showed it." : keyChanges.size + " OpenRouter keys changed since this page last showed them.", "#keys", "Go to Keys and spend")
+  const askme = object(object(overview.spend).askme)
+  const spent = money(askme.last_hour_usd)
+  if (askme.alert_last_hour === true && spent) add("askme-alert", "Ask me has used " + spent + " in the last hour, above the alert level.", "#velocity-title", "Go to Ask me sending limits, on the Keys and spend tab")
+
+  const updates = object(overview.updates)
+  if (updates.check_state === "failed") add("update-check", "The last update check did not complete.", "#updates", "Go to Updates")
+  const advisories = list(updates.findings).filter((item) => isObject(item) && item.kind === "advisory" && typeof item.component === "string" && componentPattern.test(item.component))
+  if (advisories.some((item) => item.severity === "critical" || item.severity === "high")) add("update-advisories", "There are critical or high severity advisories. The lead aims to prepare an update within 7 days of these.", "#updates", "Go to Updates")
+  return alerts
+}
+
+function renderOverview() {
+  if (!overview) return
+  const alerts = overviewAlerts()
+  // Banners that are warnings; a notice such as "Recovery key replaced" is information only.
+  const banners = byId("banners").querySelectorAll(":scope > :not([data-notice])").length
+  const revision = object(overview.revision)
+  const services = list(overview.services).filter((service) => isObject(service) && serviceNames.has(service.name)).map((service) => serviceState(service)[1])
+  const jobs = list(overview.jobs).filter((job) => isObject(job) && typeof job.kind === "string" && kindPattern.test(job.kind))
+  const steps = setupSteps()
+  const data = {
+    alerts,
+    banners,
+    running: typeof revision.running === "string" && revisionPattern.test(revision.running) ? revision.running.slice(0, 12) : "",
+    services,
+    jobs: jobs.length ? jobs.filter((job) => isObject(job.active_run)).length : null,
+    newest: object(overview.backups).newest_at ?? null,
+    sets: count(object(overview.backups).count),
+    // The hour, and the newest backup's age as shown, so the summary is not redrawn every minute.
+    now: Math.floor(serverNow() / 3600000),
+    age: instant(object(overview.backups).newest_at) === null ? "" : ageText(serverNow() - instant(overview.backups.newest_at)),
+    sharing: sharingRead ? (sharing ? sharing.state : "unread") : "loading",
+    setup: [object(overview.setup).complete === true, steps.length, steps.filter((step) => step.state === "done" || step.state === "skipped").length],
+    zone,
+  }
+  renderOnce("overview", data, byId("overview-body"), () => {
+    const parts = []
+    if (alerts.length) {
+      const ul = element("ul", "sys-alerts")
+      for (const alert of alerts) {
+        const li = element("li")
+        li.append(linkedCaution(element("p", "", alert.text), alert.href, alert.label, "overview:" + alert.href + ":" + alert.category))
+        ul.append(li)
+      }
+      parts.push(ul)
+    } else if (!banners) {
+      parts.push(element("p", "sys-empty", "No warnings in the latest status."))
+    }
+    const rows = []
+    rows.push(["Running build", data.running ? element("code", "", data.running) : missing("Not reported")])
+    const ok = services.filter((tone) => tone === "ok").length
+    const attention = services.filter((tone) => tone === "attention").length
+    const silent = services.length - ok - attention
+    const serviceParts = [
+      ok && ok + " running or finished",
+      attention && attention + (attention === 1 ? " needs attention" : " need attention"),
+      silent && silent + " not reporting",
+    ].filter(Boolean)
+    rows.push(["Services", services.length ? serviceParts.join(", ") : missing("None reported yet")])
+    rows.push(["Jobs running now", data.jobs === null ? missing("None listed yet") : data.jobs === 0 ? "None" : numberFormat.format(data.jobs)])
+    const newest = instant(data.newest)
+    if (newest !== null) {
+      const value = element("span")
+      value.append(timeNode(data.newest), " (" + data.age + " ago)")
+      rows.push(["Newest backup", value])
+    } else {
+      rows.push(["Newest backup", missing(data.sets === 0 ? "None yet" : "Not reported")])
+    }
+    const [complete, stepCount, finished] = data.setup
+    rows.push(["Set-up", complete || (stepCount && finished === stepCount) ? "Finished" : stepCount ? finished + " of " + stepCount + " steps done or skipped" : missing("Not reported")])
+    const sharingText = new Map([["on", "On"], ["stopped", "Stopped"]]).get(data.sharing)
+    rows.push(["Sharing with AI", sharingText ?? missing(data.sharing === "loading" ? "Loading" : "Not known")])
+    const card = element("div", "health-card sys-card")
+    card.append(element("h3", "", "Summary"), facts(rows))
+    parts.push(card)
+    byId("overview-body").replaceChildren(...parts)
+  }, byId("overview-title"))
+  showTabCount(alerts.length + banners)
+}
+
+// The number of warnings on the Overview tab, so they are seen from any tab.
+function showTabCount(total) {
+  const box = byId("tab-overview-count")
+  const text = total > 0 ? String(total) : ""
+  if (box.dataset.count === text) return
+  box.dataset.count = text
+  box.hidden = !text
+  const number = element("span", "", text)
+  number.setAttribute("aria-hidden", "true")
+  box.replaceChildren(...(text ? [number, element("span", "visually-hidden", total === 1 ? ", 1 warning" : ", " + total + " warnings")] : []))
+}
+
+// ----- Research pipeline picture (PIPELINE-VIEW) -----
+// A decorative picture of the daily research update: the public sources on the left, then each
+// step to "Ready to search", with packets flowing into the step being worked on. It is
+// aria-hidden: the counts in text beside it stay what a screen reader reads. CSS animations of
+// transform and opacity only, none with prefers-reduced-motion, paused while the page is hidden.
+// The same block is in system_ui.js and research_ui.js; tests/unit/test_research_pipeline_ui.py
+// keeps the two equal. Glyphs are simple line drawings made for this page, not logos.
+const researchPipeline = (() => {
+  const svgNS = "http://www.w3.org/2000/svg"
+  const numbers = new Intl.NumberFormat()
+  const glyphs = {
+    pubmed: [["path", "M12 6.5C10 5 7 4.6 4 5v13c3-.4 6 0 8 1.5 2-1.5 5-1.9 8-1.5V5c-3-.4-6 0-8 1.5Z"], ["path", "M12 6.5V19"]],
+    europepmc: [["circle", "12 12 8"], ["path", "M4 12h16"], ["path", "M12 4c2.4 2.2 3.5 5 3.5 8s-1.1 5.8-3.5 8c-2.4-2.2-3.5-5-3.5-8s1.1-5.8 3.5-8Z"]],
+    ctgov: [["path", "M8 5H6.5A1.5 1.5 0 0 0 5 6.5v13A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 17.5 5H16"], ["path", "M9 3.5h6V6H9Z"], ["path", "M8.5 13.5l2.5 2.5 4.5-5"]],
+    rxiv: [["path", "M9.5 3.5h5M10.5 3.5V9l-5 9.2A1.9 1.9 0 0 0 7.2 21h9.6a1.9 1.9 0 0 0 1.7-2.8L13.5 9V3.5"], ["path", "M7.8 15h8.4"]],
+    crossref: [["path", "M10.5 13.5a3.5 3.5 0 0 1 0-5l2-2a3.5 3.5 0 0 1 5 5l-1.2 1.2"], ["path", "M13.5 10.5a3.5 3.5 0 0 1 0 5l-2 2a3.5 3.5 0 0 1-5-5l1.2-1.2"]],
+    openalex: [["path", "M6.5 7l5.5 5.5M17.5 6.5 12 12.5M12 12.5l-5 5M12 12.5l5.5 4.5"], ["circle", "6.5 7 2"], ["circle", "17.5 6.5 2"], ["circle", "12 12.5 2.2"], ["circle", "7 17.5 2"], ["circle", "17.5 17 2"]],
+    download: [["path", "M12 4v10.5"], ["path", "M7.5 10 12 14.5 16.5 10"], ["path", "M5 19.5h14"]],
+    chunks: [["path", "M5 4.5h14v4H5Z"], ["path", "M5 10.5h6v4H5ZM13 10.5h6v4h-6Z"], ["path", "M5 16.5h3.5v3H5ZM10.25 16.5h3.5v3h-3.5ZM15.5 16.5H19v3h-3.5Z"]],
+    vectors: [["path", "M12 3.5l7.5 4.2v8.6L12 20.5l-7.5-4.2V7.7Z"], ["path", "M12 12l7.5-4.3M12 12v8.5M12 12 4.5 7.7"]],
+    summaries: [["path", "M5 7h6M5 11h5M5 15h9M5 19h11"], ["path", "M17 3.5l1.1 2.6 2.6 1.1-2.6 1.1L17 10.9l-1.1-2.6-2.6-1.1 2.6-1.1Z"]],
+    ready: [["circle", "10.5 10.5 6.5"], ["path", "M15.3 15.3 20 20"], ["path", "M7.8 10.6l2 2 3.6-3.6"]],
+    check: [["path", "M5.5 12.5l4 4 9-9"]],
+  }
+  const sources = [["pubmed", "PubMed"], ["europepmc", "Europe PMC"], ["ctgov", "ClinicalTrials.gov"],
+    ["rxiv", "medRxiv and bioRxiv"], ["crossref", "Crossref"], ["openalex", "OpenAlex"]]
+  // The sources asked again in the "enrich" stage (licence, open access and updates;
+  // api.research.run_progress RESEARCH-BATCH-2): only these flow then.
+  const enrichers = new Set(["europepmc", "ctgov", "crossref", "openalex"])
+  // count: the number shown; done/total: a part-of meter; rate: ms per item; pace: the count
+  // whose rise speeds up the packets flowing into the step.
+  const steps = [
+    { key: "download", title: "Download", count: "new_items", units: ["new paper", "new papers"], rate: "ms_per_new_item", per: "paper", done: "windows_done", total: "windows_total", of: "source windows", extra: "enrich_done", pace: "fetched" },
+    { key: "chunks", title: "Split into chunks", count: "chunks_written", units: ["chunk", "chunks"], pace: "chunks_written" },
+    { key: "vectors", title: "Vectorise", note: "Qdrant", count: "vectors_upserted", units: ["vector", "vectors"], rate: "ms_per_vector", per: "vector", done: "vectors_upserted", total: "vectors_queue", cap: "vectorise_cap", of: "in the queue", pace: "vectors_upserted" },
+    { key: "summaries", title: "AI summaries", count: "summaries_written", units: ["summary", "summaries"], rate: "ms_per_summary", per: "summary", done: "summaries_written", total: "summaries_queue", of: "in the queue", pace: "summaries_written" },
+    { key: "ready", title: "Ready to search" },
+  ]
+  const countKeys = ["fetched", "new_items", "chunks_written", "vectors_upserted", "vectors_queue", "vectorise_cap", "summaries_written", "summaries_queue", "windows_done", "windows_total", "enrich_done", "enrich_total", "ms_per_new_item", "ms_per_vector", "ms_per_summary"]
+  // The step each run stage feeds (api.research.run_progress.STAGES); "starting" feeds none yet.
+  const stageSteps = { starting: -1, sources: 0, enrich: 0, chunks: 1, vectors: 2, summaries: 3, intervals: 4, finishing: 4 }
+  // research.daily progress codes and the stage after each (run_progress._STAGE_OF), and the
+  // stage after each number of finished platform steps (research_jobs.DAILY_STEP).
+  const phaseStages = { "run.start": "sources", "sources.batch": "sources", "sources.enrich": "enrich", "run.sources": "chunks", "chunks.batch": "chunks", "index.batch": "vectors", "run.index": "summaries", "summaries.item": "summaries", "run.summaries": "intervals", "run.done": "finishing" }
+  const finishedStages = ["sources", "chunks", "summaries", "intervals", "finishing"]
+  // Seconds a packet takes along a connector: counts not rising for a while, then faster rises.
+  const paces = [3.6, 2.4, 1.6, 1]
+  const paceSamples = new Map()
+
+  document.addEventListener("visibilitychange", () => document.documentElement.toggleAttribute("data-rp-paused", document.hidden))
+
+  function rpCount(value) {
+    return Number.isSafeInteger(value) && value >= 0 ? value : null
+  }
+
+  function rpNode(tag, className, text) {
+    const node = document.createElement(tag)
+    if (className) node.className = className
+    if (text !== undefined) node.textContent = text
+    return node
+  }
+
+  function rpGlyph(name, className) {
+    const svg = document.createElementNS(svgNS, "svg")
+    svg.setAttribute("viewBox", "0 0 24 24")
+    svg.setAttribute("class", className)
+    svg.setAttribute("focusable", "false")
+    for (const [tag, value] of glyphs[name]) {
+      const shape = document.createElementNS(svgNS, tag)
+      if (tag === "circle") {
+        const [cx, cy, r] = value.split(" ")
+        shape.setAttribute("cx", cx)
+        shape.setAttribute("cy", cy)
+        shape.setAttribute("r", r)
+      } else {
+        shape.setAttribute("d", value)
+      }
+      svg.append(shape)
+    }
+    return svg
+  }
+
+  function rpSeconds(ms) {
+    const value = rpCount(ms)
+    if (value === null) return ""
+    const seconds = value / 1000
+    if (seconds < 0.01) return "under 0.01 s"
+    const digits = seconds < 1 ? 2 : seconds < 10 ? 1 : 0
+    return (digits ? seconds.toFixed(digits) : numbers.format(Math.round(seconds))) + " s"
+  }
+
+  // The counts the picture uses, whole numbers only; anything else is left out.
+  function pick(counts) {
+    const found = {}
+    const values = typeof counts === "object" && counts !== null ? counts : {}
+    for (const key of countKeys) if (rpCount(values[key]) !== null) found[key] = values[key]
+    return found
+  }
+
+  // The run stage from a research.daily progress code, else from the steps finished so far.
+  function stageOf(phase, finished) {
+    if (typeof phase === "string" && phase.startsWith("intervals.")) return "intervals"
+    if (Object.hasOwn(phaseStages, phase)) return phaseStages[phase]
+    const done = rpCount(finished)
+    return done === null ? null : finishedStages[Math.min(done, finishedStages.length - 1)]
+  }
+
+  // 0 to 3 from how fast `value` rose since the last different value seen under `key`.
+  function rpPace(key, value) {
+    if (value === null) return 1
+    const now = Date.now()
+    const seen = paceSamples.get(key)
+    if (!seen || value < seen.value) {
+      if (paceSamples.size > 32) paceSamples.clear()
+      paceSamples.set(key, { value, at: now, level: 1 })
+      return 1
+    }
+    if (value === seen.value) {
+      if (now - seen.at > 20000) seen.level = 0
+      return seen.level
+    }
+    const rate = (value - seen.value) / Math.max(0.5, (now - seen.at) / 1000)
+    const level = rate >= 20 ? 3 : rate >= 2 ? 2 : 1
+    paceSamples.set(key, { value, at: now, level })
+    return level
+  }
+
+  function rpLink(state, packets, className) {
+    const link = rpNode("div", className)
+    link.dataset.state = state
+    link.append(rpNode("span", "rp-track"))
+    if (state === "flow") for (let index = 0; index < packets; index += 1) link.append(rpNode("span", "rp-packet"))
+    return link
+  }
+
+  function rpStep(step, state, values, live) {
+    const node = rpNode("div", "rp-step")
+    node.dataset.step = step.key
+    node.dataset.state = state
+    const icon = rpNode("span", "rp-icon")
+    icon.append(rpGlyph(step.key, "rp-svg"))
+    node.append(icon)
+    if (state === "done") {
+      const badge = rpNode("span", "rp-check")
+      badge.append(rpGlyph("check", "rp-svg"))
+      node.append(badge)
+    } else if (state === "active") {
+      node.append(rpNode("span", "rp-now", "Now"))
+    }
+    const title = rpNode("span", "rp-title", step.title)
+    if (step.note) title.append(" ", rpNode("span", "rp-note", step.note))
+    node.append(title)
+    const value = rpCount(values[step.count])
+    const amount = rpNode("span", "rp-amount")
+    if (value === null) {
+      amount.classList.add("rp-missing")
+      amount.textContent = live ? "Not reported yet" : "Not recorded"
+    } else {
+      amount.append(rpNode("span", "rp-number", numbers.format(value)), " ", rpNode("span", "rp-unit", step.units[value === 1 ? 0 : 1]))
+    }
+    node.append(amount)
+    const done = rpCount(values[step.done])
+    let total = rpCount(values[step.total])
+    const cap = rpCount(values[step.cap])
+    if (total !== null && cap) total = Math.min(total, cap)
+    if (done !== null && total && done <= total) {
+      node.append(rpNode("span", "rp-sub", numbers.format(done) + " of " + numbers.format(total) + " " + step.of))
+      const meter = rpNode("span", "rp-meter")
+      const fill = rpNode("span", "rp-fill")
+      fill.style.setProperty("--rp-fill", String(done / total))
+      meter.append(fill)
+      node.append(meter)
+    }
+    const checked = rpCount(values[step.extra])
+    const toCheck = rpCount(values[step.extra && step.extra.replace("_done", "_total")])
+    if (checked !== null && toCheck && checked <= toCheck) {
+      node.append(rpNode("span", "rp-sub", numbers.format(checked) + " of " + numbers.format(toCheck) + " checked for licence and open access"))
+    }
+    const seconds = rpSeconds(values[step.rate])
+    if (seconds) node.append(rpNode("span", "rp-rate", seconds + " per " + step.per))
+    return node
+  }
+
+  function rpReady(state, stage, outcome, ready) {
+    const node = rpNode("div", "rp-step rp-ready")
+    node.dataset.step = "ready"
+    node.dataset.state = state
+    const icon = rpNode("span", "rp-icon")
+    icon.append(rpGlyph("ready", "rp-svg"))
+    node.append(icon)
+    if (state === "done") {
+      const badge = rpNode("span", "rp-check")
+      badge.append(rpGlyph("check", "rp-svg"))
+      node.append(badge)
+    } else if (state === "active") {
+      node.append(rpNode("span", "rp-now", "Now"))
+    }
+    node.append(rpNode("span", "rp-title", "Ready to search"))
+    const words = outcome === "done" ? "Ready" : outcome === "partial" ? "Partly finished" : outcome === "stopped" ? "Did not finish"
+      : outcome ? "Not recorded" : stage === "intervals" ? "Searchable now" : stage === "finishing" ? "Finishing" : "Waiting"
+    const amount = rpNode("span", "rp-amount rp-words", words)
+    if (outcome === "partial" || outcome === "stopped") amount.classList.add("rp-attention")
+    node.append(amount)
+    if (stage === "intervals") node.append(rpNode("span", "rp-sub", "Looking for test intervals (AI)"))
+    const count = rpCount(ready)
+    if (outcome === "done" && count !== null) node.append(rpNode("span", "rp-sub", numbers.format(count) + (count === 1 ? " paper" : " papers") + " searchable"))
+    return node
+  }
+
+  // state: {live: true, stage, counts, key} while a run goes on, or {live: false, outcome:
+  // "done" | "partial" | "stopped" | "unknown", counts, ready} for the last finished run.
+  function build(state) {
+    const live = state.live === true
+    const values = pick(state.counts)
+    const at = live ? (stageSteps[state.stage] ?? -1) : null
+    const outcome = live ? null : ["done", "partial", "stopped"].includes(state.outcome) ? state.outcome : "unknown"
+    const root = rpNode("div", "rp")
+    root.setAttribute("aria-hidden", "true")
+    root.dataset.mode = live ? "live" : "last"
+    if (live && state.stage) root.dataset.stage = state.stage
+    const flowing = live && at >= 0 ? steps[at] : null
+    const enriching = live && state.stage === "enrich"
+    const paceKey = enriching ? "enrich_done" : flowing?.pace
+    const level = flowing ? rpPace(String(state.key) + ":" + (enriching ? "enrich" : flowing.key), rpCount(values[paceKey])) : 1
+    root.style.setProperty("--rp-dur", paces[level] + "s")
+    // A negative delay from the page clock keeps the packets where they were when the block is
+    // drawn again with new counts.
+    root.style.setProperty("--rp-t", (-performance.now() / 1000).toFixed(3) + "s")
+
+    const head = rpNode("div", "rp-head")
+    const pill = rpNode("span", "rp-pill")
+    pill.append(rpNode("span", "rp-dot"), live ? "Live" : "Last finished run")
+    head.append(rpNode("span", "rp-heading", "Research pipeline"), pill)
+    const scene = rpNode("div", "rp-scene")
+    const plane = rpNode("div", "rp-plane")
+    const linkState = (index) => live ? (index === at ? "flow" : index < at ? "done" : "wait") : outcome === "done" ? "done" : "idle"
+    const stepState = (index) => live ? (index === at ? "active" : index < at ? "done" : "wait") : outcome === "done" ? "done" : "idle"
+
+    const tiles = rpNode("div", "rp-sources")
+    tiles.dataset.state = linkState(0) === "flow" ? "active" : linkState(0)
+    for (const [key, name] of sources) {
+      const tile = rpNode("div", "rp-tile")
+      tile.dataset.source = key
+      const tileLink = enriching && !enrichers.has(key) ? "done" : linkState(0)
+      tile.dataset.state = tileLink === "flow" ? "active" : tileLink
+      const chip = rpNode("span", "rp-chip")
+      chip.append(rpGlyph(key, "rp-svg"))
+      const label = rpNode("span", "rp-name")
+      // "ClinicalTrials.gov" may wrap before its dot, never inside a word.
+      const dot = name.lastIndexOf(".")
+      if (dot > 0) label.append(name.slice(0, dot), document.createElement("wbr"), name.slice(dot))
+      else label.textContent = name
+      tile.append(chip, label, rpLink(tileLink, 1, "rp-stub"))
+      tiles.append(tile)
+    }
+    plane.append(tiles)
+    steps.forEach((step, index) => {
+      plane.append(rpLink(linkState(index), 3, "rp-link"))
+      plane.append(step.key === "ready"
+        ? rpReady(stepState(index), live ? state.stage : null, outcome, state.ready)
+        : rpStep(step, stepState(index), values, live))
+    })
+    scene.append(plane)
+    root.append(head, scene)
+    return root
+  }
+
+  // The same counts in one sentence, for a place with no counts in text beside the picture.
+  function summary(state) {
+    const values = pick(state.counts)
+    return steps.filter((step) => step.count).map((step) => {
+      const value = rpCount(values[step.count])
+      return step.title + ": " + (value === null ? "not recorded" : numbers.format(value) + " " + step.units[value === 1 ? 0 : 1])
+    }).join(". ") + "."
+  }
+
+  return { build, pick, stageOf, summary }
+})()
+// ----- End of the research pipeline picture -----
+
+// ----- Running now (SYSTEM-LIVE) ---------------------------------------------------------------
+// One block per running job, at the top of Overview and inside the job's card on Jobs: the step,
+// what it is doing, live counts, the time so far and an estimated finish. The overview is read
+// every 4 s while a job runs and each run's progress every 2 s (pollRun), only while the page is
+// shown. The estimate, in order of preference:
+//   (a) progress with a done/total pair (bytes_done and bytes_total, windows_, files_ and so on):
+//       the rate this page has seen within the current step, or since the start in a first or
+//       only step, gives the rest of this step; the steps after it take the average time of the
+//       steps before it (or this step's own time when it is the first);
+//   (b) the median time of the last succeeded runs of the kind (median_seconds), less the time
+//       so far;
+//   (c) not known: the first run, or no earlier run finished.
+// It is always called an estimate, and once it has passed the page says so rather than showing
+// a time in the past.
+
+// The counts shown for a kind, in this order, with these labels. Other kinds show their own.
+const liveCounts = new Map([
+  ["research.daily", [
+    ["requests", "Requests"],
+    ["fetched", "Downloaded"],
+    ["new_items", "New papers"],
+    ["chunks_written", "Chunks"],
+    ["vectors_upserted", "Vectorised"],
+    ["summaries_written", "Summaries"],
+    ["sources_ok", "Sources OK"],
+    ["sources_failed", "Sources failed"],
+  ]],
+])
+// What each step of a kind does, for a phase the page has no words for.
+const stepNames = new Map([
+  ["research.daily", ["Reading sources", "Building the search index", "Writing summaries", "Searching for test intervals"]],
+])
+// Done/total pairs, most telling first; any other `<name>_done` with `<name>_total` comes after.
+const pairOrder = ["bytes", "windows", "files"]
+// Least time and least progress seen before a rate from this page's own samples is used.
+const rateMinMs = 10000
+// When the overview arrived, by this browser's clock, so time so far keeps moving between reads.
+let overviewAt = 0
+// Per run id: the first and latest done value this page saw for the current step and pair.
+const rateSamples = new Map()
+
+function liveNow() {
+  return serverNow() + (overview && overviewAt ? Math.max(0, Date.now() - overviewAt) : 0)
+}
+
+function progressPair(counts) {
+  const values = new Map(countEntries(counts))
+  const bases = [...values.keys()]
+    .filter((key) => key.endsWith("_done"))
+    .map((key) => key.slice(0, -5))
+    .filter((base) => values.get(base + "_total") > 0)
+    .sort((a, b) => (pairOrder.includes(a) ? pairOrder.indexOf(a) : pairOrder.length) - (pairOrder.includes(b) ? pairOrder.indexOf(b) : pairOrder.length) || a.localeCompare(b))
+  if (!bases.length) return null
+  const total = values.get(bases[0] + "_total")
+  return { base: bases[0], done: Math.min(values.get(bases[0] + "_done"), total), total }
+}
+
+// The step being worked on, 1-based: progress `step` counts the steps already finished.
+function currentStep(progress) {
+  const step = count(progress.step)
+  const steps = count(progress.steps)
+  if (step === null || !steps) return null
+  return { number: Math.min(step + 1, steps), finished: Math.min(step, steps), steps }
+}
+
+function noteProgress(run) {
+  if (!isObject(run) || !Number.isSafeInteger(run.id)) return
+  const progress = object(run.progress)
+  const pair = progressPair(progress.counts)
+  if (!pair) {
+    rateSamples.delete(run.id)
+    return
+  }
+  const step = count(progress.step)
+  const now = Date.now()
+  const seen = rateSamples.get(run.id)
+  if (!seen || seen.base !== pair.base || seen.step !== step || pair.done < seen.lastDone) {
+    rateSamples.set(run.id, { base: pair.base, step, at: now, done: pair.done, lastAt: now, lastDone: pair.done })
+  } else if (pair.done !== seen.lastDone) {
+    seen.lastAt = now
+    seen.lastDone = pair.done
+  }
+}
+
+// {method: "progress" | "median" | "first" | "unknown", seconds?, runs?}; seconds are what is left.
+function finishEstimate(job, run) {
+  const started = instant(run.started_at)
+  const elapsed = started === null ? null : Math.max(0, (liveNow() - started) / 1000)
+  const progress = object(run.progress)
+  const pair = progressPair(progress.counts)
+  const step = currentStep(progress)
+  if (pair && elapsed !== null) {
+    const seen = rateSamples.get(run.id)
+    let rate = 0
+    if (seen && seen.base === pair.base && seen.lastAt - seen.at >= rateMinMs && seen.lastDone > seen.done) {
+      rate = (seen.lastDone - seen.done) / ((seen.lastAt - seen.at) / 1000)
+    } else if ((!step || step.finished === 0) && pair.done > 0 && elapsed > 0) {
+      // The first (or only) step began with the run, so the rate since the start is this step's.
+      rate = pair.done / elapsed
+    }
+    if (rate > 0) {
+      let seconds = (pair.total - pair.done) / rate
+      if (step && step.finished < step.steps) {
+        const inStep = pair.done / rate
+        const perStep = step.finished > 0 ? Math.max(0, elapsed - inStep) / step.finished : pair.total / rate
+        seconds += (step.steps - step.finished - 1) * perStep
+      }
+      return { method: "progress", seconds }
+    }
+  }
+  const median = count(job?.median_seconds)
+  const runs = count(job?.median_runs)
+  if (median !== null && runs && elapsed !== null) return { method: "median", seconds: median - elapsed, runs }
+  if (!runs && !isObject(job?.last_run)) return { method: "first" }
+  return { method: "unknown" }
+}
+
+function spanText(seconds) {
+  if (seconds < 60) return "less than a minute"
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 60) return minutes === 1 ? "1 minute" : minutes + " minutes"
+  return Math.floor(minutes / 60) + " h " + (minutes % 60) + " min"
+}
+
+// [value, note] for the Estimated finish row.
+function estimateTexts(estimate) {
+  if (estimate.method === "first") return ["Not known yet: this is the first run", ""]
+  if (estimate.method === "unknown") return ["Not known yet: no earlier run of this job finished", ""]
+  const note = estimate.method === "progress"
+    ? "An estimate from the progress so far. It changes as the job goes on."
+    : estimate.runs === 1
+      ? "An estimate from how long the last finished run took."
+      : "An estimate from the middle time of the last " + estimate.runs + " finished runs."
+  if (estimate.seconds <= 0) return ["Taking longer than estimated", note]
+  const at = liveNow() + estimate.seconds * 1000
+  const sameDay = dateOnly.format(at) === dateOnly.format(liveNow())
+  const when = sameDay ? makeFormat({ hour: "numeric", minute: "2-digit" }).format(at) : dateTime.format(at)
+  return ["About " + when + ", in about " + spanText(estimate.seconds), note]
+}
+
+// Everything the block shows, as plain values, so a redraw happens only when something changes.
+function liveModel(job, run) {
+  const progress = object(run.progress)
+  const phase = code(progress.phase)
+  const step = currentStep(progress)
+  const stage = phases.get(phase) ?? (step ? stepNames.get(job.kind)?.[step.number - 1] : undefined) ?? (run.state === "starting" ? "Starting" : "Working")
+  const pair = progressPair(progress.counts)
+  const fraction = pair ? pair.done / pair.total : 0
+  const started = instant(run.started_at)
+  const elapsed = started === null ? null : Math.max(0, (liveNow() - started) / 1000)
+  const values = new Map(countEntries(progress.counts))
+  const wanted = liveCounts.get(job.kind)
+  const counts = wanted
+    ? wanted.map(([key, label]) => [label, values.has(key) ? countText(key, values.get(key)) : null])
+    : [...values].map(([key, value]) => [countLabel(key), countText(key, value)])
+  const params = object(run.params)
+  const caps = capRows
+    .filter(([param]) => count(params[param]) !== null)
+    .map(([param, key, label]) => [label, values.has(key) ? numberFormat.format(values.get(key)) + " of " + numberFormat.format(params[param]) : null, "Not reported yet, of at most " + numberFormat.format(params[param])])
+  return {
+    kind: job.kind,
+    name: jobName(job.kind),
+    state: run.state === "cancelling" ? "Stopping" : "",
+    line: (step ? "Step " + step.number + " of " + step.steps + " · " : "") + stage,
+    bar: step ? [step.finished + (step.finished < step.steps ? fraction : 0), step.steps, "Step " + step.number + " of " + step.steps] : pair ? [fraction, 1, Math.round(fraction * 100) + "% of this step"] : null,
+    elapsed: elapsed === null ? null : elapsed < 60 ? "Less than a minute" : durationText(Math.floor(elapsed / 60) * 60),
+    estimate: estimateTexts(finishEstimate(job, run)),
+    caps,
+    counts,
+    // PIPELINE-VIEW: the picture of the daily research update, from the same progress.
+    pipeline: job.kind === "research.daily" ? {
+      stage: researchPipeline.stageOf(phase, step ? step.finished : null) ?? (run.state === "starting" ? "starting" : null),
+      counts: researchPipeline.pick(progress.counts),
+      key: "run:" + run.id,
+    } : null,
+  }
+}
+
+// The rows of a block: time so far, the estimate, then the counts; a count not reported yet is
+// said so, never shown as zero.
+function liveFacts(model) {
+  const [value, note] = model.estimate
+  // The note sits right under the estimate it explains, before the counts.
+  const parts = [facts([["Time so far", model.elapsed ?? missing("Not recorded")], ["Estimated finish", value]])]
+  if (note) parts.push(element("p", "sys-small sys-estimate-note", note))
+  const rows = [
+    ...model.caps.map(([label, text, none]) => [label, text ?? missing(none)]),
+    ...model.counts.map(([label, text]) => [label, text ?? missing("Not reported yet")]),
+  ]
+  if (rows.length) parts.push(facts(rows))
+  return parts
+}
+
+function liveBar(model) {
+  const bar = document.createElement("progress")
+  bar.className = "sys-bar"
+  bar.setAttribute("aria-label", "Progress of " + model.name)
+  if (model.bar) {
+    bar.max = model.bar[1]
+    bar.value = model.bar[0]
+    bar.setAttribute("aria-valuetext", model.bar[2])
+  }
+  return bar
+}
+
+// The newest progress of a running job: the run poll's, else the overview's.
+function liveRun(job) {
+  const active = isObject(job.active_run) ? job.active_run : null
+  if (!active) return null
+  const view = Number.isSafeInteger(active.id) ? runViews.get(active.id) : null
+  return view?.latest ? { ...active, ...view.latest } : active
+}
+
+function renderRunning() {
+  if (!overview) return
+  const running = list(overview.jobs)
+    .filter((job) => isObject(job) && typeof job.kind === "string" && kindPattern.test(job.kind) && isObject(job.active_run))
+    .map((job) => [job, liveRun(job)])
+  for (const [, run] of running) noteProgress(run)
+  const ids = new Set(running.map(([, run]) => run.id))
+  for (const id of rateSamples.keys()) if (!ids.has(id)) rateSamples.delete(id)
+  const models = running.map(([job, run]) => liveModel(job, run))
+  const box = byId("running-now")
+  renderOnce("running", [models, zone], box, () => {
+    box.hidden = !models.length
+    if (!models.length) {
+      box.replaceChildren()
+      return
+    }
+    const parts = [element("h3", "", "Running now")]
+    for (const model of models) {
+      const block = element("div", "sys-live")
+      const head = element("div", "sys-card-head")
+      head.append(element("h4", "", model.name))
+      if (model.state) {
+        const tag = element("span", "sys-state", model.state)
+        tag.dataset.tone = "busy"
+        head.append(tag)
+      }
+      // No bar without a measure of progress: an empty one would read as nothing done. The
+      // pipeline picture is decorative; the counts below it are the text.
+      const picture = model.pipeline ? [researchPipeline.build({ live: true, ...model.pipeline })] : []
+      block.append(head, element("p", "sys-run-head", model.line), ...picture, ...(model.bar ? [liveBar(model)] : []), ...liveFacts(model))
+      block.append(jumpLink("#job-" + model.kind.replace(".", "-"), "Go to this job on Jobs", "running:" + model.kind))
+      parts.push(block)
+    }
+    box.replaceChildren(...parts)
+  }, byId("overview-title"))
+  renderFlow()
+}
+
+// PIPELINE-VIEW: while the daily research update is not running, Overview shows the picture of
+// its last finished run, with the same counts in one sentence for screen readers.
+const flowOutcomes = new Map([["succeeded", "done"], ["partial", "partial"]])
+
+function renderFlow() {
+  const job = jobByKind("research.daily")
+  const last = job && !isObject(job.active_run) && isObject(job.last_run) ? job.last_run : null
+  const state = last ? {
+    live: false,
+    outcome: flowOutcomes.get(last.state) ?? (runStates.has(last.state) ? "stopped" : "unknown"),
+    counts: researchPipeline.pick(object(last.progress).counts),
+    took: (instant(last.finished_at) ?? NaN) - (instant(last.started_at) ?? NaN),
+  } : null
+  const box = byId("research-flow")
+  renderOnce("flow", [state, zone], box, () => {
+    box.hidden = !state
+    if (!state) {
+      box.replaceChildren()
+      return
+    }
+    const line = [runStates.get(last.state) ?? "State not known"]
+    if (Number.isFinite(state.took)) line.push("took " + durationText(state.took / 1000))
+    box.replaceChildren(
+      element("h3", "", "Last daily research update"),
+      element("p", "sys-small", line.join(" · ")),
+      researchPipeline.build(state),
+      element("p", "visually-hidden", researchPipeline.summary(state)),
+      jumpLink("#job-" + job.kind.replace(".", "-"), "Go to this job on Jobs", "flow:" + job.kind),
+    )
+  }, byId("overview-title"))
 }
 
 // Revision 3 (M-1): after a rotation is confirmed, overview.recovery.replaced_at says when, until
@@ -1051,9 +1872,12 @@ let replacedMessage = ""
 
 function replacedBanner(at) {
   const box = element("div", "caution sys-banner")
+  // Information, not a warning: the Overview tab's count leaves it out.
+  box.dataset.notice = "true"
   box.append(element("p", "sys-banner-title", "Recovery key replaced"))
   const when = formatTime(at)
   box.append(element("p", "", "The recovery key was replaced" + (when ? " on " + when : "") + ". Backups made since then open only with the new key. Backups made before then still open only with the old key. Scheduled backups are removed by retention up to about 5 weeks later; backups made by hand or before an update stay until you remove them. Keep the old key while any of them remain."))
+  box.append(jumpLink("#recovery-card-title", "Go to the recovery key under Backups", "banner:replaced-link"))
   const dismiss = button("Dismiss this notice", "banner:replaced")
   dismiss.addEventListener("click", () => dismissReplaced(dismiss))
   box.append(dismiss)
@@ -1075,11 +1899,12 @@ async function dismissReplaced(control) {
     release(control)
   }
   if (done && overview) {
-    // The notice goes now; focus moves to the recovery key card it was about.
+    // The notice goes now. Focus moves to the recovery key card it was about when that is on
+    // the same tab; the notice is on Overview and the card on Backups, so it is the Overview heading.
     overview = { ...overview, recovery: { ...object(overview.recovery), replaced_at: null } }
     renderBanners()
     const card = byId("recovery-card-title")
-    ;(usable(card) ? card : byId("page-title")).focus()
+    ;(usable(card) ? card : byId("overview-title")).focus()
     announceFresh("Notice dismissed.")
   } else if (overview) {
     renderBanners()
@@ -1104,9 +1929,11 @@ function renderSetup() {
   const node = section("setup")
   const hadFocus = node.contains(document.activeElement)
   node.hidden = complete || steps.length === 0
-  byId("jump-setup").hidden = node.hidden
+  // The Set-up tab stays: without steps to show it says why, and where the recovery key is.
+  byId("setup-none").hidden = !node.hidden
+  setText(byId("setup-none-text"), complete ? "Set-up is finished: every step is done or skipped." : "The set-up steps are not reported yet. This page tries again by itself.")
   if (node.hidden) {
-    if (hadFocus) byId("page-title").focus()
+    if (hadFocus) byId("setup-none-title").focus()
     return
   }
   const research = jobByKind("research.daily")
@@ -1276,8 +2103,13 @@ function focusStep(step) {
   if (heading) {
     heading.tabIndex = -1
     heading.focus()
-  } else if (!section("setup").hidden) byId("setup-title").focus()
-  else byId("page-title").focus()
+  } else if (!section("setup").hidden) {
+    byId("setup-title").focus()
+  } else {
+    // The last step is done: the Set-up tab now says so under its own heading.
+    const done = byId("setup-none-title")
+    ;(usable(done) ? done : byId("page-title")).focus()
+  }
 }
 
 // ----- Recovery key (design 2.5, 5.2 step 2 and 7.4; revision 3, M-1 and M7) ---------------
@@ -1677,8 +2509,10 @@ byId("recovery-form").addEventListener("submit", async (event) => {
       resetRecoveryDialog()
       closeDialog(byId("recovery-dialog"))
       announceFresh("Recovery key confirmed and now in use. It cannot be shown again.")
-      // closeDialog found no control to return to (the step's button is gone once it is done).
-      if (document.activeElement === byId("page-title")) focusStep("recovery_key")
+      // closeDialog found no control to return to (the step's button is gone once it is done),
+      // so it chose a heading; on the Set-up tab the step itself, or the tab's heading, is better.
+      const landed = document.activeElement
+      if (!byId("panel-setup").hidden && (landed === byId("page-title") || landed?.matches("h2"))) focusStep("recovery_key")
     } else if (outcome) {
       setText(fieldError, runCodeTexts.get(outcome) ?? requestTexts.get(outcome) ?? general + " (" + outcome + ")")
       input.setAttribute("aria-invalid", "true")
@@ -1759,7 +2593,16 @@ function renderMigration() {
   const steps = list(object(overview.migration).steps).filter((step) => isObject(step) && code(step.store) && code(step.phase))
   const node = section("migration")
   node.hidden = steps.length === 0
-  byId("jump-migration").hidden = node.hidden
+  byId("migration-none").hidden = !node.hidden
+  // The scratch warning is on this tab as well as on Overview.
+  const notes = list(overview.warnings).map(code).filter((value) => value.startsWith("migration_"))
+  renderOnce("migration-warnings", [notes, zone], byId("migration-warnings"), () => {
+    byId("migration-warnings").replaceChildren(...notes.map((value) => {
+      const box = codeParagraph(value, reasonTexts)
+      box.classList.add("caution")
+      return box
+    }))
+  }, byId("migration-title"))
   if (node.hidden) return
   renderOnce("migration", steps, byId("migration-body"), () => {
     const table = element("table", "sys-table sys-stack")
@@ -1909,7 +2752,10 @@ async function sendServiceCommand(service, action) {
   } catch (error) {
     sentCommands.set(key, { id: null, action, sentAt: Date.now(), refused: errorText(error) })
     announceFresh(errorText(error))
-    if (overview) renderServices()
+    if (overview) {
+      renderServices()
+      renderReceiver()
+    }
     throw error
   }
   scheduleOverview(0)
@@ -2203,33 +3049,34 @@ async function pollRun(view) {
   if (runViews.has(view.id)) view.timer = window.setTimeout(() => pollRun(view), view.failures ? Math.min(30000, runPollMs * 2 ** view.failures) : runPollMs)
 }
 
+// The same detail as Overview's Running now block (SYSTEM-LIVE): the step and what it is doing,
+// time so far, the estimated finish and the counts.
 function drawRun(view, run, log) {
-  const progress = object(run.progress)
-  const state = runStates.get(run.state) ?? "Running"
-  const step = count(progress.step)
-  const steps = count(progress.steps)
-  const phase = code(progress.phase)
-  const pieces = [state]
-  if (step !== null && steps) pieces.push("step " + Math.min(step, steps) + " of " + steps)
-  if (phase) pieces.push(phases.get(phase) ?? "working")
+  view.latest = run
+  const job = jobByKind(view.kind) ?? { kind: view.kind }
+  // The run poll has no params; the caps the run was started with come from the overview.
+  const active = isObject(job.active_run) && job.active_run.id === view.id ? job.active_run : {}
+  noteProgress({ ...run, id: view.id })
+  const model = liveModel(job, { ...active, ...run })
+  const pieces = [runStates.get(run.state) ?? "Running", model.line]
   const started = formatTime(run.started_at, clock)
   if (started) pieces.push("started " + started)
   setText(view.head, pieces.join(" · "))
-  if (step !== null && steps) {
-    view.bar.max = steps
-    view.bar.value = Math.min(step, steps)
-    view.bar.setAttribute("aria-valuetext", "Step " + Math.min(step, steps) + " of " + steps)
+  if (model.bar) {
+    view.bar.max = model.bar[1]
+    view.bar.value = model.bar[0]
+    view.bar.setAttribute("aria-valuetext", model.bar[2])
   } else {
     view.bar.removeAttribute("value")
     view.bar.removeAttribute("aria-valuetext")
   }
-  const entries = countEntries(progress.counts)
-  const signature = JSON.stringify(entries)
+  const signature = JSON.stringify([model.elapsed, model.estimate, model.caps, model.counts])
   if (signature !== view.signature) {
     view.signature = signature
-    view.countsNode.replaceChildren(...(entries.length ? [facts(entries.map(([key, value]) => [countLabel(key), countText(key, value)]))] : []))
+    view.countsNode.replaceChildren(...liveFacts(model))
   }
   if (log) drawLog(view, log)
+  renderRunning()
 }
 
 function drawLog(view, log) {
@@ -2344,12 +3191,14 @@ function openDialog(dialog, from, focusTarget) {
 }
 
 // Focus goes back to the control that opened the dialog, or to the same control if the list
-// was redrawn meanwhile, or to the page heading.
+// was redrawn meanwhile, or to the first heading shown on the tab (for example "Set-up" once
+// the last step is done and the steps are gone), or to the page heading.
 function closeDialog(dialog) {
   if (dialog.open) dialog.close()
   let target = usable(opener) ? opener : null
   if (!target && opener?.dataset?.key) target = document.querySelector(`[data-key="${CSS.escape(opener.dataset.key)}"]`)
   if (!usable(target) && opener?.dataset?.home) target = byId(opener.dataset.home)
+  if (!usable(target)) target = [...(tabs.find((item) => !item.panel.hidden)?.panel.querySelectorAll("h2") ?? [])].find(usable) ?? null
   ;(usable(target) ? target : byId("page-title")).focus()
 }
 
@@ -2435,7 +3284,8 @@ function paramFields(job) {
     if (!namePattern.test(name) || !isObject(spec)) continue
     if (spec.type === "int" && Number.isSafeInteger(spec.min) && Number.isSafeInteger(spec.max) && spec.min <= spec.max) {
       const fallback = Number.isSafeInteger(spec.default) && spec.default >= spec.min && spec.default <= spec.max ? spec.default : spec.min
-      fields.push({ name, type: "int", min: spec.min, max: spec.max, value: fallback })
+      const optional = optionalParams.has(name)
+      fields.push({ name, type: "int", min: spec.min, max: spec.max, value: optional ? "" : fallback, optional })
     } else if (spec.type === "enum") {
       const values = list(spec.values).filter((value) => typeof value === "string" && namePattern.test(value))
       if (values.length) fields.push({ name, type: "enum", values, value: values.includes(spec.default) ? spec.default : values[0] })
@@ -2469,7 +3319,8 @@ function openRunDialog(job, from, options) {
       input.max = String(field.max)
       input.step = "1"
       input.value = String(field.value)
-      const hint = element("p", "hint", "From " + numberFormat.format(field.min) + " to " + numberFormat.format(field.max) + ".")
+      const range = "From " + numberFormat.format(field.min) + " to " + numberFormat.format(field.max) + "."
+      const hint = element("p", "hint", field.optional ? "Leave blank for no limit. " + range : range)
       hint.id = id + "-hint"
       input.setAttribute("aria-describedby", hint.id + " " + id + "-error")
       wrap.append(label, input, hint)
@@ -2498,6 +3349,8 @@ function openRunDialog(job, from, options) {
   openDialog(byId("run-dialog"), from, byId("run-title"))
 }
 
+const runLimitsRefused = "The dashboard did not accept these options, so nothing was started. Check the limits, or leave them blank for no limit."
+
 // RESEARCH_LAYER 6.6: the estimated backfill spend, given by the server per number of years.
 function updateEstimate() {
   const line = byId("run-estimate")
@@ -2523,12 +3376,17 @@ byId("run-form").addEventListener("submit", async (event) => {
     const input = byId("run-param-" + field.name)
     const fieldError = byId("run-param-" + field.name + "-error")
     let ok = true
-    if (field.type === "int") {
+    if (field.type === "int" && field.optional && input.value.trim() === "") {
+      // Blank: no limit, and nothing is sent for it.
+      setText(fieldError, "")
+      input.removeAttribute("aria-invalid")
+      continue
+    } else if (field.type === "int") {
       const value = input.value.trim()
       const number = /^-?[0-9]{1,9}$/.test(value) ? Number(value) : NaN
       ok = Number.isSafeInteger(number) && number >= field.min && number <= field.max
       if (ok) params[field.name] = number
-      setText(fieldError, ok ? "" : "Enter a whole number from " + field.min + " to " + field.max + ".")
+      setText(fieldError, ok ? "" : "Enter a whole number from " + field.min + " to " + field.max + "." + (field.optional ? " Or leave it blank for no limit." : ""))
     } else {
       ok = field.values.includes(input.value)
       if (ok) params[field.name] = input.value
@@ -2548,7 +3406,15 @@ byId("run-form").addEventListener("submit", async (event) => {
     await sendJobCommand(runJob, "run_now", params)
     closeDialog(byId("run-dialog"))
   } catch (error) {
-    showError(byId("run-error"), error)
+    const limits = runFields.filter((field) => field.optional && field.name in params)
+    if (error?.status === 422 && error.code === "invalid_params" && limits.length) {
+      // The server checks the limits too (jobs.validate_params); the dialog stays open.
+      byId("run-error").removeAttribute("data-storage-line")
+      setText(byId("run-error"), runLimitsRefused)
+      byId("run-param-" + limits[0].name).focus()
+    } else {
+      showError(byId("run-error"), error)
+    }
   } finally {
     release(start)
   }
@@ -2920,6 +3786,7 @@ function renderKeyChanges() {
       return notice
     }))
   }, byId("keys-title"))
+  renderOverview()
 }
 
 async function loadSecrets() {
@@ -3570,6 +4437,8 @@ async function askmeConsentCurrent() {
 
 let sharing = null
 let sharingLoading = false
+// Whether the sharing state has been asked for once, so Overview can tell loading from unread.
+let sharingRead = false
 // The stop_not_saved sentence while it applies; "" otherwise. Set by Stop, cleared by Stop or Resume.
 let sharingNote = ""
 
@@ -3587,6 +4456,7 @@ async function loadSharing() {
     byId("sharing-retry").hidden = false
   } finally {
     sharingLoading = false
+    sharingRead = true
   }
   // A stop that could not be saved stays said until the next stop or resume (QA, CONT-16):
   // neither a reload of the state nor a failed reload replaces it.
@@ -3631,6 +4501,7 @@ function renderSharing() {
   resume.hidden = state !== "stopped"
   if ((focused === stop && stop.hidden) || (focused === resume && resume.hidden)) (stop.hidden ? resume : stop).focus()
   renderAskmeSwitches()
+  renderOverview()
 }
 
 byId("sharing-retry").addEventListener("click", () => {
@@ -3696,8 +4567,11 @@ function renderReceiver() {
   const daysLeft = expires === null ? null : Math.floor((expires - now) / 86400000)
   const rotate = jobByKind("receiver.rotate_token")
   const renew = jobByKind("receiver.renew_certificate")
+  // Pause and Resume uploads are the receiver service's commands, as on its Services card.
+  const service = list(overview.services).find((item) => isObject(item) && item.name === "receiver") ?? null
   const data = {
     receiver,
+    uploads: service ? [service.actions ?? null, service.uploads_paused ?? null, commandBucket("service:receiver", service.last_command)] : null,
     daysLeft,
     zone,
     rotate: [rotate?.actions ?? null, Boolean(rotate?.active_run), commandBucket("job:receiver.rotate_token", rotate?.last_command)],
@@ -3733,6 +4607,15 @@ function renderReceiver() {
       control.addEventListener("click", () => runNow(job, control))
       actions.append(control)
     }
+    for (const action of ["pause_uploads", "resume_uploads"]) {
+      if (!service || !list(service.actions).includes(action)) continue
+      if (action === "pause_uploads" && service.uploads_paused === true) continue
+      if (action === "resume_uploads" && service.uploads_paused !== true) continue
+      const control = button(serviceActions.get(action), "receiver:" + action)
+      control.dataset.home = "receiver-title"
+      control.addEventListener("click", () => serviceAction(service, action, control))
+      actions.append(control)
+    }
     const download = element("a", "sys-jump-link", "Download the certificate for the iPad (sync-ca.cer)")
     download.href = api + "/receiver/ca.cer"
     download.download = "sync-ca.cer"
@@ -3744,6 +4627,8 @@ function renderReceiver() {
       const status = commandStatus("job:" + job.kind, job.last_command)
       if (status) parts.push(element("p", "sys-small sys-command-status" + (status.refused ? " error" : ""), label + ": " + status.text))
     }
+    const serviceStatus = service ? commandStatus("service:receiver", service.last_command) : null
+    if (serviceStatus) parts.push(element("p", "sys-small sys-command-status" + (serviceStatus.refused ? " error" : ""), "Receiver service: " + serviceStatus.text))
     byId("receiver-body").replaceChildren(...parts)
   }, byId("receiver-title"))
 }
@@ -3915,15 +4800,121 @@ byId("page-retry").addEventListener("click", () => {
   if (!secretsLoaded) loadSecrets()
 })
 
-// In-page links move keyboard focus to the heading they point at.
+// ----- Tabs ----------------------------------------------------------------------------------
+// Eleven tabs (WAI-ARIA tabs, manual activation), as on Blood panels: Overview first and the
+// default. The address names the tab (#overview, #setup, #migration, #services, #jobs,
+// #backups, #storage, #keys, #askme, #receiver, #updates), so a link can open any of them and
+// Back returns to the tab shown before. Each name is also the id of the tab's first section.
+// Any other address that names an element, such as the older section addresses #spend and
+// #sharing or a card heading, opens the tab holding it and moves focus there.
+
+const tabNames = ["overview", "setup", "migration", "services", "jobs", "backups", "storage", "keys", "askme", "receiver", "updates"]
+const tabs = tabNames.map((hash) => ({ hash, tab: byId("tab-" + hash), panel: byId("panel-" + hash) }))
+// An element named in the address before the page has drawn it; shown after the first render.
+let pendingAddress = ""
+
+function selectTab(entry) {
+  const leaving = tabs.find((item) => item !== entry && !item.panel.hidden)
+  const focusInside = Boolean(leaving?.panel.contains(document.activeElement))
+  for (const item of tabs) {
+    const selected = item === entry
+    item.tab.setAttribute("aria-selected", String(selected))
+    item.tab.tabIndex = selected ? 0 : -1
+    item.panel.hidden = !selected
+  }
+  // Focus never stays on a control that has just been hidden.
+  if (focusInside) entry.tab.focus()
+}
+
+function addressName() {
+  try {
+    return decodeURIComponent(location.hash.slice(1))
+  } catch {
+    return ""
+  }
+}
+
+// Moves focus to an element named in the address and scrolls to it, as a link would: a section
+// gives its heading. A target that is not shown (a section with nothing to show) hands over to
+// the first heading shown on its tab.
+function reveal(target, entry) {
+  const own = target.matches("section") ? target.querySelector("h2") : target
+  const node = usable(own) ? own : [...entry.panel.querySelectorAll("h2")].find(usable) ?? entry.tab
+  if (!node.matches("a[href], button, input, select, textarea, summary, [tabindex]")) node.tabIndex = -1
+  node.focus({ preventScroll: true })
+  node.scrollIntoView({ block: "start" })
+}
+
+// `focus` is set for a link on this page, which moves focus even to a tab's own address.
+function showAddress(focus = false) {
+  const name = addressName()
+  const named = tabs.find((item) => item.hash === name)
+  pendingAddress = ""
+  if (!name || named) {
+    const entry = named ?? tabs[0]
+    selectTab(entry)
+    if (focus && !byId("sys-tabs-area").hidden) reveal(byId(entry.hash), entry)
+    return
+  }
+  const target = byId(name)
+  const holder = target ? tabs.find((item) => item.panel.contains(target)) : null
+  if (!holder) {
+    // Not drawn yet (a card), or outside the tabs (the skip link): the tab shown stays.
+    if (!target) pendingAddress = name
+    selectTab(tabs.find((item) => !item.panel.hidden) ?? tabs[0])
+    return
+  }
+  selectTab(holder)
+  if (byId("sys-tabs-area").hidden) pendingAddress = name
+  else reveal(target, holder)
+}
+
+function revealPending() {
+  const name = pendingAddress
+  pendingAddress = ""
+  if (!name || addressName() !== name) return
+  const target = byId(name)
+  const holder = target ? tabs.find((item) => item.panel.contains(target)) : null
+  if (!holder) return
+  selectTab(holder)
+  reveal(target, holder)
+}
+
+for (const entry of tabs) {
+  entry.tab.addEventListener("click", () => {
+    if (entry.tab.getAttribute("aria-selected") === "true") return
+    history.pushState(null, "", "#" + entry.hash)
+    selectTab(entry)
+  })
+}
+byId("sys-tabs").addEventListener("keydown", (event) => {
+  const index = tabs.findIndex((item) => item.tab === document.activeElement)
+  if (index < 0 || event.altKey || event.ctrlKey || event.metaKey) return
+  const next = event.key === "ArrowRight" ? (index + 1) % tabs.length
+    : event.key === "ArrowLeft" ? (index - 1 + tabs.length) % tabs.length
+      : event.key === "Home" ? 0
+        : event.key === "End" ? tabs.length - 1 : -1
+  if (next < 0) return
+  event.preventDefault()
+  tabs[next].tab.focus()
+})
+
+// In-page links (Overview warnings, set-up steps, banners) open the tab that holds their target
+// and move keyboard focus to its heading. The address changes as it would for a plain link.
 document.addEventListener("click", (event) => {
   const link = event.target.closest?.('a[href^="#"]')
   if (!link || !byId("health-content").contains(link)) return
-  const target = byId(link.getAttribute("href").slice(1))
-  if (!target || target.hidden) return
-  const heading = target.querySelector("h2") ?? target
-  window.setTimeout(() => heading.focus(), 0)
+  if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  const name = link.getAttribute("href").slice(1)
+  if (!byId(name)) return
+  event.preventDefault()
+  if (addressName() !== name) history.pushState(null, "", "#" + name)
+  showAddress(true)
 })
+// Back and Forward between tabs, and addresses typed or opened from elsewhere.
+window.addEventListener("popstate", () => showAddress())
+window.addEventListener("hashchange", () => showAddress())
+showAddress()
 
 loadOverview()
 loadSecrets()

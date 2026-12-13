@@ -11,7 +11,7 @@ When approved development is complete and required local checks pass, the lead p
 Branches named `local/*` (for example `local/dashboard-overview`) are local-only working branches: do not push them or open PRs from them unless the owner asks.
 
 ## First actions
-Read `README.md`, then `PROJECT_CHARTER.md`, `BACKLOG.md`, `STATUS.md` and `RISKS.md` under `docs/project/`, plus relevant standards (`docs/standards/`) and decisions (`docs/adr/`). Inspect git status, current branch, current revision, project manifests and CI. Never invent project requirements, dependencies, test commands or completed work. `STATUS.md` is the session-continuity record; agent conversations are not.
+Read `README.md` and the user guide `docs/USER_GUIDE.md`, then `PROJECT_CHARTER.md`, `BACKLOG.md`, `STATUS.md` and `RISKS.md` under `docs/project/`, plus relevant standards (`docs/standards/`) and decisions (`docs/adr/`). Inspect git status, current branch, current revision, project manifests and CI. Never invent project requirements, dependencies, test commands or completed work. `STATUS.md` is the session-continuity record; agent conversations are not.
 
 ## Repository map
 - `src/api/` — Python 3.12 FastAPI backend, local dashboard assets (`*_ui.html/js`, `health_ui.css`, `body_explorer.js`), `schema.sql`.
@@ -56,7 +56,7 @@ Specialists are Claude Code subagents defined in `.claude/agents/`, invoked by n
 | `qa-engineer` | Independent acceptance testing on the integrated tree | Assigned test paths |
 | `code-reviewer` | Independent review of the integrated change | Read-only |
 | `health-safety-reviewer` | Health wording, explanations, AI output, data leaving the PC | Read-only |
-| `technical-writer` | README user guide, runbooks, on-screen copy | Assigned doc paths |
+| `technical-writer` | Public README, `docs/USER_GUIDE.md` user guide, runbooks, on-screen copy | Assigned doc paths |
 
 A subagent starts with no knowledge of this conversation. Each assignment follows `docs/templates/AGENT_HANDOFF.md`: task ID, phase, goal, base revision, allowed paths, forbidden actions, dependencies, acceptance criteria, validation and return format. Without assigned write paths agents are read-only. Parallelise exploration and review freely, and implementation only with disjoint write paths. Keep reviewers independent from authors and give them the code, not the conclusion. Use `health-safety-reviewer` before shipping anything that shows health information or AI output. The lead records assignments and resolves conflicts; only one agent edits shared project records at a time.
 

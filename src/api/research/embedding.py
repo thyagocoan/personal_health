@@ -155,6 +155,26 @@ def verify_model_files(
             verify_file(directory, pinned)
 
 
+def model_files_present(directory: Path, files: Sequence[PinnedFile] = PINNED_FILES) -> bool:
+    """Whether every pinned file is a regular file of the pinned size (RESEARCH-LIVE status).
+
+    No hashing: the status is polled, and the job and the search verify the hashes before they
+    load anything (`verify_model_files`). Never raises.
+    """
+    try:
+        directory = Path(directory)
+        if directory.is_symlink() or directory.is_junction() or not directory.is_dir():
+            return False
+        for pinned in files:
+            path = directory / pinned.name
+            info = os.lstat(path)
+            if not stat.S_ISREG(info.st_mode) or info.st_size != pinned.size:
+                return False
+    except (OSError, ValueError):
+        return False
+    return True
+
+
 def apply_offline_environment() -> None:
     """Force offline, no-telemetry Hugging Face settings for this process."""
     os.environ.update(OFFLINE_ENVIRONMENT)

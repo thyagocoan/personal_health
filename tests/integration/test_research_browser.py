@@ -570,6 +570,8 @@ try {
       return route.fulfill({ status: stored.status, headers: stored.headers, body: stored.raw })
     }
     if (path === "/topics") return json(200, data.topics)
+    // RESEARCH-LIVE: the library panel's counts, idle (test_research_library_browser.py).
+    if (path === "/library") return json(200, { enabled: true, current_run: null, last_run: null })
     if (/^\/topics\/[^/]+\/recent$/.test(path)) return json(200, data.recent)
     if (path === "/search" && request.method() === "POST") {
       out.searchBodies.push(JSON.parse(request.postData()))

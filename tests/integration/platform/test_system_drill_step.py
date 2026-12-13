@@ -132,3 +132,24 @@ def test_the_step_moves_only_while_it_still_has_the_expected_code_and_time(drill
     )
     assert drill.step_row() == (state, migrated_at, code)
     assert drill.pg.settle_drill_step("done", None, expected_code=code, expected_at=migrated_at)
+
+
+def test_run_durations_reads_the_newest_succeeded_runs_per_kind(drill, ops_db):
+    """SYSTEM-LIVE: ``PgOps.run_durations`` as ``phi_ops_dashboard``, newest first, succeeded
+    runs only, at most ``DURATION_RUNS`` per kind."""
+    rows = [
+        (minutes, seconds, "succeeded")
+        for minutes, seconds in [(60, 100), (50, 300), (40, 200), (30, 400), (20, 500), (10, 600)]
+    ]
+    rows.append((5, 50, "partial"))
+    with ops_db.connect(MIGRATOR) as conn:
+        for minutes, seconds, state in rows:
+            conn.execute(
+                "INSERT INTO ops.job_run (kind, worker, trigger, state, started_at, heartbeat_at, "
+                "finished_at, exit_code, error_codes, worker_instance, image_revision) VALUES "
+                "(%s, 'health', 'run_now', %s, now() - make_interval(mins => %s), now(), "
+                "now() - make_interval(mins => %s) + make_interval(secs => %s), 0, '{}', %s, %s)",
+                (DRILL, state, minutes, minutes, seconds, uuid.uuid4(), REV),
+            )
+    assert drill.pg.run_durations() == {DRILL: [600, 500, 400, 200, 300]}
+    assert drill.pg.run_durations(limit=2) == {DRILL: [600, 500]}

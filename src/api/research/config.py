@@ -103,6 +103,12 @@ MAX_SECRET_BYTES = 4096
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 DATA_CLASSES = ("research", "test")
 HOSTED_EMBEDDING = ("auto", "never")
+# RESEARCH-BATCH per-run caps (research.json `run`; the platform's `research.daily` params use
+# the same bounds, pinned by a test). The download budget may only be lowered (§3.3).
+MAX_NEW_ITEMS_PER_RUN = 100_000
+MAX_VECTORISE_PER_RUN = 1_000_000
+MAX_DOWNLOAD_MB = 512
+MAX_ENRICH_PER_RUN = 100_000
 LAB_KEY_NOTICE = "using the lab cross-check key; create a dedicated job key to separate them"
 _DATABASE = re.compile(r"phi_research|phi_test_[a-z0-9_]{1,54}")
 _CLOUD_SYNC = ("onedrive", "dropbox", "google drive", "googledrive", "icloud", "box sync")
@@ -111,7 +117,14 @@ _KEYS = {
     "qdrant": {"url", "api_key_file"},
     "topics": {"disabled_groups"},
     "backfill": {"years", "preprint_months"},
-    "run": {"max_minutes", "fetch_minutes"},
+    "run": {
+        "max_minutes",
+        "fetch_minutes",
+        "max_new_items_per_run",
+        "max_vectorise_per_run",
+        "max_download_mb",
+        "max_enrich_per_run",
+    },
     "ai": {
         "enabled",
         "daily_usd",
@@ -220,6 +233,14 @@ class JobConfig:
     preprint_backfill_months: int = 12
     max_minutes: int = 85
     fetch_minutes: int = 45
+    # RESEARCH-BATCH, research.json `run`: new papers stored and chunks vectorised per run
+    # (None: no cap), and the download budget in MiB (§3.3: at most 512, the default).
+    max_new_items_per_run: int | None = None
+    max_vectorise_per_run: int | None = None
+    max_download_mb: int = MAX_DOWNLOAD_MB
+    # RESEARCH-BATCH-2: papers each enricher checks per run (None: new papers plus a backlog
+    # slice when `max_new_items_per_run` is set, else the built-in maximum).
+    max_enrich_per_run: int | None = None
     ai: AiSettings = field(default_factory=AiSettings)
     expect_class: str = "research"
     config_file_present: bool = False
@@ -227,6 +248,10 @@ class JobConfig:
     # whether the lab key fallback is barred (§4.10).
     key_file: Path | None = None
     container: bool = False
+
+    @property
+    def max_download_bytes(self) -> int:
+        return self.max_download_mb * 1024 * 1024
 
     @property
     def ai_directory(self) -> Path:
@@ -450,6 +475,14 @@ def _integer(value: object, low: int, high: int, code: str) -> int:
     return value
 
 
+DOWNLOAD_CODE = "config-invalid:run.max_download_mb"
+
+
+def _cap(value: object, high: int, name: str) -> int | None:
+    """A per-run cap of research.json `run` (RESEARCH-BATCH): null (no cap) or 1 to `high`."""
+    return None if value is None else _integer(value, 1, high, f"config-invalid:run.{name}")
+
+
 def _intervals(data: Mapping[str, Any]) -> IntervalSettings:
     """`ai.intervals` through `IntervalSettings.from_config`, with the codes it gives. A bad cap
     elsewhere in `ai` keeps the general `config-invalid:ai.caps` code."""
@@ -525,6 +558,8 @@ def parse_config(
     run = _section(data, "run")
     max_minutes = _integer(run.get("max_minutes", 85), 5, 24 * 60, "config-invalid:run")
     fetch_minutes = _integer(run.get("fetch_minutes", 45), 1, max_minutes, "config-invalid:run")
+    max_new = run.get("max_new_items_per_run")
+    max_vectorise = run.get("max_vectorise_per_run")
     return JobConfig(
         home=home,
         database=database,
@@ -537,6 +572,14 @@ def parse_config(
         ),
         max_minutes=max_minutes,
         fetch_minutes=fetch_minutes,
+        max_new_items_per_run=_cap(max_new, MAX_NEW_ITEMS_PER_RUN, "max_new_items_per_run"),
+        max_vectorise_per_run=_cap(max_vectorise, MAX_VECTORISE_PER_RUN, "max_vectorise_per_run"),
+        max_enrich_per_run=_cap(
+            run.get("max_enrich_per_run"), MAX_ENRICH_PER_RUN, "max_enrich_per_run"
+        ),
+        max_download_mb=_integer(
+            run.get("max_download_mb", MAX_DOWNLOAD_MB), 1, MAX_DOWNLOAD_MB, DOWNLOAD_CODE
+        ),
         ai=parse_ai(_section(data, "ai")),
         config_file_present=present,
     )

@@ -18,8 +18,8 @@ from decimal import Decimal
 from typing import Any
 
 from .. import clinical_exams
-from . import ai_summary, embedding, index, search, spend
-from .store import Store
+from . import ai_summary, embedding, index, run_progress, search, spend
+from .store import RUN_LOCK_KEY, Store
 
 NOTICE = (
     "Public research, not advice. These publications were found by an automatic daily search "
@@ -322,6 +322,153 @@ def status(
         "outbound_30d": [{"host": host, "requests": int(n)} for host, n in hosts],
         "model_requests_30d": [{"feature": name, "requests": int(n)} for name, n in features],
     }
+
+
+# ---------------------------------------------------------------------- library (RESEARCH-LIVE)
+
+ITEM_KINDS = ("article", "preprint", "trial")
+# Model requests whose item IDs are the papers sent with an answer: Ask AI and the research
+# chat. Ask me rows never list their papers in this database (0008, M3), so they are not
+# counted here; the page says so.
+USED_FEATURES = ("answer", "chat_answer")
+USED_COUNTED = ("ask_ai", "chat")
+USED_NOT_COUNTED = ("askme",)
+USED_DAYS = 30
+# pg_locks shows a bigint advisory lock as two 32-bit halves (classid high, objid low).
+_LOCK_HIGH = (RUN_LOCK_KEY >> 32) & 0xFFFFFFFF
+_LOCK_LOW = RUN_LOCK_KEY & 0xFFFFFFFF
+_LOCK_HELD_SQL = (
+    "SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_locks l"
+    " JOIN pg_catalog.pg_database d ON d.oid = l.database"
+    " WHERE d.datname = current_database() AND l.locktype = 'advisory' AND l.granted"
+    " AND l.classid = %(high)s::oid AND l.objid = %(low)s::oid AND l.objsubid = 1)"
+)
+
+
+def library_totals(conn, *, now: datetime) -> dict[str, Any]:
+    """Counts of the library (codes and counts only, no title, question or ID).
+
+    `items`: every stored record by kind, the searchable ones (active, corrected or concern and
+    not hidden), the ones the owner hid and the retracted or withdrawn ones. `chunks`: text
+    chunks, those with a vector in Qdrant (`indexed_build` set) and those of searchable items
+    still waiting for one. `summaries`: items whose current version has a passed AI summary, and
+    the job's summary queue. `used`: distinct papers sent with Ask AI and research chat answers.
+    """
+    searchable = list(index.SEARCHABLE_STATUSES)
+    removed = list(index.REMOVED_STATUSES)
+    items: dict[str, int] = dict.fromkeys(("total", *ITEM_KINDS, "searchable", "hidden",
+                                           "retracted"), 0)  # fmt: skip
+    rows = conn.execute(
+        "SELECT i.kind, count(*),"
+        " count(*) FILTER (WHERE i.status = ANY(%(searchable)s) AND m.item_id IS NULL),"
+        " count(*) FILTER (WHERE m.item_id IS NOT NULL),"
+        " count(*) FILTER (WHERE i.status = ANY(%(removed)s))"
+        " FROM research.item i LEFT JOIN research.owner_mark m"
+        " ON m.item_id = i.item_id AND m.mark = 'hidden' GROUP BY i.kind",
+        {"searchable": searchable, "removed": removed},
+    ).fetchall()
+    for kind, total, visible, hidden, gone in rows:
+        if kind in ITEM_KINDS:
+            items[kind] = int(total)
+        items["total"] += int(total)
+        items["searchable"] += int(visible)
+        items["hidden"] += int(hidden)
+        items["retracted"] += int(gone)
+    total, vectorised, waiting = conn.execute(
+        "SELECT count(*), count(*) FILTER (WHERE c.indexed_build IS NOT NULL),"
+        " count(*) FILTER (WHERE c.indexed_build IS NULL AND i.status = ANY(%(searchable)s))"
+        " FROM research.chunk c JOIN research.item i USING (item_id)",
+        {"searchable": searchable},
+    ).fetchone()
+    written = conn.execute(
+        "SELECT count(DISTINCT s.item_id) FROM research.ai_summary s JOIN research.item i"
+        " ON i.item_id = s.item_id AND i.content_sha256 = s.content_sha256"
+        " WHERE s.state = 'passed'"
+    ).fetchone()[0]
+    recent, ever, answers = conn.execute(
+        "SELECT count(DISTINCT u.id) FILTER (WHERE r.at >= %(since)s), count(DISTINCT u.id),"
+        " (SELECT count(*) FROM research.model_request a WHERE a.feature = ANY(%(features)s)"
+        " AND a.at >= %(since)s AND cardinality(a.item_ids) > 0)"
+        " FROM research.model_request r CROSS JOIN LATERAL unnest(r.item_ids) AS u(id)"
+        " WHERE r.feature = ANY(%(features)s)",
+        {"features": list(USED_FEATURES), "since": now - timedelta(days=USED_DAYS)},
+    ).fetchone()
+    return {
+        "items": items,
+        "chunks": {"total": int(total), "vectorised": int(vectorised), "waiting": int(waiting)},
+        "summaries": {"written": int(written), "waiting": Store(conn).queue_length()},
+        "used": {
+            "days": USED_DAYS,
+            "papers_30d": int(recent),
+            "papers_total": int(ever),
+            "answers_30d": int(answers),
+            "counted": list(USED_COUNTED),
+            "not_counted": list(USED_NOT_COUNTED),
+        },
+    }
+
+
+def _seconds(start: datetime | None, end: datetime | None) -> int | None:
+    if start is None or end is None:
+        return None
+    return max(0, int((end - start).total_seconds()))
+
+
+def _updated_at(value: Any) -> str | None:
+    """An ISO timestamp from a run row, re-formatted; anything else is dropped."""
+    if not isinstance(value, str) or len(value) > 40:
+        return None
+    try:
+        return datetime.fromisoformat(value).isoformat()
+    except ValueError:
+        return None
+
+
+def library_runs(conn, *, now: datetime) -> dict[str, Any]:
+    """The open run (with its live stage and counters) and the last closed one.
+
+    An open run is `running` while the job's advisory lock is held, else `interrupted` (its
+    process ended without closing it; the next command that takes the lock closes it as failed
+    and keeps its last counters, `Store.close_stale_runs`). No run ID is returned.
+    """
+    current = None
+    row = conn.execute(
+        "SELECT started_at, counts FROM research.fetch_run WHERE finished_at IS NULL"
+        " ORDER BY run_id DESC LIMIT 1"
+    ).fetchone()
+    if row is not None:
+        started, counts = row
+        held = conn.execute(_LOCK_HELD_SQL, {"high": _LOCK_HIGH, "low": _LOCK_LOW}).fetchone()[0]
+        live = counts.get("live") if isinstance(counts, Mapping) else None
+        live = live if isinstance(live, Mapping) else {}
+        current = {
+            "state": "running" if held else "interrupted",
+            "started_at": _iso(started),
+            "finished_at": None,
+            "updated_at": _updated_at(live.get("updated_at")),
+            "elapsed_seconds": _seconds(started, now),
+            "stage": run_progress.clean_stage(live.get("stage")) or "starting",
+            "counts": run_progress.clean_counts(live.get("counts")),
+        }
+    last = None
+    row = conn.execute(
+        "SELECT started_at, finished_at, outcome, counts FROM research.fetch_run"
+        " WHERE finished_at IS NOT NULL ORDER BY run_id DESC LIMIT 1"
+    ).fetchone()
+    if row is not None:
+        started, finished, outcome, counts = row
+        final = counts.get("progress") if isinstance(counts, Mapping) else None
+        last = {
+            "state": outcome if outcome in ("done", "partial", "failed") else "failed",
+            "started_at": _iso(started),
+            "finished_at": _iso(finished),
+            "updated_at": None,
+            "elapsed_seconds": _seconds(started, finished),
+            "stage": None,
+            # Runs closed before RESEARCH-LIVE have no final counters: null, not zeros.
+            "counts": run_progress.clean_counts(final),
+        }
+    return {"current_run": current, "last_run": last}
 
 
 # ---------------------------------------------------------------------- topics

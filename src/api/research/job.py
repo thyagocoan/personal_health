@@ -74,6 +74,7 @@ from . import (
     interval_phrases,
     model_client,
     normalise,
+    run_progress,
     spend,
     store,
     topics,
@@ -147,14 +148,30 @@ _WAIT_SECONDS = 0.5
 # The daily run and `resummarise` also report (CONT-08): codes RUN_PROGRESS_CODES and
 # summaries.item / resummarise.done, with RUN_PROGRESS_KEYS; every value is an integer.
 ProgressCallback = Callable[[str, Mapping[str, int]], None]
-# The platform's `research.daily` count keys (CONTAINER_PLATFORM §4.6). `retracted`: texts of
-# retracted or withdrawn items removed this run; `sources_ok` and `sources_failed`: source and
-# topic windows; `spend_microusd`: summaries and interval readings of this command.
-RUN_PROGRESS_KEYS = (
-    "requests", "fetched", "new_items", "changed_items", "retracted", "chunks_indexed",
-    "summaries_written", "summaries_rejected", "sources_ok", "sources_failed", "spend_microusd",
-)  # fmt: skip
+# The platform's `research.daily` count keys (CONTAINER_PLATFORM §4.6), each explained in
+# `run_progress.py`. RESEARCH-LIVE added the per-stage counters after `spend_microusd`.
+RUN_PROGRESS_KEYS = run_progress.RUN_PROGRESS_KEYS
 RUN_PROGRESS_CODES = ("run.start", "run.sources", "run.index", "run.summaries", "run.done")
+# Within a step, at most one report a second (RESEARCH-LIVE): `sources.batch` after each source
+# and topic window, `chunks.batch` after each chunk batch, `index.batch` after each Qdrant batch
+# and `summaries.item` after each summary.
+BATCH_PROGRESS_CODES = run_progress.BATCH_PROGRESS_CODES
+# Pause codes that mean "no OpenRouter key", for `summaries_skipped_no_key`.
+NO_KEY_CODES = frozenset({"key-missing"})
+NO_KEY_PREFIXES = ("job-key-", "lab-")
+# RESEARCH-BATCH: the egress client's run budget (§3.3). A window refused by it is skipped, not
+# failed: its cursor stays, so the next run fetches it.
+RUN_CAP_CODES = frozenset({"run-byte-cap", "run-request-cap"})
+NEW_ITEMS_CAP = "new-items-cap"
+VECTORISE_CAP = "vectorise-cap"
+# The stages timed for the per-document rates, in run order.
+TIMED_STAGES = ("sources", "chunks", "vectors", "summaries")
+# RESEARCH-BATCH-2: with a new-papers cap and no enrichment cap, each enricher handles this
+# run's new papers and at least this many from its backlog (`max(new papers, slice)`).
+ENRICH_BACKLOG_SLICE = 100
+ENRICH_CODE = "sources.enrich"
+# The enrichers whose backlog is walked from a cursor kept in the run record.
+ENRICH_QUEUES = ("europepmc", "openalex", "ctgov")
 
 
 class JobError(Exception):
@@ -375,6 +392,32 @@ class Job:
         # Set by SIGINT during the interval step: finish what is in flight, then stop.
         self._cancel = threading.Event()
         self._started = 0.0
+        # RESEARCH-LIVE: counters kept out of the report's sections (read by `_run_progress`),
+        # the run's egress client while its sources run, and the last batch report's time.
+        self.live: Counter = Counter()
+        self._egress: EgressClient | None = None
+        self._last_report: float | None = None
+        # RESEARCH-BATCH: the per-run caps (research.json `run`, or the command's own), why the
+        # run stopped early (cap codes, never failures), the source windows and stage times.
+        self.max_new_items: int | None = cfg.max_new_items_per_run
+        self.max_vectorise: int | None = cfg.max_vectorise_per_run
+        self.capped: set[str] = set()
+        self._new_count = 0
+        self._window_cut = False
+        self.windows_total = 0
+        self.windows_done = 0
+        self.windows_skipped = 0
+        self._stage_seconds: dict[str, float] = dict.fromkeys(TIMED_STAGES, 0.0)
+        self._stage_started: dict[str, float] = {}
+        # RESEARCH-BATCH-2: enrichment (Europe PMC, OpenAlex, Crossref updates and the CT.gov
+        # refresh) is bounded per run, reported in items, and resumes from cursors.
+        self.max_enrich: int | None = cfg.max_enrich_per_run
+        self.enrich_done = 0
+        self.enrich_total = 0
+        self.enrich_cap = 0
+        self.new_pmids: set[int] = set()
+        self.enrich_cursor: dict[str, Any] = {}
+        self._enrich_next: dict[str, Any] = {}
 
     # ------------------------------------------------------------------ helpers
 
@@ -640,14 +683,27 @@ class Job:
                 # A retracted or withdrawn record never seen before is not worth keeping.
                 self.counts[source]["skipped_removed"] += 1
                 continue
+            if self._new_cap_reached() and not self.store.exists(item):
+                # RESEARCH-BATCH: no new paper past the cap. The window is cut: its cursor stays,
+                # so the next run fetches it again and stores what is left.
+                self.capped.add(NEW_ITEMS_CAP)
+                self._window_cut = True
+                self.counts[source]["skipped_new_cap"] += 1
+                continue
             result = self.store.upsert(item, self.run_id, self._now())
             results.append(result)
             if result.item_id is None:
                 self.counts[source][f"conflict:{result.state}"] += 1
                 continue
             self.counts[source][f"items_{result.state}"] += 1
-            if result.state == "new" and item.doi:
-                self.new_dois.add(item.doi)
+            if result.flagged:
+                self.live["retractions_flagged"] += 1
+            if result.state == "new":
+                self._new_count += 1
+                if item.doi:
+                    self.new_dois.add(item.doi)
+                if item.pmid is not None and item.kind == "article":
+                    self.new_pmids.add(item.pmid)
         return results
 
     def _rejected(self, source: str, rejected: Iterable[Any]) -> None:
@@ -665,20 +721,74 @@ class Job:
             return
         result = self.store.upsert(updated, self.run_id, self._now())
         self.counts[source][f"updated_{result.state}"] += 1
+        if result.flagged:
+            self.live["retractions_flagged"] += 1
 
-    def _pair(self, label: str, work: Callable[[], None]) -> bool:
-        """Run one source and topic window; record failures by code, never by text."""
+    def _pair(
+        self,
+        label: str,
+        work: Callable[[], None],
+        *,
+        window: bool = True,
+        code: str = "sources.batch",
+    ) -> bool:
+        """Run one source and topic window; record failures by code, never by text.
+
+        False only for a real failure (the caller stops that topic). A window refused by the
+        run's download budget (`RUN_CAP_CODES`) or cut by the new-papers cap is skipped, not
+        failed: it is counted in `sources_skipped_cap`, its cursor stays, and True lets the
+        caller go on to its next window, which `_skip_window` then counts without a request.
+        `window=False` (enrichment) is not a source window and is not counted.
+        """
+        self._window_cut = False
         try:
             work()
         except FetchError as error:
+            if error.code in RUN_CAP_CODES:
+                self.capped.add(error.code)
+                if window:
+                    self.windows_skipped += 1
+                self._progress(code, self._run_progress())
+                return True
             self._error(f"{label}:{error.code}")
             if error.code in NETWORK_CODES:
                 self.network_failures += 1
             else:
                 self.other_failures += 1
+            if window:
+                self.windows_done += 1
+            self._progress(code, self._run_progress())
             return False
+        finally:
+            cut, self._window_cut = self._window_cut, False
         self.ok_pairs += 1
+        if window:
+            if cut:
+                self.windows_skipped += 1
+            else:
+                self.windows_done += 1
+        self._progress(code, self._run_progress())
         return True
+
+    def _new_cap_reached(self) -> bool:
+        return self.max_new_items is not None and self._new_count >= self.max_new_items
+
+    def _skip_window(self, *, new_items: bool) -> bool:
+        """True (and counted) when a window must not be fetched: the download budget was
+        reached, or, for windows that bring new papers, the new-papers cap."""
+        if self.capped & RUN_CAP_CODES:
+            self.windows_skipped += 1
+            return True
+        if new_items and self._new_cap_reached():
+            self.capped.add(NEW_ITEMS_CAP)
+            self.windows_skipped += 1
+            return True
+        return False
+
+    def _set_cursor(self, source: str, key: str, until: date) -> None:
+        """A source's cursor, unless the new-papers cap cut this window (it is fetched again)."""
+        if not self._window_cut:
+            self.store.set_cursor(source, key, until)
 
     def _fetch_time_left(self) -> bool:
         if self._elapsed_minutes() < self.cfg.fetch_minutes:
@@ -688,22 +798,63 @@ class Job:
 
     # ------------------------------------------------------------------ sources
 
-    def _pubmed(self, client: EgressClient, topic_set: topics.TopicSet, cursors) -> None:
-        if pubmed.SOURCE_ID not in self.enabled:
-            return
+    # Window plans, shared by the loops below and `_plan_windows` (RESEARCH-BATCH), so the
+    # planned `windows_total` is exactly what the loops walk.
+
+    def _topic_windows(self, source: str, topic_set: topics.TopicSet, cursors):
         today = self._today()
         backfill = today - timedelta(days=365 * self.backfill_years or OVERLAP_DAYS)
         for key, topic in topic_set.queries(self.cfg.disabled_groups).items():
-            start = window_start(cursors.get((pubmed.SOURCE_ID, key)), today, backfill)
-            for window in pieces(start, today, YEAR_PIECE_DAYS):
+            start = window_start(cursors.get((source, key)), today, backfill)
+            yield key, topic, pieces(start, today, YEAR_PIECE_DAYS)
+
+    def _feed_windows(self, cursors) -> list[Window]:
+        today = self._today()
+        months = self.cfg.preprint_backfill_months
+        backfill = months_before(today, months) if months else today - timedelta(OVERLAP_DAYS)
+        start = window_start(cursors.get((biorxiv.SOURCE_ID, "*")), today, backfill)
+        return pieces(start, today, FEED_PIECE_DAYS)
+
+    def _notice_windows(self, source: str, cursors) -> list[Window]:
+        today = self._today()
+        recent = today - timedelta(days=OVERLAP_DAYS)
+        return pieces(window_start(cursors.get((source, "*")), today, recent), today,
+                      FEED_PIECE_DAYS)  # fmt: skip
+
+    def _plan_windows(self, topic_set: topics.TopicSet, cursors) -> int:
+        """How many source and topic windows the sources step will walk (`windows_total`)."""
+        total = 0
+        for source in (pubmed.SOURCE_ID, ctgov.SOURCE_ID):
+            if source in self.enabled:
+                total += sum(len(w) for _, _, w in self._topic_windows(source, topic_set, cursors))
+        if ctgov.SOURCE_ID in self.enabled:
+            total += 1  # the refresh of known trials
+        if (
+            biorxiv.SOURCE_ID in self.enabled
+            and topic_set.servers()
+            and topic_set.queries(self.cfg.disabled_groups)
+        ):
+            total += len(self._feed_windows(cursors))
+        for source in (pubmed.SOURCE_ID, crossref.SOURCE_ID):
+            if source in self.enabled:
+                total += len(self._notice_windows(source, cursors))
+        return total
+
+    def _pubmed(self, client: EgressClient, topic_set: topics.TopicSet, cursors) -> None:
+        if pubmed.SOURCE_ID not in self.enabled:
+            return
+        for key, topic, windows in self._topic_windows(pubmed.SOURCE_ID, topic_set, cursors):
+            for window in windows:
                 if not self._fetch_time_left():
                     return
+                if self._skip_window(new_items=True):
+                    continue
 
                 def work(key=key, topic=topic, window=window) -> None:
                     result = pubmed.collect(client, key, topic, topic_set.scope, window)
                     self._rejected(pubmed.SOURCE_ID, result.rejected)
                     self._store_items(pubmed.SOURCE_ID, result.items)
-                    self.store.set_cursor(pubmed.SOURCE_ID, key, window.end)
+                    self._set_cursor(pubmed.SOURCE_ID, key, window.end)
 
                 if not self._pair(f"pubmed:{key}", work):
                     break
@@ -716,33 +867,44 @@ class Job:
     def _ctgov(self, client: EgressClient, topic_set: topics.TopicSet, cursors) -> None:
         if ctgov.SOURCE_ID not in self.enabled:
             return
-        today = self._today()
-        backfill = today - timedelta(days=365 * self.backfill_years or OVERLAP_DAYS)
-        for key, topic in topic_set.queries(self.cfg.disabled_groups).items():
-            start = window_start(cursors.get((ctgov.SOURCE_ID, key)), today, backfill)
-            for window in pieces(start, today, YEAR_PIECE_DAYS):
+        for key, topic, windows in self._topic_windows(ctgov.SOURCE_ID, topic_set, cursors):
+            for window in windows:
                 if not self._fetch_time_left():
                     return
+                if self._skip_window(new_items=True):
+                    continue
 
                 def work(key=key, topic=topic, window=window) -> None:
                     stamp = self._ctgov_stamp_for(client)
                     result = ctgov.new_registrations(client, key, topic, window, processed_at=stamp)
                     self._rejected(ctgov.SOURCE_ID, result.rejected)
                     self._store_items(ctgov.SOURCE_ID, result.items)
-                    self.store.set_cursor(ctgov.SOURCE_ID, key, window.end)
+                    self._set_cursor(ctgov.SOURCE_ID, key, window.end)
 
                 if not self._pair(f"ctgov:{key}", work):
                     break
-        if not self._fetch_time_left():
+        if not self._fetch_time_left() or self._skip_window(new_items=False):
             return
 
+        limit = self._enrich_limit(MAX_TRIAL_REFRESH)
+        known = self._select("ctgov", limit, [], lambda n, after: self.store.trial_queue(
+            n, after=after))  # fmt: skip
+        self.enrich_total += len(known)
+
         def refresh() -> None:
-            known = self.store.trial_ids(MAX_TRIAL_REFRESH)
-            if not known:
-                return
-            result = ctgov.by_ids(client, known, processed_at=self._ctgov_stamp_for(client))
-            self._rejected(ctgov.SOURCE_ID, result.rejected)
-            self._store_items(ctgov.SOURCE_ID, result.items)
+            # RESEARCH-BATCH-2: a bounded, rotating slice of known trials, reported per batch.
+            for start in range(0, len(known), ctgov.IDS_BATCH):
+                if self.capped & RUN_CAP_CODES:
+                    return
+                batch = known[start : start + ctgov.IDS_BATCH]
+                stamp = self._ctgov_stamp_for(client)
+                result = ctgov.by_ids(client, batch, processed_at=stamp)
+                self._rejected(ctgov.SOURCE_ID, result.rejected)
+                self._store_items(ctgov.SOURCE_ID, result.items)
+                self.enrich_done += len(batch)
+                # A source window of its own, in the middle of the sources step: its batches
+                # report as `sources.batch`, so the stage never goes back.
+                self._progress("sources.batch", self._run_progress())
 
         self._pair("ctgov:refresh", refresh)
 
@@ -754,13 +916,11 @@ class Job:
         if not queries:
             return
         matcher = biorxiv.TopicMatcher(queries)
-        today = self._today()
-        months = self.cfg.preprint_backfill_months
-        backfill = months_before(today, months) if months else today - timedelta(OVERLAP_DAYS)
-        start = window_start(cursors.get((biorxiv.SOURCE_ID, "*")), today, backfill)
-        for window in pieces(start, today, FEED_PIECE_DAYS):
+        for window in self._feed_windows(cursors):
             if not self._fetch_time_left():
                 return
+            if self._skip_window(new_items=True):
+                continue
 
             def work(window=window) -> None:
                 for server in servers:
@@ -783,19 +943,19 @@ class Job:
                                     lambda item, link=link: biorxiv.apply_published(item, link),
                                     biorxiv.SOURCE_ID,
                                 )
-                self.store.set_cursor(biorxiv.SOURCE_ID, "*", window.end)
+                self._set_cursor(biorxiv.SOURCE_ID, "*", window.end)
 
             if not self._pair("biorxiv:feed", work):
                 return
 
     def _corrections(self, client: EgressClient, cursors) -> None:
-        today = self._today()
-        recent = today - timedelta(days=OVERLAP_DAYS)
+        # Corrections touch stored papers only, so the new-papers cap does not stop them.
         if pubmed.SOURCE_ID in self.enabled:
-            start = window_start(cursors.get((pubmed.SOURCE_ID, "*")), today, recent)
-            for window in pieces(start, today, FEED_PIECE_DAYS):
+            for window in self._notice_windows(pubmed.SOURCE_ID, cursors):
                 if not self._fetch_time_left():
                     return
+                if self._skip_window(new_items=False):
+                    continue
 
                 def work(window=window) -> None:
                     notices = notice_search(client, window)[:MAX_NOTICE_PMIDS]
@@ -811,21 +971,22 @@ class Job:
                                 ),
                                 pubmed.SOURCE_ID,
                             )
-                    self.store.set_cursor(pubmed.SOURCE_ID, "*", window.end)
+                    self._set_cursor(pubmed.SOURCE_ID, "*", window.end)
 
                 if not self._pair("pubmed:corrections", work):
                     break
         if crossref.SOURCE_ID in self.enabled:
-            start = window_start(cursors.get((crossref.SOURCE_ID, "*")), today, recent)
-            for window in pieces(start, today, FEED_PIECE_DAYS):
+            for window in self._notice_windows(crossref.SOURCE_ID, cursors):
                 if not self._fetch_time_left():
                     return
+                if self._skip_window(new_items=False):
+                    continue
 
                 def work(window=window) -> None:
                     result = crossref.notices(client, window)
                     self._rejected(crossref.SOURCE_ID, result.rejected)
                     self._apply_crossref(result.notices)
-                    self.store.set_cursor(crossref.SOURCE_ID, "*", window.end)
+                    self._set_cursor(crossref.SOURCE_ID, "*", window.end)
 
                 if not self._pair("crossref:notices", work):
                     break
@@ -841,13 +1002,86 @@ class Job:
                     crossref.SOURCE_ID,
                 )
 
+    # ------------------------------------------------------------------ enrichment
+
+    def _enrich_limit(self, maximum: int) -> int:
+        """Items one enricher may handle this run (RESEARCH-BATCH-2): `max_enrich`, else, with
+        a new-papers cap, this run's new papers plus a backlog slice; never above `maximum`."""
+        if self.max_enrich is not None:
+            limit = min(self.max_enrich, maximum)
+        elif self.max_new_items is not None:
+            limit = min(max(self._new_count, ENRICH_BACKLOG_SLICE), maximum)
+        else:
+            return maximum
+        self.enrich_cap = max(self.enrich_cap, limit)
+        return limit
+
+    def _select(self, name: str, limit: int, new: Sequence[Any], backlog) -> list[Any]:
+        """This run's new items first, then the backlog from the queue's cursor, wrapping
+        round to its start; the next cursor is the last backlog item taken."""
+        chosen = list(new)[:limit]
+        left = limit - len(chosen)
+        after = self.enrich_cursor.get(name)
+        if left <= 0:
+            self._enrich_next[name] = after
+            return chosen
+        skip = set(chosen)
+        picked = [x for x in backlog(left + len(skip), after) if x not in skip][:left]
+        if len(picked) < left and after is not None:
+            seen = skip | set(picked)
+            picked += [x for x in backlog(left + len(seen), None) if x not in seen][
+                : left - len(picked)
+            ]
+        self._enrich_next[name] = picked[-1] if picked else None
+        return chosen + picked
+
+    def _clean_cursors(self, raw: Mapping[str, Any]) -> dict[str, Any]:
+        cursors: dict[str, Any] = {}
+        pmid = raw.get("europepmc")
+        if type(pmid) is int and pmid > 0:
+            cursors["europepmc"] = pmid
+        for name in ("openalex", "ctgov"):
+            value = raw.get(name)
+            if isinstance(value, str) and 0 < len(value) <= 300:
+                cursors[name] = value
+        return cursors
+
+    def _enrich_batches(self, label: str, ids: Sequence[Any], size: int, handle) -> None:
+        """`handle(batch)` per batch, one progress report (`sources.enrich`) after each. Stops
+        at the download budget, the fetch time budget, a failure or when `handle` says so."""
+        for start in range(0, len(ids), size):
+            if self.capped & RUN_CAP_CODES or not self._fetch_time_left():
+                return
+            batch = list(ids[start : start + size])
+            outcome: list[bool] = []
+
+            def work(batch=batch, outcome=outcome) -> None:
+                outcome.append(handle(batch) is not False)
+
+            if not self._pair(label, work, window=False, code=ENRICH_CODE):
+                return
+            if not outcome:  # refused by the download budget: not done
+                return
+            self.enrich_done += len(batch)
+            self._progress(ENRICH_CODE, self._run_progress())
+            if not outcome[0]:
+                return
+
     def _enrich(self, client: EgressClient) -> None:
         since = self._now() - ENRICH_LOOKBACK
         if europepmc.SOURCE_ID in self.enabled and self._fetch_time_left():
+            limit = self._enrich_limit(MAX_EUROPEPMC_PMIDS)
+            new = (
+                self.store.europepmc_queue(since, limit, ids=sorted(self.new_pmids))
+                if self.new_pmids
+                else []
+            )
+            pmids = self._select("europepmc", limit, new, lambda n, after: (
+                self.store.europepmc_queue(since, n, after=after)))  # fmt: skip
+            self.enrich_total += len(pmids)
 
-            def europe() -> None:
-                pmids = self.store.europepmc_pending(since, MAX_EUROPEPMC_PMIDS)
-                found = europepmc.enrich(client, pmids)
+            def europe(batch: list[int]) -> None:
+                found = europepmc.enrich(client, batch)
                 stored = self.store.ids_by_pmid(found)
                 for pmid, enrichment in found.items():
                     if pmid in stored:
@@ -857,13 +1091,21 @@ class Job:
                             europepmc.SOURCE_ID,
                         )
 
-            self._pair("europepmc:enrich", europe)
+            self._enrich_batches("europepmc:enrich", pmids, europepmc.BATCH, europe)
         if openalex.SOURCE_ID in self.enabled and self._fetch_time_left():
             budget = openalex.Budget()
+            limit = self._enrich_limit(MAX_OPENALEX_DOIS)
+            new = (
+                self.store.openalex_queue(since, limit, ids=sorted(self.new_dois))
+                if self.new_dois
+                else []
+            )
+            dois = self._select("openalex", limit, new, lambda n, after: (
+                self.store.openalex_queue(since, n, after=after)))  # fmt: skip
+            self.enrich_total += len(dois)
 
-            def alex() -> None:
-                dois = self.store.openalex_pending(since, MAX_OPENALEX_DOIS)
-                result = openalex.lookup(client, dois, budget)
+            def alex(batch: list[str]) -> bool:
+                result = openalex.lookup(client, batch, budget)
                 self._rejected(openalex.SOURCE_ID, result.rejected)
                 for doi, item_ids in self.store.ids_by_doi(result.works).items():
                     for item_id in item_ids:
@@ -875,17 +1117,20 @@ class Job:
                 if result.stopped is not None:
                     # The keyless budget ran out; the rest stays queued for the next run.
                     self.counts["openalex"][f"stopped:{result.stopped}"] += 1
+                    return False
+                return True
 
-            self._pair("openalex:lookup", alex)
+            self._enrich_batches("openalex:lookup", dois, openalex.BATCH, alex)
             self.details_openalex = budget.snapshot()
         if crossref.SOURCE_ID in self.enabled and self.new_dois and self._fetch_time_left():
-            dois = sorted(self.new_dois)[:MAX_CROSSREF_UPDATE_DOIS]
+            limit = self._enrich_limit(MAX_CROSSREF_UPDATE_DOIS)
+            dois = sorted(self.new_dois)[:limit]
+            self.enrich_total += len(dois)
 
-            def updates() -> None:
-                result = crossref.updates_for(client, dois)
-                self._apply_crossref(result.notices)
+            def updates(batch: list[str]) -> None:
+                self._apply_crossref(crossref.updates_for(client, batch).notices)
 
-            self._pair("crossref:updates", updates)
+            self._enrich_batches("crossref:updates", dois, crossref.DOI_BATCH, updates)
 
     def _link_versions(self) -> None:
         for preprint_id, article_id in self.store.unlinked_preprints():
@@ -944,12 +1189,14 @@ class Job:
                 self.store.replace_chunks(item_id, chunks)
                 self.counts["chunks"]["items"] += 1
                 self.counts["chunks"]["chunks"] += len(chunks)
+            self._progress("chunks.batch", self._run_progress())
 
     def _index(self, qdrant: index.QdrantClient, ai: _Ai) -> None:
         local = self.deps.embedder or _LazyEmbedder(embedding.model_directory(self.cfg.home))
         hosted = None
         pending = self.store.pending_chunks()
         self.counts["index"]["pending_before"] = pending
+        self.live["vectors_queue"] = pending
         if (
             ai.client is not None
             and self.cfg.ai.hosted_embedding == "auto"
@@ -966,6 +1213,13 @@ class Job:
                 )
             except index.IndexBuildError as error:
                 self._notice(f"hosted embedding off: {error.code}")
+
+        def batch_done(counts: Mapping[str, int]) -> None:
+            # Vectors written so far by this index run (RESEARCH-LIVE); the report's own
+            # `chunks_written` replaces them once the run returns.
+            self.live["index_written"] = int(counts.get("chunks_written", 0))
+            self._progress("index.batch", self._run_progress())
+
         indexer = index.Indexer(
             lambda: self._connect(False),
             qdrant,
@@ -973,9 +1227,10 @@ class Job:
             hosted=hosted,
             fallback_local=True,
             now=self.deps.now,
+            progress=batch_done,
         )
         try:
-            report = indexer.run(mode="incremental")
+            report = indexer.run(mode="incremental", limit=self.max_vectorise)
         except index.IndexBuildError as error:
             self._error(f"index:{error.code}")
             self.index_failed = True
@@ -984,9 +1239,14 @@ class Job:
             self._error(f"index:model-{error.code}")
             self.index_failed = True
             return
+        finally:
+            self.live["index_written"] = 0
         for name, value in report.counts.items():
             if isinstance(value, int):
                 self.counts["index"][name] += value
+        if report.counts.get("limited"):
+            # RESEARCH-BATCH: the rest of the backlog waits for the next run (not a failure).
+            self.capped.add(VECTORISE_CAP)
         if report.outcome != "done":
             self.index_failed = report.outcome == "failed" or any(
                 not code.startswith("hosted-") for code in report.error_codes
@@ -1034,6 +1294,9 @@ class Job:
         if ai.client is None:
             reason = ai.paused or "unavailable"
             self._notice(f"AI summaries paused: {reason}")
+            if reason in NO_KEY_CODES or reason.startswith(NO_KEY_PREFIXES):
+                # RESEARCH-LIVE: what the run would have summarised, had a key been set up.
+                self.live["summaries_skipped_no_key"] = self._queue_size()
             if reason not in NOT_A_FAILURE:
                 self.ai_failed = True
                 self._error(f"summary:{reason}")
@@ -1046,6 +1309,7 @@ class Job:
             self.ai_failed = True
             return
         queue_args = {"model": model, "prompt_version": prompt.version} if resummarise else {}
+        self.live["summaries_queue"] = self._queue_size(**queue_args)
         workers = self.cfg.ai.concurrency
         seen: list = []
         done = 0
@@ -1130,13 +1394,66 @@ class Job:
                 signal.SIGINT, previous if previous is not None else signal.default_int_handler
             )
 
-    def _progress(self, code: str, counts: Mapping[str, int]) -> None:
-        if self.deps.progress is None:
-            return
+    @contextlib.contextmanager
+    def _timed(self, stage: str) -> Iterator[None]:
+        """Adds the stage's wall time (by `Deps.clock`) to `stage_seconds_<stage>`."""
+        self._stage_started[stage] = self.deps.clock()
         try:
-            self.deps.progress(code, dict(counts))
-        except Exception:  # noqa: BLE001  reporting never stops the job
-            self._notice("progress report failed")
+            yield
+        finally:
+            started = self._stage_started.pop(stage)
+            self._stage_seconds[stage] += max(0.0, self.deps.clock() - started)
+
+    def _stage_time(self, stage: str) -> float:
+        """Seconds spent in `stage` so far, including the part still running."""
+        spent = self._stage_seconds[stage]
+        if stage in self._stage_started:
+            spent += max(0.0, self.deps.clock() - self._stage_started[stage])
+        return spent
+
+    def _queue_size(self, **queue_args: Any) -> int:
+        """The summary queue's length, for the progress counters only (best effort)."""
+        try:
+            return self.store.queue_length(**queue_args)
+        except Exception:  # noqa: BLE001  counting never stops the job
+            return 0
+
+    def _progress(self, code: str, counts: Mapping[str, int]) -> None:
+        """Report `counts` to the platform hook and, during a run, into the open run row.
+
+        Batch codes (`BATCH_PROGRESS_CODES`) are dropped when the last report was less than
+        `run_progress.MIN_INTERVAL_SECONDS` ago, so a fast step writes about once a second;
+        step codes always go. Neither write can stop the job.
+        """
+        now = self.deps.clock()
+        if (
+            code in BATCH_PROGRESS_CODES
+            and self._last_report is not None
+            and 0 <= now - self._last_report < run_progress.MIN_INTERVAL_SECONDS
+        ):
+            return
+        self._last_report = now
+        if self.deps.progress is not None:
+            try:
+                self.deps.progress(code, dict(counts))
+            except Exception:  # noqa: BLE001  reporting never stops the job
+                self._notice("progress report failed")
+        self._record_live(code)
+
+    def _record_live(self, code: str) -> None:
+        """`fetch_run.counts["live"]` of the open run: the stage and the run's counters."""
+        stage = run_progress.stage_of(code)
+        if self.run_id is None or self.store is None or stage is None:
+            return
+        live = {
+            "stage": stage,
+            "updated_at": self._now().isoformat(),
+            "counts": self._run_progress(),
+        }
+        try:
+            self.store.save_run_progress(self.run_id, live)
+        except Exception:  # noqa: BLE001  the live counters are best effort
+            self._notice("live progress record failed")
 
     def _run_progress(self) -> dict[str, int]:
         """RUN_PROGRESS_KEYS from the run's counters; integers only, no names or text."""
@@ -1150,20 +1467,56 @@ class Job:
             for key, value in section.items():
                 if isinstance(key, str) and key.startswith("items_") and isinstance(value, int):
                     stored[key] += value
+        requests = sum(v for v in counter("requests").values() if isinstance(v, int))
+        if not requests and self._egress is not None:
+            # While the sources run, the client's own counters (copied into the report after).
+            requests = sum(int(v["requests"]) for v in self._egress.counters().values())
+        vectors = counter("index")["chunks_written"] + self.live["index_written"]
         values = {
-            "requests": sum(v for v in counter("requests").values() if isinstance(v, int)),
+            "requests": requests,
             "fetched": sum(stored.values()),
             "new_items": stored["items_new"],
             "changed_items": stored["items_changed"],
             "retracted": counter("purged")["texts"],
-            "chunks_indexed": counter("index")["chunks_written"],
+            "chunks_indexed": vectors,
             "summaries_written": counter("summaries")["passed"],
             "summaries_rejected": counter("summaries")["rejected"],
             "sources_ok": self.ok_pairs,
             "sources_failed": self.network_failures + self.other_failures,
             "spend_microusd": spend.to_microusd(self.summary_spend + self.interval_spend),
+            "known_items": stored["items_tagged"] + stored["items_unchanged"],
+            "retractions_flagged": self.live["retractions_flagged"],
+            "chunks_written": counter("chunks")["chunks"],
+            "vectors_queue": self.live["vectors_queue"],
+            "vectors_upserted": vectors,
+            "summaries_queue": self.live["summaries_queue"],
+            "summaries_skipped_no_key": self.live["summaries_skipped_no_key"],
+            "failures": len(self.errors),
+            "capped": int(bool(self.capped)),
+            "new_items_cap": self.max_new_items or 0,
+            "vectorise_cap": self.max_vectorise or 0,
+            "sources_skipped_cap": self.windows_skipped,
+            "windows_done": self.windows_done,
+            "windows_total": self.windows_total,
+            "download_bytes": self._egress.bytes_in if self._egress is not None else 0,
+            "download_cap_bytes": self.cfg.max_download_bytes,
+            "enrich_done": self.enrich_done,
+            "enrich_total": self.enrich_total,
+            "enrich_cap": self.enrich_cap,
         }
-        return {key: max(0, int(values[key])) for key in RUN_PROGRESS_KEYS}
+        seconds = {stage: self._stage_time(stage) for stage in TIMED_STAGES}
+        for stage, spent in seconds.items():
+            values[f"stage_seconds_{stage}"] = spent
+        # Milliseconds per item, only once something was done: absent means "not measured".
+        attempted = values["summaries_written"] + values["summaries_rejected"]
+        for key, spent, done in (
+            ("ms_per_new_item", seconds["sources"], values["new_items"]),
+            ("ms_per_vector", seconds["vectors"], vectors),
+            ("ms_per_summary", seconds["summaries"], attempted),
+        ):
+            if done > 0:
+                values[key] = round(spent * 1000 / done)
+        return {key: max(0, int(values[key])) for key in RUN_PROGRESS_KEYS if key in values}
 
     def _interval_progress(self, queued: int) -> dict[str, int]:
         """CP2 progress values, integers only. `excluded`: A-7 exclusions; `no_cue`: the rest
@@ -1403,6 +1756,9 @@ class Job:
         self._open_store()
         if not self.store.try_lock():
             raise JobError("run-in-progress", EXIT_UNAVAILABLE)
+        # RESEARCH-LIVE M1: the lock holder knows every open run row is a killed process's, so
+        # the dashboard never shows one as running while this command holds the lock.
+        self.store.close_stale_runs(self._now())
 
     def _finish(self, report: Report, *, outcome_override: str | None = None) -> Report:
         report.error_codes = store.codes(self.errors)
@@ -1414,16 +1770,31 @@ class Job:
             report.outcome = outcome_override
         return report
 
-    def run(self, *, backfill_years: int | None = None) -> Report:
+    def run(
+        self,
+        *,
+        backfill_years: int | None = None,
+        max_new_items: int | None = None,
+        max_vectorise: int | None = None,
+        max_enrich: int | None = None,
+    ) -> Report:
+        """The daily run. `max_new_items` and `max_vectorise` (the platform's `run_now` params)
+        replace research.json's `run.max_new_items_per_run` and `run.max_vectorise_per_run`
+        for this run only."""
         report = Report("run")
         self.backfill_years = self.cfg.backfill_years if backfill_years is None else backfill_years
+        if max_new_items is not None:
+            self.max_new_items = max_new_items
+        if max_vectorise is not None:
+            self.max_vectorise = max_vectorise
+        if max_enrich is not None:
+            self.max_enrich = max_enrich
         try:
             topic_set = self._topics()
             self._preflight()
             self._verify_model()
             qdrant = self._qdrant()
             self._check_qdrant(qdrant)
-            self.store.close_stale_runs(self._now())
             self.store.sync_sources([source.row() for source in topics.SOURCES])
             self.store.sync_topics(topic_set.rows(self.cfg.disabled_groups))
             self.enabled = self.store.enabled_sources()
@@ -1473,14 +1844,21 @@ class Job:
             sleep=self.deps.egress_sleep or self.deps.sleep,
             now=self.deps.now,
             prior_today=self.store.prior_today(self._now()),
+            max_bytes=self.cfg.max_download_bytes,
             recorder=lambda record: self.store.record_outbound(self.run_id, record),
         )
-        self._pubmed(client, topic_set, cursors)
-        self._ctgov(client, topic_set, cursors)
-        self._preprints(client, topic_set, cursors)
-        self._corrections(client, cursors)
-        self._enrich(client)
-        self._link_versions()
+        self._egress = client
+        self.enrich_cursor = self._clean_cursors(self.store.enrich_cursors())
+        self.windows_total = self._plan_windows(topic_set, cursors)
+        with self._timed("sources"):
+            self._pubmed(client, topic_set, cursors)
+            self._ctgov(client, topic_set, cursors)
+            self._preprints(client, topic_set, cursors)
+            self._corrections(client, cursors)
+            self._enrich(client)
+            self._link_versions()
+        for code in sorted(self.capped):
+            self._notice(f"run limit reached: {code}; the next run continues from here")
         reached = False
         for host, values in client.counters().items():
             if values["requests"]:
@@ -1490,14 +1868,19 @@ class Job:
             # Nothing reached any source: no network (§3.6). Nothing moved.
             raise JobError("network-unavailable", EXIT_UNAVAILABLE)
         self._progress("run.sources", self._run_progress())
-        self._remove_hidden(qdrant)
-        self._chunk()
-        self._index(qdrant, ai)
+        with self._timed("chunks"):
+            self._remove_hidden(qdrant)
+            self._chunk()
+        with self._timed("vectors"):
+            self._index(qdrant, ai)
+        if VECTORISE_CAP in self.capped:
+            self._notice(f"run limit reached: {VECTORISE_CAP}; the next run continues from here")
         purged = self.store.purge_removed()
         for name, value in purged.items():
             self.counts["purged"][name] += value
         self._progress("run.index", self._run_progress())
-        self._summarise(ai)
+        with self._timed("summaries"):
+            self._summarise(ai)
         self._progress("run.summaries", self._run_progress())
         # Step 10b (PANEL_EXAM_PLANNING §5.1): after the summaries, within what they left.
         self._intervals(ai, topic_set)
@@ -1519,6 +1902,20 @@ class Job:
         if self.key_report is not None:
             counts["openrouter_key"] = self.key_report
         counts["ai_state"] = {"enabled": self.cfg.ai.enabled, "paused": self.ai_paused}
+        # RESEARCH-LIVE: the final stage counters, as the dashboard's library panel reads them.
+        counts["progress"] = self._run_progress()
+        # RESEARCH-BATCH: whether a per-run cap stopped part of the work, and the caps used.
+        counts["batch"] = {
+            "capped": bool(self.capped),
+            "reasons": sorted(self.capped),
+            "max_new_items": self.max_new_items,
+            "max_vectorise": self.max_vectorise,
+            "max_download_mb": self.cfg.max_download_mb,
+            "max_enrich": self.max_enrich,
+        }
+        # RESEARCH-BATCH-2: where each enrichment backlog continues next run (None: its start).
+        cursor = {**self.enrich_cursor, **self._enrich_next}
+        counts["enrich_cursor"] = {name: cursor.get(name) for name in ENRICH_QUEUES}
         # The evidence list's "paused" state (§5.6) reads this from the latest run record.
         counts["interval_state"] = {
             "enabled": self.cfg.ai.intervals.enabled,
