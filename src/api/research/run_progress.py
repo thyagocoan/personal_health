@@ -58,6 +58,10 @@ from typing import Any
 # RESEARCH-LIBRARY-DETAILS (migration 0009):
 #   details_backfilled        papers stored earlier whose authors or trial sponsor were read
 #                             this run (the backfill; new downloads are not counted)
+# RESEARCH-TIMEBOX (the run's time budget, research.json run.max_minutes):
+#   sources_time_budget, chunks_time_budget, vectors_time_budget, summaries_time_budget
+#                             1 when the time budget stopped that step with work left (the
+#                             rest waits for the next run; a cap, not a failure), else 0
 RUN_PROGRESS_KEYS = (
     "requests", "fetched", "new_items", "changed_items", "retracted", "chunks_indexed",
     "summaries_written", "summaries_rejected", "sources_ok", "sources_failed", "spend_microusd",
@@ -68,6 +72,8 @@ RUN_PROGRESS_KEYS = (
     "stage_seconds_chunks", "stage_seconds_vectors", "stage_seconds_summaries",
     "ms_per_new_item", "ms_per_vector", "ms_per_summary",
     "enrich_done", "enrich_total", "enrich_cap", "details_backfilled",
+    "sources_time_budget", "chunks_time_budget", "vectors_time_budget",
+    "summaries_time_budget",
 )  # fmt: skip
 
 # Progress codes the job reports at most once a second, within a step.

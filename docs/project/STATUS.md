@@ -413,3 +413,12 @@ The lead ran it with the owner, following `docs/runbooks/CONTAINER_CUTOVER.md`. 
   - No Storage or Backup task existed on this PC, so rolling back to them is not applicable.
   - Agreement mode stays off until the owner agrees.
   - Backlog: TASK-041 to TASK-048 and TASK-046.
+
+## 13 December 2026, later: release, follow-ups and owner closures
+
+- **Published.** PR #31 (platform, Ask me, exam planning, OCR agreement, cutover, System tabs, research limits, pipeline view, public README, MIT licence) and PR #32 (Research Library list with authors, sponsors and per-stage status, research migration 0009) are merged into `main`. Every hosted check passed. An independent privacy review of each push set found nothing private; design screenshots and intermediate history were not published.
+- **Deployed on the owner's PC** at revision `061ac19`, with research migration 0009 applied by `init`.
+- **Owner closures (C4).** The rollback window is closed: the old Windows tasks are unregistered and the legacy python firewall rule for 8743 is removed. The scoped Docker rule for 8743 and 8745 remains. The legacy profile and its encrypted archive are kept until the owner chooses to delete them.
+- **Agreement-mode OCR switched on** (`PHI_OCR_ENGINE=tesseract`, dashboard recreated on the running revision). The owner checks the first scanned report by hand.
+- **OpenRouter.** One owner key fills the lab, research job and Ask slots, each verified. The price and model-parity checks passed, so hosted vectors run for public paper text.
+- **Open next:** TASK-049 (P1, lab check zero-retention enforced in code), Ask me papers in "used in answers", the licence re-ask loop, TASK-041, TASK-046, TASK-042 to 045, 048, 050, and TASK-040.

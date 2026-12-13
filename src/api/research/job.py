@@ -164,6 +164,24 @@ NO_KEY_PREFIXES = ("job-key-", "lab-")
 RUN_CAP_CODES = frozenset({"run-byte-cap", "run-request-cap"})
 NEW_ITEMS_CAP = "new-items-cap"
 VECTORISE_CAP = "vectorise-cap"
+# RESEARCH-TIMEBOX: the run's time budget (`run.max_minutes`, §3.1: 85 minutes inside the
+# task's 90) is split so that a slow step cannot starve the steps after it. Chunks and vectors
+# stop cleanly between batches when the minutes left fall to what the later steps keep: the
+# summaries `max(10 min, 20 %)`, the interval reading (when it is on) `max(5 min, 10 %)` and
+# the finish (requests in flight, purge, retention, the run record) 5 minutes. A step stopped
+# by the budget is a cap (`time-budget`), not a failure; the rest stays queued for the next run.
+TIME_BUDGET = "time-budget"
+# Whatever research.json says, the budget is never more than this: the platform's
+# `research.daily` limit is 180 minutes (`api.platform.research_jobs`), and the job closes its
+# own run well before the platform kills it (pinned by a test).
+MAX_RUN_MINUTES = 150
+FINISH_RESERVE_MINUTES = 5.0
+SUMMARY_RESERVE_MINUTES = 10.0
+SUMMARY_RESERVE_SHARE = 0.2
+INTERVAL_RESERVE_MINUTES = 5.0
+INTERVAL_RESERVE_SHARE = 0.1
+# The reserves never take more than this share of a small budget (scaled down together).
+RESERVE_MAX_SHARE = 0.5
 # The stages timed for the per-document rates, in run order.
 TIMED_STAGES = ("sources", "chunks", "vectors", "summaries")
 # RESEARCH-BATCH-2: with a new-papers cap and no enrichment cap, each enricher handles this
@@ -241,6 +259,29 @@ class Report:
 
 
 # ---------------------------------------------------------------------- windows
+
+
+def stage_deadlines(max_minutes: float, *, intervals: bool = False) -> dict[str, float]:
+    """Minutes since the run started after which each step starts no more work (RESEARCH-TIMEBOX).
+
+    `fetch` and `vectors` (chunks too) keep the summaries', the interval reading's (only when
+    `intervals`) and the finish's reserves; `summaries` keeps the last two; `intervals` the
+    finish only; `budget` is the whole, at most `MAX_RUN_MINUTES`.
+    """
+    budget = float(min(max_minutes, MAX_RUN_MINUTES))
+    finish = FINISH_RESERVE_MINUTES
+    summaries = max(SUMMARY_RESERVE_MINUTES, SUMMARY_RESERVE_SHARE * budget)
+    reading = max(INTERVAL_RESERVE_MINUTES, INTERVAL_RESERVE_SHARE * budget) if intervals else 0.0
+    scale = min(1.0, RESERVE_MAX_SHARE * budget / (finish + summaries + reading))
+    finish, summaries, reading = finish * scale, summaries * scale, reading * scale
+    vectors = budget - finish - reading - summaries
+    return {
+        "budget": budget,
+        "fetch": vectors,
+        "vectors": vectors,
+        "summaries": budget - finish - reading,
+        "intervals": budget - finish,
+    }
 
 
 def pieces(start: date, end: date, days: int) -> list[Window]:
@@ -418,6 +459,12 @@ class Job:
         self.windows_skipped = 0
         self._stage_seconds: dict[str, float] = dict.fromkeys(TIMED_STAGES, 0.0)
         self._stage_started: dict[str, float] = {}
+        # RESEARCH-TIMEBOX: when each step stops starting work (minutes since the preflight);
+        # `run` sets them again once it knows whether the interval reading will run. The steps
+        # a budget stopped with work left: "sources", "chunks", "vectors", "summaries",
+        # "intervals".
+        self.deadlines = stage_deadlines(cfg.max_minutes)
+        self.time_paused: set[str] = set()
         # RESEARCH-BATCH-2: enrichment (Europe PMC, OpenAlex, Crossref updates and the CT.gov
         # refresh) is bounded per run, reported in items, and resumes from cursors.
         self.max_enrich: int | None = cfg.max_enrich_per_run
@@ -444,6 +491,15 @@ class Job:
 
     def _elapsed_minutes(self) -> float:
         return (self.deps.clock() - self._started) / 60.0
+
+    def _past(self, stage: str) -> bool:
+        """Whether the run's time budget leaves `stage` no more time (RESEARCH-TIMEBOX)."""
+        return self._elapsed_minutes() >= self.deadlines[stage]
+
+    def _time_budget_reached(self, stage: str) -> None:
+        """`stage` stopped at the budget with work left: a cap, never a failure."""
+        self.capped.add(TIME_BUDGET)
+        self.time_paused.add(stage)
 
     def _error(self, code: str) -> None:
         if code not in self.errors:
@@ -807,10 +863,16 @@ class Job:
         if not self._window_cut:
             self.store.set_cursor(source, key, until)
 
+    def _fetch_minutes(self) -> float:
+        """`run.fetch_minutes`, but never into the later steps' reserves (RESEARCH-TIMEBOX)."""
+        return min(float(self.cfg.fetch_minutes), self.deadlines["fetch"])
+
     def _fetch_time_left(self) -> bool:
-        if self._elapsed_minutes() < self.cfg.fetch_minutes:
+        if self._elapsed_minutes() < self._fetch_minutes():
             return True
-        self._error("fetch-time-budget")
+        # RESEARCH-TIMEBOX round 2: a cap like the other steps' stops, not a failure. Windows not
+        # fetched keep their cursors, so the next run fetches them.
+        self._time_budget_reached("sources")
         return False
 
     # ------------------------------------------------------------------ sources
@@ -1184,8 +1246,9 @@ class Job:
                 for start in range(0, len(ids), size):
                     if self.capped & RUN_CAP_CODES:
                         return
-                    if self._elapsed_minutes() >= self.cfg.fetch_minutes:
+                    if self._elapsed_minutes() >= self._fetch_minutes():
                         self.counts["details"]["stopped:fetch-time-budget"] += 1
+                        self._time_budget_reached("sources")
                         return
                     batch = list(ids[start : start + size])
                     # The cursor passes the batch whatever happens to it.
@@ -1328,6 +1391,10 @@ class Job:
             batch = self.store.items_to_chunk(CHUNK_BATCH, skipped)
             if not batch:
                 return
+            if self._past("vectors"):
+                # RESEARCH-TIMEBOX: the rest is chunked next run; the later steps keep their time.
+                self._time_budget_reached("chunks")
+                return
             counter = counter or self._token_counter()
             for item_id in batch:
                 loaded = self.store.load_item(item_id)
@@ -1384,7 +1451,9 @@ class Job:
             progress=batch_done,
         )
         try:
-            report = indexer.run(mode="incremental", limit=self.max_vectorise)
+            report = indexer.run(
+                mode="incremental", limit=self.max_vectorise, stop=lambda: self._past("vectors")
+            )
         except index.IndexBuildError as error:
             self._error(f"index:{error.code}")
             self.index_failed = True
@@ -1401,6 +1470,9 @@ class Job:
         if report.counts.get("limited"):
             # RESEARCH-BATCH: the rest of the backlog waits for the next run (not a failure).
             self.capped.add(VECTORISE_CAP)
+        if report.counts.get("time_limited"):
+            # RESEARCH-TIMEBOX: stopped between batches to leave the later steps their time.
+            self._time_budget_reached("vectors")
         if report.outcome != "done":
             self.index_failed = report.outcome == "failed" or any(
                 not code.startswith("hosted-") for code in report.error_codes
@@ -1475,7 +1547,7 @@ class Job:
                 return
             if limit is not None and done + len(running) >= limit:
                 return
-            if self._elapsed_minutes() >= self.cfg.max_minutes:
+            if self._past("summaries"):
                 return
             for item_id in self.store.summary_queue(
                 want, rejected_only=rejected_only, offset_after=seen, **queue_args
@@ -1522,9 +1594,12 @@ class Job:
             else:
                 self._error(f"summary:{stop}")
                 self.ai_failed = True
-        elif self._elapsed_minutes() >= self.cfg.max_minutes:
+        queue_after = self.store.queue_length(**queue_args)
+        self.counts["summaries"]["queue_after"] = queue_after
+        if stop is None and queue_after and self._past("summaries"):
+            # RESEARCH-TIMEBOX: what is left waits for the next run; the finish keeps its time.
             self._notice("AI summaries paused: run time budget")
-        self.counts["summaries"]["queue_after"] = self.store.queue_length(**queue_args)
+            self._time_budget_reached("summaries")
 
     # ------------------------------------------------------------------ literature intervals
 
@@ -1658,6 +1733,10 @@ class Job:
             "enrich_total": self.enrich_total,
             "enrich_cap": self.enrich_cap,
             "details_backfilled": self.details_done,
+            "sources_time_budget": int("sources" in self.time_paused),
+            "chunks_time_budget": int("chunks" in self.time_paused),
+            "vectors_time_budget": int("vectors" in self.time_paused),
+            "summaries_time_budget": int("summaries" in self.time_paused),
         }
         seconds = {stage: self._stage_time(stage) for stage in TIMED_STAGES}
         for stage, spent in seconds.items():
@@ -1798,7 +1877,7 @@ class Job:
         counter = self.counts["intervals"]
         model = self._interval_model()
         queue_args = self._interval_queue_args(scope, model)
-        budget = self.cfg.max_minutes if max_minutes is None else max_minutes
+        budget = self.deadlines["intervals"] if max_minutes is None else max_minutes
         workers = self.cfg.ai.concurrency
         queued_at_start = self.store.interval_queue_length(**queue_args)
         self._progress("intervals.start", self._interval_progress(queued_at_start))
@@ -1902,6 +1981,7 @@ class Job:
                 self._error(f"intervals:{stop}")
         elif queued and self._elapsed_minutes() >= budget:
             self._notice("Interval extraction paused: run time budget")
+            self._time_budget_reached("intervals")
         self._progress("intervals.done", self._interval_progress(queued))
 
     # ------------------------------------------------------------------ commands
@@ -1955,6 +2035,13 @@ class Job:
             self.enabled = self.store.enabled_sources()
             ai = self._setup_ai()
             self.ai_paused = ai.paused
+            # RESEARCH-TIMEBOX: the interval reading keeps its share only when it will run.
+            self.deadlines = stage_deadlines(
+                self.cfg.max_minutes,
+                intervals=self.cfg.ai.intervals.enabled and ai.client is not None,
+            )
+            if self.cfg.max_minutes > MAX_RUN_MINUTES:
+                self._notice(f"run time budget limited to {MAX_RUN_MINUTES} minutes")
             if ai.client is not None:
                 # One key check a run; the dashboard shows it from the run record (§6.6).
                 self.key_report = self._key_info(ai.client)
@@ -2030,8 +2117,9 @@ class Job:
             self._chunk()
         with self._timed("vectors"):
             self._index(qdrant, ai)
-        if VECTORISE_CAP in self.capped:
-            self._notice(f"run limit reached: {VECTORISE_CAP}; the next run continues from here")
+        for code in (VECTORISE_CAP, TIME_BUDGET):
+            if code in self.capped:
+                self._notice(f"run limit reached: {code}; the next run continues from here")
         purged = self.store.purge_removed()
         for name, value in purged.items():
             self.counts["purged"][name] += value
@@ -2069,6 +2157,9 @@ class Job:
             "max_vectorise": self.max_vectorise,
             "max_download_mb": self.cfg.max_download_mb,
             "max_enrich": self.max_enrich,
+            # RESEARCH-TIMEBOX: the minutes this run had and the steps its budget stopped.
+            "max_minutes": int(self.deadlines["budget"]),
+            "time_paused": sorted(self.time_paused),
         }
         # RESEARCH-BATCH-2: where each enrichment backlog continues next run (None: its start).
         cursor = {**self.enrich_cursor, **self._enrich_next}
