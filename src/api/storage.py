@@ -628,6 +628,24 @@ class Storage:
                 imports.append({**row["normalized"], "id": str(row["import_id"])})
             return imports
 
+    def list_insole_starts(self) -> tuple[list[dict[str, str]], bool]:
+        with self.ledger.locked() as state:
+            self._check_quarantine()
+            with self.connect() as conn:
+                self._check_binding(conn)
+                rows = conn.execute(
+                    """
+                    SELECT session_id, provenance ->> 'started_at' AS started_at
+                    FROM public.insole_sessions ORDER BY session_id LIMIT 129
+                    """
+                ).fetchall()
+            items = [
+                {"id": str(row["session_id"]), "started_at": row["started_at"]}
+                for row in rows[:128]
+                if not state.entry_for_session(str(row["session_id"]))
+            ]
+            return items, len(rows) > 128
+
     def delete_wearable(self, import_id: str) -> int:
         return self._delete_resource(import_id, "wearable")
 

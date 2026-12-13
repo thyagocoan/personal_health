@@ -40,8 +40,17 @@ const config = {
       "/v1/nutrition/confirm",
       "/v1/labs/preview",
       "/v1/labs/trends",
+      "/v1/labs/example/:format",
+      "/v1/labs/document-trends",
       "/v1/records/:family",
       "/v1/records/:family/:id",
+      "/v1/workspace/dashboard",
+      "/v1/imaging/example",
+      "/v1/imaging/:id/preview",
+      "/v1/imaging/:id/export",
+      "/v1/clinical/fhir",
+      "/v1/clinical/export-options",
+      "/v1/nutrition/meal-plan",
     ]
     return paths.map((path) => ({ source: path, destination: `${apiOrigin.origin}${path}` }))
   },

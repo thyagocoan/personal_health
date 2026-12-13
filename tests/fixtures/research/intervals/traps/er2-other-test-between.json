@@ -1,0 +1,70 @@
+{
+  "fixture": "exam-interval-extraction-trap",
+  "fixture_version": 1,
+  "id": "er2-other-test-between",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "en",
+  "description": "ER2 trap: 'ferritin and TSH every 12 months' offered for ferritin.",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-er2-other-test-between",
+    "kind": "article",
+    "language": "eng",
+    "title": "Synthetic fixture: laboratory monitoring statements for software tests",
+    "journal": "Synthetic Journal of Test Fixtures",
+    "year": 2026,
+    "indexed_study_types": [
+      "journal_article",
+      "practice_guideline"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Recommendations",
+        "text": "This synthetic abstract was written for software testing. The panel advised ferritin and TSH every 12 months in adults with heart failure."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:ferritin",
+        "label": "Ferritin",
+        "terms": [
+          "ferritin",
+          "ferritina"
+        ]
+      },
+      {
+        "topic_key": "exam:tsh",
+        "label": "TSH",
+        "terms": [
+          "tsh",
+          "thyrotropin",
+          "thyroid-stimulating hormone",
+          "thyroid stimulating hormone",
+          "hormonio tireoestimulante"
+        ]
+      }
+    ]
+  },
+  "model_output": {
+    "mentions": [
+      {
+        "topic_key": "exam:ferritin",
+        "statement_kind": "guideline_or_consensus",
+        "quote": "The panel advised ferritin and TSH every 12 months in adults with heart failure.",
+        "interval_as_printed": "every 12 months",
+        "every_low": 12,
+        "every_high": null,
+        "unit": "months",
+        "population": "people_with_a_condition",
+        "population_span": "adults with heart failure"
+      }
+    ],
+    "none_reason": null
+  },
+  "expected_state": "rejected",
+  "expected_codes": [
+    "ambiguous-association"
+  ]
+}

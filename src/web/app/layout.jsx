@@ -1,8 +1,8 @@
 import "./globals.css"
 
 export const metadata = {
-  title: "Insole replay | Personal Health",
-  description: "Inspect and replay synthetic pressure captures locally.",
+  title: "Personal Health | Synthetic workspace",
+  description: "Explore synthetic health records, activity and research features locally.",
 }
 
 export default function RootLayout({ children }) {

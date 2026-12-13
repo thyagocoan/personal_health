@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Your profile | Personal Health</title>
+    <script src="/theme.js"></script>
+    <link rel="stylesheet" href="/health-ui.css">
+    <style>
+      .layout { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+      .profile-main { min-width: 0; }
+      .profile-main > form { min-width: 0; }
+      .profile-main > form + form, fieldset + fieldset { margin-top: 1.25rem; }
+      .profile-main > .feedback:not(:empty) { margin-bottom: .9rem; }
+      /* Each group of settings is its own card. */
+      fieldset {
+        min-width: 0;
+        margin: 0;
+        padding: clamp(1rem, 2.2vw, 1.4rem);
+        border: 1px solid var(--card-border);
+        border-radius: var(--radius-lg);
+        background: var(--surface);
+        box-shadow: var(--shadow-card);
+      }
+      legend { float: left; width: 100%; padding: 0; font-family: var(--font-display); font-size: clamp(1.18rem, 2vw, 1.38rem); line-height: 1.2; letter-spacing: -.02em; font-weight: var(--weight-bold); }
+      legend + * { clear: both; }
+      /* After the floated legend a top margin collapses into the clearance, so pad instead. */
+      legend + .fields { margin-top: 0; padding-top: .9rem; }
+      fieldset > .hint { clear: both; margin-top: .4rem; max-width: 70ch; }
+      #goals, #routine, #training-plan { scroll-margin-block-start: 1rem; }
+      .fields { margin-top: 1rem; }
+      #goals .fields { grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); }
+      /* Each goal carries its ring colour from Overview. */
+      #goals label { display: flex; align-items: center; gap: .45rem; }
+      #goals label::before { flex: none; width: .65rem; height: .65rem; border-radius: 50%; background: var(--ring, var(--cat-neutral)); content: ""; }
+      label[for="goal-steps"] { --ring: var(--metric-steps); }
+      label[for="goal-active_energy_kcal"] { --ring: var(--metric-active); }
+      label[for="goal-exercise_minutes"] { --ring: var(--metric-exercise); }
+      label[for="goal-sleep_hours"] { --ring: var(--metric-sleep); }
+      label[for="goal-distance_km"] { --ring: var(--metric-distance); }
+      label[for="goal-basal_energy_kcal"] { --ring: var(--metric-basal); }
+      #goal-error { margin-top: .75rem; }
+      #goal-error:empty { margin: 0; }
+      /* A week is a table of seven day rows on a wide card and stacked day cards on a narrow one. */
+      .week { container-type: inline-size; display: grid; margin-top: 1rem; }
+      .week-head { display: none; }
+      .week-row { display: grid; gap: .55rem; padding: .8rem 0; border-top: 1px solid var(--border); }
+      .week-row:last-child { border-bottom: 1px solid var(--border); }
+      .week-day { font-weight: var(--weight-semibold); }
+      .week-cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: .55rem .75rem; min-width: 0; }
+      .week-cell { display: grid; align-content: start; gap: .25rem; min-width: 0; }
+      .week .field-error { margin: 0; }
+      .week-span { color: var(--text-muted); font-size: .86rem; font-variant-numeric: tabular-nums; }
+      .week-span:empty { display: none; }
+      @container (min-width: 31rem) {
+        .week-head, .week-row { grid-template-columns: 6rem minmax(0, 1fr); align-items: center; column-gap: .6rem; }
+        .week-span { grid-column: 2; }
+        .week-head { display: grid; padding-bottom: .35rem; color: var(--text-muted); font-size: .84rem; font-weight: var(--weight-semibold); }
+        .week-head-columns, .week-cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: .6rem; }
+        /* The training plan has a fourth column: the optional session start time. */
+        #plan-week .week-head-columns, #plan-week .week-cells { grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1.3fr); }
+        .week-row { padding: .45rem 0; align-items: start; }
+        .week-day { padding-top: .55rem; }
+        .week-cell .week-label { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+      }
+      .plan-tools { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
+      .form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-top: 1rem; }
+      .form-actions + .feedback:not(:empty) { margin-top: .5rem; }
+      .hint:empty { display: none; }
+      .feedback { margin: 0; color: var(--text-muted); }
+      .feedback.error { color: var(--status-error); }
+      #retry { justify-self: start; }
+
+      /* Links to Medical records, as a short list of rows. */
+      .related-links { display: grid; margin: .9rem 0 0; padding: 0; list-style: none; }
+      .related-links li { padding: .75rem 0; border-top: 1px solid var(--border); }
+      .related-links a { font-weight: var(--weight-semibold); }
+      .related-links .hint { margin-top: .2rem; }
+      /* Training settings: groups inside the card are plain, not cards of their own. */
+      .training-area { margin-top: 1.25rem; }
+      .training-area > .feedback:not(:empty) { margin-bottom: .9rem; }
+      #training { scroll-margin-block-start: 1rem; }
+      #training > .caution { margin-top: .75rem; max-width: 70ch; }
+      #training .training-group { margin-top: 1.25rem; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+      #training .training-group > legend { font-family: inherit; font-size: 1rem; letter-spacing: 0; font-weight: var(--weight-semibold); }
+      #training .training-group > legend + * { padding-top: .35rem; }
+      #training .training-group > .hint { max-width: 70ch; margin: .35rem 0 0; }
+      .training-notice { margin: 0; max-width: 70ch; font-size: .9rem; }
+      .training-choices { display: grid; gap: .5rem; margin-top: .75rem; }
+      .training-choice { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .6rem; align-items: start; padding: .65rem .8rem; border: 1px solid var(--border-control); border-radius: var(--radius-md); background: var(--surface); font-weight: inherit; cursor: pointer; }
+      .training-choice:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: var(--accent-tint); }
+      .training-choice input { width: 1.1rem; height: 1.1rem; margin: .15rem 0 0; }
+      /* An unanswered choice marks the whole option, not the small radio. */
+      .training-choice input[aria-invalid="true"] { box-shadow: none; }
+      .training-choice:has(input[aria-invalid="true"]) { border-color: var(--status-error); }
+      .training-choice > span { display: grid; gap: .15rem; min-width: 0; }
+      .training-choice-name { font-size: .95rem; font-weight: var(--weight-semibold); }
+      .training-choice .hint { font-weight: normal; }
+      #training-map-mode-error { margin: .5rem 0 0; }
+      #training > .fields { margin-top: 1.25rem; }
+      .training-zone-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.5rem), 1fr)); gap: .8rem; margin-top: .9rem; }
+      #training-zones > .fields { margin-top: .9rem; }
+      @media (max-width: 51rem) { .layout { grid-template-columns: minmax(0, 1fr); } }
+    </style>
+    <script src="/profile.js" defer></script>
+  </head>
+  <body class="health-page">
+    <a class="health-skip-link" href="#profile-content">Skip to content</a>
+    <div class="health-workspace">
+      <aside class="health-sidebar">
+        <div class="health-sidebar-top">
+          <a class="health-wordmark" href="/">Personal Health</a>
+          <button type="button" class="health-menu-toggle" aria-expanded="false" aria-controls="health-nav-panel" hidden>Menu</button>
+        </div>
+        <div class="health-nav-panel" id="health-nav-panel">
+          <nav class="health-category-links" aria-label="Health sections">
+            <a href="/#overview">Overview</a>
+            <a href="/health">Health stats</a>
+            <a href="/#cardiovascular">Cardiovascular</a>
+            <a href="/panels">Blood panels</a>
+            <a href="/#training">Training</a>
+            <a href="/#sleep">Sleep</a>
+            <a href="/#body-composition">Body composition</a>
+            <a href="/nutrition">Nutrition</a>
+            <a href="/records">Medical records</a>
+            <a href="/timeline">Timeline</a>
+            <a href="/medicines">Medicines</a>
+            <a href="/research">Research</a>
+            <a href="/askme">Ask me</a>
+            <a href="/#data-sources">Data sources</a>
+            <a href="/profile" aria-current="page">Profile</a>
+            <a href="/system">System</a>
+          </nav>
+          <div class="health-theme-switch" role="group" aria-labelledby="health-theme-label" aria-describedby="health-theme-note" hidden>
+            <span class="health-theme-label" id="health-theme-label">Appearance</span>
+            <span class="visually-hidden" id="health-theme-note">Auto follows the Windows light or dark setting.</span>
+            <div class="health-theme-options">
+              <button type="button" class="health-theme-option" data-theme-choice="auto" aria-pressed="false">Auto</button>
+              <button type="button" class="health-theme-option" data-theme-choice="light" aria-pressed="false">Light</button>
+              <button type="button" class="health-theme-option" data-theme-choice="dark" aria-pressed="false">Dark</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+    <main class="health-content" id="profile-content" tabindex="-1">
+      <div class="intro">
+        <h1 class="health-page-heading">Your profile</h1>
+        <p>Save the details you want to keep on this PC. Every field is optional.</p>
+      </div>
+      <div class="layout">
+        <section class="profile-main" aria-label="Profile details">
+          <p class="feedback" id="profile-load-status" role="status"></p>
+          <p class="feedback error" id="profile-load-error" role="alert"></p>
+          <button id="retry" type="button" hidden>Retry loading profile</button>
+          <noscript><p>Turn on JavaScript in your browser to set up the profile.</p></noscript>
+          <form id="profile-form" autocomplete="off" novalidate hidden>
+            <fieldset>
+              <legend>Personal details</legend>
+              <div class="fields">
+                <div class="field wide">
+                  <label for="profile-name">Name</label>
+                  <input id="profile-name" name="name" maxlength="160">
+                </div>
+                <div class="field">
+                  <label for="profile-dob">Date of birth</label>
+                  <input id="profile-dob" type="date" name="dob" min="1900-01-01">
+                </div>
+                <div class="field">
+                  <label for="profile-location">Location</label>
+                  <input id="profile-location" name="location" maxlength="160" aria-describedby="location-hint">
+                  <p class="hint" id="location-hint">City, state or country.</p>
+                </div>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>Measurements</legend>
+              <p class="hint">Enter weight and height manually if needed.</p>
+              <div class="fields">
+                <div class="field">
+                  <label for="profile-weight">Weight (kg)</label>
+                  <input id="profile-weight" type="number" name="weight_kg" min="0.1" max="1000" step="any" inputmode="decimal">
+                </div>
+                <div class="field">
+                  <label for="profile-height">Height (cm)</label>
+                  <input id="profile-height" type="number" name="height_cm" min="20" max="300" step="any" inputmode="decimal" aria-describedby="height-hint">
+                  <p class="hint" id="height-hint">Centimetres, for example 172.</p>
+                </div>
+              </div>
+            </fieldset>
+            <fieldset id="goals">
+              <legend>Daily goals</legend>
+              <p class="hint" id="goal-hint">Choose up to four. Each one adds a progress ring to Overview. Leave a field blank to go without that goal. On Overview you can plan exercise time, active energy, sleep and step goals day by day from your weekly routine and training plan.</p>
+              <div class="fields">
+                <div class="field">
+                  <label for="goal-steps">Steps</label>
+                  <input id="goal-steps" type="number" name="goal_steps" min="1" max="200000" step="1" inputmode="numeric" aria-describedby="goal-steps-average">
+                  <p class="hint" id="goal-steps-average" data-goal-average="steps"></p>
+                </div>
+                <div class="field">
+                  <label for="goal-active_energy_kcal">Active energy (kcal)</label>
+                  <input id="goal-active_energy_kcal" type="number" name="goal_active_energy_kcal" min="1" max="20000" step="1" inputmode="numeric" aria-describedby="goal-active_energy_kcal-average">
+                  <p class="hint" id="goal-active_energy_kcal-average" data-goal-average="active_energy_kcal"></p>
+                </div>
+                <div class="field">
+                  <label for="goal-exercise_minutes">Exercise time (min)</label>
+                  <input id="goal-exercise_minutes" type="number" name="goal_exercise_minutes" min="1" max="1440" step="1" inputmode="numeric" aria-describedby="goal-exercise_minutes-average">
+                  <p class="hint" id="goal-exercise_minutes-average" data-goal-average="exercise_minutes"></p>
+                </div>
+                <div class="field">
+                  <label for="goal-sleep_hours">Sleep (hours)</label>
+                  <input id="goal-sleep_hours" type="number" name="goal_sleep_hours" min="0.1" max="24" step="any" inputmode="decimal" aria-describedby="goal-sleep_hours-average">
+                  <p class="hint" id="goal-sleep_hours-average" data-goal-average="sleep_hours"></p>
+                </div>
+                <div class="field">
+                  <label for="goal-distance_km">Walking and running distance (km)</label>
+                  <input id="goal-distance_km" type="number" name="goal_distance_km" min="0.1" max="500" step="any" inputmode="decimal" aria-describedby="goal-distance_km-average">
+                  <p class="hint" id="goal-distance_km-average" data-goal-average="distance_km"></p>
+                </div>
+                <div class="field">
+                  <label for="goal-basal_energy_kcal">Resting energy (kcal)</label>
+                  <input id="goal-basal_energy_kcal" type="number" name="goal_basal_energy_kcal" min="1" max="20000" step="1" inputmode="numeric" aria-describedby="goal-basal_energy_kcal-average">
+                  <p class="hint" id="goal-basal_energy_kcal-average" data-goal-average="basal_energy_kcal"></p>
+                </div>
+              </div>
+              <p class="feedback error" id="goal-error" role="alert"></p>
+            </fieldset>
+            <div class="form-actions">
+              <button type="submit" id="save-profile">Save profile</button>
+              <p class="feedback" id="profile-save-status" role="status"></p>
+            </div>
+            <p class="feedback error" id="profile-save-error" role="alert"></p>
+          </form>
+          <form class="plan-form" id="routine-form" autocomplete="off" novalidate hidden>
+            <fieldset id="routine">
+              <legend>Weekly routine</legend>
+              <p class="hint">Your usual week. Overview uses it, with your training plan and your own recent data, to work out suggested daily goals. Times are optional.</p>
+              <p class="hint" id="routine-bed-hint">Bedtime the night before is the evening before that day, so Monday’s bedtime is on Sunday night.</p>
+              <div class="week" id="routine-week" data-columns="Day type|Wake-up time|Bedtime the night before"></div>
+              <div class="plan-tools">
+                <button type="button" class="button-quiet" id="routine-copy">Copy Monday to Tuesday–Friday</button>
+                <button type="button" class="button-quiet" id="routine-clear">Clear all days</button>
+              </div>
+              <p class="feedback" id="routine-tool-status" role="status"></p>
+            </fieldset>
+            <div class="form-actions">
+              <button type="submit" id="routine-save">Save weekly routine</button>
+              <p class="feedback" id="routine-save-status" role="status"></p>
+            </div>
+            <p class="feedback error" id="routine-save-error" role="alert"></p>
+          </form>
+          <form class="plan-form" id="plan-form" autocomplete="off" novalidate hidden>
+            <fieldset id="training-plan">
+              <legend>Training plan</legend>
+              <p class="hint">Your usual session for each day of the week. Choose Rest for a day without one. Intensity is optional and is shown with your plan; it does not change the suggested goals.</p>
+              <p class="hint"><a href="/#training">See planned and recorded training, by week</a></p>
+              <div class="week" id="plan-week" data-columns="Session|Minutes|Intensity|Start time"></div>
+              <div class="plan-tools">
+                <button type="button" class="button-quiet" id="plan-clear">Clear all days</button>
+              </div>
+              <p class="feedback" id="plan-tool-status" role="status"></p>
+            </fieldset>
+            <div class="form-actions">
+              <button type="submit" id="plan-save">Save training plan</button>
+              <p class="feedback" id="plan-save-status" role="status"></p>
+            </div>
+            <p class="feedback error" id="plan-save-error" role="alert"></p>
+          </form>
+          <div class="training-area">
+            <p class="feedback" id="training-load-status" role="status"></p>
+            <p class="feedback error" id="training-load-error" role="alert"></p>
+            <button id="training-retry" type="button" hidden>Retry loading training settings</button>
+            <form id="training-form" autocomplete="off" novalidate hidden>
+              <fieldset id="training">
+                <legend>Training</legend>
+                <p class="hint">How workout pages show maps and heart-rate zones.</p>
+                <p class="hint" id="training-saved"></p>
+                <p class="caution" id="training-unreadable" hidden>Your map setting could not be read. Choose one to save it again. Your zoom limit and heart-rate zones could not be read either, so enter them again if you use them.</p>
+                <fieldset class="training-group" id="training-map-mode" aria-describedby="training-map-notice">
+                  <legend>Map on workout pages</legend>
+                  <p class="training-notice" id="training-map-notice">Map images load from OpenStreetMap, which sees each request. It receives your IP address, browser details, the time and the map area around each route you view, but not the route line or any health data. At the default zoom limit that area is a block a few kilometres across. Repeated views of routes near home can show roughly where home is, within about 0.5–1 km.</p>
+                  <div class="training-choices">
+                    <label class="training-choice" for="training-mode-auto">
+                      <input type="radio" id="training-mode-auto" name="map_mode" value="auto" aria-describedby="training-mode-auto-note">
+                      <span><span class="training-choice-name">Always show (default)</span>
+                        <span class="hint" id="training-mode-auto-note">Map images load when a workout’s map comes into view. Hide map on the workout page stops them for that view.</span></span>
+                    </label>
+                    <label class="training-choice" for="training-mode-ask">
+                      <input type="radio" id="training-mode-ask" name="map_mode" value="ask" aria-describedby="training-mode-ask-note">
+                      <span><span class="training-choice-name">Ask each time</span>
+                        <span class="hint" id="training-mode-ask-note">The route is drawn on a plain background. Show map loads map images for that view only.</span></span>
+                    </label>
+                    <label class="training-choice" for="training-mode-off">
+                      <input type="radio" id="training-mode-off" name="map_mode" value="off" aria-describedby="training-mode-off-note">
+                      <span><span class="training-choice-name">Off</span>
+                        <span class="hint" id="training-mode-off-note">The route is drawn on a plain background. No map images load.</span></span>
+                    </label>
+                  </div>
+                  <p class="field-error" id="training-map-mode-error"></p>
+                </fieldset>
+                <div class="fields">
+                  <div class="field">
+                    <label for="training-zoom">Map zoom limit</label>
+                    <select id="training-zoom" name="map_max_zoom" aria-describedby="training-zoom-hint">
+                      <option value="">Choose</option>
+                      <option value="12">12 (widest area)</option>
+                      <option value="13">13</option>
+                      <option value="14">14</option>
+                      <option value="15">15 (default)</option>
+                      <option value="16">16</option>
+                      <option value="17">17 (most detail)</option>
+                    </select>
+                    <p class="hint" id="training-zoom-hint">A lower limit shows a wider area, so the map area sent to OpenStreetMap is less precise.</p>
+                  </div>
+                </div>
+                <fieldset class="training-group" id="training-zones" aria-describedby="training-zones-source training-zones-hint">
+                  <legend>Heart-rate zones (optional)</legend>
+                  <p class="hint" id="training-zones-source">Enter zones from your clinician or your own records. The app does not suggest zones.</p>
+                  <p class="hint" id="training-zones-hint">Enter the top of each zone in beats per minute, lowest first, using 2 to 7 limits. The last zone covers everything above your highest limit. Workout pages then show time in each zone. Leave every box blank for no zones.</p>
+                  <div class="training-zone-grid">
+                    <div class="field"><label for="training-zone-1">Zone 1 top (bpm)</label><input id="training-zone-1" type="number" min="1" max="400" step="1" inputmode="numeric"></div>
+                    <div class="field"><label for="training-zone-2">Zone 2 top (bpm)</label><input id="training-zone-2" type="number" min="1" max="400" step="1" inputmode="numeric"></div>
+                    <div class="field"><label for="training-zone-3">Zone 3 top (bpm)</label><input id="training-zone-3" type="number" min="1" max="400" step="1" inputmode="numeric"></div>
+                    <div class="field"><label for="training-zone-4">Zone 4 top (bpm)</label><input id="training-zone-4" type="number" min="1" max="400" step="1" inputmode="numeric"></div>
+                    <div class="field"><label for="training-zone-5">Zone 5 top (bpm)</label><input id="training-zone-5" type="number" min="1" max="400" step="1" inputmode="numeric"></div>
+                    <div class="field"><label for="training-zone-6">Zone 6 top (bpm)</label><input id="training-zone-6" type="number" min="1" max="400" step="1" inputmode="numeric"></div>
+                    <div class="field"><label for="training-zone-7">Zone 7 top (bpm)</label><input id="training-zone-7" type="number" min="1" max="400" step="1" inputmode="numeric"></div>
+                  </div>
+                  <div class="fields">
+                    <div class="field wide">
+                      <label for="training-note">Where these zones come from (optional)</label>
+                      <input id="training-note" maxlength="200" aria-describedby="training-note-hint">
+                      <p class="hint" id="training-note-hint">For example, who set them and when. Up to 200 characters. Saved only with zones.</p>
+                    </div>
+                  </div>
+                  <div class="plan-tools">
+                    <button type="button" class="button-quiet" id="training-zones-clear">Clear zones</button>
+                  </div>
+                  <p class="feedback" id="training-tool-status" role="status"></p>
+                </fieldset>
+              </fieldset>
+              <div class="form-actions">
+                <button type="submit" id="training-save">Save training settings</button>
+                <p class="feedback" id="training-save-status" role="status"></p>
+              </div>
+              <p class="feedback error" id="training-save-error" role="alert"></p>
+            </form>
+          </div>
+        </section>
+        <aside class="health-card" aria-labelledby="related-title">
+          <div class="health-section-title"><span class="health-icon-chip" data-category="records" data-icon="records" aria-hidden="true"></span><h2 id="related-title">Medical records</h2></div>
+          <ul class="related-links">
+            <li>
+              <a href="/records#document-entry">Import a report or prescription</a>
+              <p class="hint">Add results and keep a copy of the original report.</p>
+            </li>
+            <li>
+              <a href="/panels#reminder-title">Plan a blood-test reminder</a>
+              <p class="hint">Use the follow-up date agreed with your clinician.</p>
+            </li>
+          </ul>
+        </aside>
+      </div>
+    </main>
+    </div>
+  </body>
+</html>

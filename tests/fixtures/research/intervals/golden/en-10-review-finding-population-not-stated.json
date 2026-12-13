@@ -1,0 +1,77 @@
+{
+  "fixture": "exam-interval-extraction-golden",
+  "fixture_version": 1,
+  "id": "en-10",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "en",
+  "case": "positive",
+  "tags": [
+    "review_finding",
+    "population_not_stated"
+  ],
+  "description": "Review finding with no population stated in the text.",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-en-10",
+    "kind": "article",
+    "language": "eng",
+    "title": "Synthetic fixture: Iron studies in clinical protocols, a systematic review",
+    "journal": "Synthetic Journal of Laboratory Practice",
+    "year": 2023,
+    "indexed_study_types": [
+      "journal_article",
+      "systematic_review"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Results",
+        "text": "This synthetic abstract was written for software testing. Nine clinical protocols met the inclusion criteria. Repeating transferrin saturation every 3 months was described in 5 of the 9 included protocols."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:transferrin_saturation",
+        "label": "Transferrin saturation",
+        "terms": [
+          "transferrin saturation",
+          "saturacao da transferrina"
+        ]
+      },
+      {
+        "topic_key": "exam:iron_studies",
+        "label": "Iron studies",
+        "terms": [
+          "iron studies",
+          "iron status",
+          "iron deficiency",
+          "deficiencia de ferro"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "mentions": [
+      {
+        "topic_key": "exam:transferrin_saturation",
+        "statement_kind": "review_finding",
+        "quote": "Repeating transferrin saturation every 3 months was described in 5 of the 9 included protocols.",
+        "interval_as_printed": "every 3 months",
+        "every_low": 3,
+        "every_high": null,
+        "unit": "months",
+        "population": "not_stated",
+        "population_span": null
+      }
+    ],
+    "none_reason": null
+  },
+  "expected_locations": [
+    {
+      "part": "abstract",
+      "part_ordinal": 0,
+      "quote_offset": 110
+    }
+  ]
+}

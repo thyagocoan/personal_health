@@ -1,0 +1,6 @@
+{"version":"6.9","hitCount":4,"request":{"queryString":"(EXT_ID:99000001 OR EXT_ID:99000002) AND SRC:MED","resultType":"core","cursorMark":"*","pageSize":100,"sort":"","synonym":false},"resultList":{"result":[
+{"id":"99000001","source":"MED","pmid":"99000001","pmcid":"PMC99000001","doi":"10.5555/synthetic.0001","title":"Synthetic fixture: ferritin measurement in adult cohorts, a systematic review.","authorString":"Fixture S.","language":"eng","pubTypeList":{"pubType":["Systematic Review","Journal Article"]},"isOpenAccess":"Y","inEPMC":"Y","inPMC":"Y","license":"cc by","firstPublicationDate":"2026-09-18","abstractText":"Synthetic abstract."},
+{"id":"99000002","source":"MED","pmid":"99000002","doi":"10.5555/synthetic.0002","title":"Synthetic fixture: a retracted randomised trial in rodents.","language":"eng","isOpenAccess":"N","inEPMC":"N","inPMC":"N","firstPublicationDate":"2025-03-01"},
+{"id":"12345","source":"MED","pmid":"12345","isOpenAccess":"Y","license":"cc0"},
+{"id":"PPR999","source":"PPR","pmid":"99000001","isOpenAccess":"Y","license":"cc by-nc"}
+]}}

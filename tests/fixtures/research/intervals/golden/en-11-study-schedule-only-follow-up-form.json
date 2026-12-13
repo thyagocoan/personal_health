@@ -1,0 +1,55 @@
+{
+  "fixture": "exam-interval-extraction-golden",
+  "fixture_version": 1,
+  "id": "en-11",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "en",
+  "case": "negative",
+  "tags": [
+    "study_schedule_only",
+    "follow_up_form"
+  ],
+  "description": "Trial measurement times and a '3-month follow-up' only.",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-en-11",
+    "kind": "article",
+    "language": "eng",
+    "title": "Synthetic fixture: A walking programme and glycaemic control in adults with prediabetes, a randomised trial",
+    "journal": "Synthetic Journal of Lifestyle Medicine",
+    "year": 2026,
+    "indexed_study_types": [
+      "journal_article",
+      "randomized_controlled_trial"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Methods",
+        "text": "This synthetic abstract was written for software testing. We randomly assigned 312 adults with prediabetes to a walking programme or usual care. HbA1c was measured at baseline and at 12 and 24 weeks, with a 3-month follow-up visit after the programme ended."
+      },
+      {
+        "section": "Results",
+        "text": "The difference in HbA1c between groups at 24 weeks was small (−0.1 percentage points; 95% CI −0.3 to 0.1)."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:a1c",
+        "label": "HbA1c",
+        "terms": [
+          "hba1c",
+          "glycated hemoglobin",
+          "glycated haemoglobin",
+          "hemoglobina glicada"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "mentions": [],
+    "none_reason": "only_study_schedule"
+  },
+  "expected_locations": []
+}

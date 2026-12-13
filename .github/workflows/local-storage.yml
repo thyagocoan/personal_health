@@ -1,0 +1,41 @@
+# PostgreSQL-backed tests for the ADR-015 local store (STORAGE-13).
+# The service container is disposable and holds synthetic test databases only. tests/conftest.py
+# runs in URL mode here: it reuses PHI_TEST_DATABASE_URL, creates and drops phi_test_* databases
+# with the superuser below, and refuses port 5442 and any server holding phi_local.
+# The image digest must match POSTGRES_IMAGE in tests/conftest.py and compose.yaml.
+name: Local storage (PostgreSQL)
+on: [pull_request, push]
+permissions:
+  contents: read
+jobs:
+  postgres-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine@sha256:742f40ea20b9ff2ff31db5458d127452988a2164df9e17441e191f3b72252193
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_DB: postgres
+          # Throwaway credential for a service container that exists only for this job.
+          POSTGRES_PASSWORD: phi-ci-disposable
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --tmpfs /var/lib/postgresql/data
+          --health-cmd "pg_isready --username postgres --dbname postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      PHI_TEST_DATABASE_URL: postgresql://postgres:phi-ci-disposable@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: python -m pip install uv==0.12.14
+      - run: uv sync --locked
+      - run: uv run --locked pytest -q --postgres tests/unit tests/integration/localdb

@@ -1,0 +1,61 @@
+{
+  "fixture": "exam-interval-extraction-trap",
+  "fixture_version": 1,
+  "id": "interval-not-in-quote",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "en",
+  "description": "Trap: the interval given is not in the quote.",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-interval-not-in-quote",
+    "kind": "article",
+    "language": "eng",
+    "title": "Synthetic fixture: laboratory monitoring statements for software tests",
+    "journal": "Synthetic Journal of Test Fixtures",
+    "year": 2026,
+    "indexed_study_types": [
+      "journal_article",
+      "practice_guideline"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Recommendations",
+        "text": "This synthetic abstract was written for software testing. Vitamin D may be measured every 12 months in adults with chronic kidney disease."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:vitamin_d",
+        "label": "25-OH vitamin D",
+        "terms": [
+          "vitamin d",
+          "25-hydroxyvitamin d",
+          "25(oh)d",
+          "vitamina d"
+        ]
+      }
+    ]
+  },
+  "model_output": {
+    "mentions": [
+      {
+        "topic_key": "exam:vitamin_d",
+        "statement_kind": "guideline_or_consensus",
+        "quote": "Vitamin D may be measured every 12 months in adults with chronic kidney disease.",
+        "interval_as_printed": "every 6 months",
+        "every_low": 6,
+        "every_high": null,
+        "unit": "months",
+        "population": "people_with_a_condition",
+        "population_span": "adults with chronic kidney disease"
+      }
+    ],
+    "none_reason": null
+  },
+  "expected_state": "rejected",
+  "expected_codes": [
+    "interval-not-in-quote"
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "fixture": "exam-interval-extraction-golden",
+  "fixture_version": 1,
+  "id": "pt-08",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "pt",
+  "case": "negative",
+  "tags": [
+    "paraphrase_only",
+    "no_numeric_interval"
+  ],
+  "description": "Apenas 'acompanhamento periódico', sem intervalo impresso.",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-pt-08",
+    "kind": "article",
+    "language": "por",
+    "title": "Synthetic fixture: Acompanhamento da função renal na hipertensão: diretriz sintética",
+    "journal": "Revista Sintética de Nefrologia",
+    "year": 2024,
+    "indexed_study_types": [
+      "guideline",
+      "journal_article"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Recomendações",
+        "text": "Este texto sintético foi escrito para testes de software. Recomenda-se o acompanhamento periódico da creatinina sérica em pessoas com hipertensão, conforme critério da equipe."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:creatinine",
+        "label": "Creatinine",
+        "terms": [
+          "serum creatinine",
+          "plasma creatinine",
+          "creatinina"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "mentions": [],
+    "none_reason": "no_interval_statement"
+  },
+  "expected_locations": []
+}

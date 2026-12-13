@@ -1,0 +1,2153 @@
+{
+  "version": "2026-12-11.1",
+  "scope": {
+    "pubmed_filter": "(systematic review[pt] OR meta-analysis[pt] OR randomized controlled trial[pt] OR guideline[pt] OR practice guideline[pt]) AND humans[mh]",
+    "languages": [
+      "eng",
+      "por",
+      "spa"
+    ],
+    "preprint_servers": [
+      "medrxiv",
+      "biorxiv"
+    ]
+  },
+  "topics": {
+    "exam:full_blood_count": {
+      "label": "Full blood count",
+      "group": "blood_count",
+      "pubmed": "blood cell count[mh] OR \"full blood count\"[tiab] OR \"complete blood count\"[tiab]",
+      "ctgov": {
+        "query.term": "\"complete blood count\" OR \"full blood count\""
+      },
+      "local_match": [
+        "full blood count",
+        "complete blood count",
+        "full blood examination",
+        "hemograma completo"
+      ]
+    },
+    "exam:red_blood_cells": {
+      "label": "Red blood cells",
+      "group": "blood_count",
+      "pubmed": "erythrocyte count[mh] OR \"red blood cell count\"[tiab] OR \"erythrocyte count\"[tiab] OR \"red cell count\"[tiab]",
+      "ctgov": {
+        "query.term": "\"red blood cell count\" OR \"erythrocyte count\""
+      },
+      "local_match": [
+        "red blood cell count",
+        "red cell count",
+        "erythrocyte count",
+        "contagem de hemacias"
+      ]
+    },
+    "exam:haemoglobin": {
+      "label": "Haemoglobin",
+      "group": "blood_count",
+      "pubmed": "hemoglobins[majr:noexp] OR \"hemoglobin concentration\"[tiab] OR \"haemoglobin concentration\"[tiab] OR \"hemoglobin level\"[tiab] OR \"hemoglobin levels\"[tiab] OR \"haemoglobin level\"[tiab] OR \"haemoglobin levels\"[tiab]",
+      "ctgov": {
+        "query.term": "\"hemoglobin level\" OR \"hemoglobin concentration\""
+      },
+      "local_match": [
+        "hemoglobin concentration",
+        "haemoglobin concentration",
+        "hemoglobin level",
+        "haemoglobin level",
+        "hemoglobin levels",
+        "haemoglobin levels"
+      ]
+    },
+    "exam:haematocrit": {
+      "label": "Haematocrit",
+      "group": "blood_count",
+      "pubmed": "hematocrit[mh] OR hematocrit[tiab] OR haematocrit[tiab]",
+      "ctgov": {
+        "query.term": "hematocrit"
+      },
+      "local_match": [
+        "hematocrit",
+        "haematocrit",
+        "packed cell volume",
+        "hematocrito"
+      ]
+    },
+    "exam:mcv": {
+      "label": "Mean cell volume",
+      "group": "blood_count",
+      "pubmed": "erythrocyte indices[mh] OR \"mean corpuscular volume\"[tiab] OR \"mean cell volume\"[tiab]",
+      "ctgov": {
+        "query.term": "\"mean corpuscular volume\""
+      },
+      "local_match": [
+        "mean corpuscular volume",
+        "mean cell volume",
+        "volume corpuscular medio"
+      ]
+    },
+    "exam:mch": {
+      "label": "Mean cell haemoglobin",
+      "group": "blood_count",
+      "pubmed": "\"mean corpuscular hemoglobin\"[tiab] OR \"mean corpuscular haemoglobin\"[tiab] OR \"mean cell hemoglobin\"[tiab] OR \"mean cell haemoglobin\"[tiab]",
+      "ctgov": {
+        "query.term": "\"mean corpuscular hemoglobin\""
+      },
+      "local_match": [
+        "mean corpuscular hemoglobin",
+        "mean corpuscular haemoglobin",
+        "mean cell hemoglobin",
+        "mean cell haemoglobin"
+      ]
+    },
+    "exam:mchc": {
+      "label": "Mean cell haemoglobin concentration",
+      "group": "blood_count",
+      "pubmed": "\"mean corpuscular hemoglobin concentration\"[tiab] OR \"mean corpuscular haemoglobin concentration\"[tiab] OR \"mean cell hemoglobin concentration\"[tiab] OR \"mean cell haemoglobin concentration\"[tiab]",
+      "ctgov": {
+        "query.term": "\"mean corpuscular hemoglobin concentration\""
+      },
+      "local_match": [
+        "mean corpuscular hemoglobin concentration",
+        "mean corpuscular haemoglobin concentration",
+        "mean cell haemoglobin concentration"
+      ]
+    },
+    "exam:rdw": {
+      "label": "Red cell distribution width",
+      "group": "blood_count",
+      "pubmed": "\"red cell distribution width\"[tiab] OR \"red blood cell distribution width\"[tiab] OR \"erythrocyte distribution width\"[tiab]",
+      "ctgov": {
+        "query.term": "\"red cell distribution width\" OR \"red blood cell distribution width\""
+      },
+      "local_match": [
+        "red cell distribution width",
+        "red blood cell distribution width",
+        "erythrocyte distribution width"
+      ]
+    },
+    "exam:white_blood_cells": {
+      "label": "White blood cells",
+      "group": "blood_count",
+      "pubmed": "leukocyte count[mh] OR \"white blood cell count\"[tiab] OR \"white cell count\"[tiab] OR \"leukocyte count\"[tiab]",
+      "ctgov": {
+        "query.term": "\"white blood cell count\" OR \"leukocyte count\""
+      },
+      "local_match": [
+        "white blood cell count",
+        "white cell count",
+        "leukocyte count",
+        "leucocyte count"
+      ]
+    },
+    "exam:neutrophils": {
+      "label": "Neutrophils",
+      "group": "blood_count",
+      "pubmed": "neutrophils[majr] OR \"neutrophil count\"[tiab] OR \"neutrophil counts\"[tiab] OR neutropenia[mh]",
+      "ctgov": {
+        "query.term": "\"neutrophil count\" OR neutropenia"
+      },
+      "local_match": [
+        "neutrophil count",
+        "neutrophil counts",
+        "neutropenia",
+        "neutrofilos"
+      ]
+    },
+    "exam:lymphocytes": {
+      "label": "Lymphocytes",
+      "group": "blood_count",
+      "pubmed": "lymphocyte count[mh] OR \"lymphocyte count\"[tiab] OR \"lymphocyte counts\"[tiab] OR lymphopenia[mh]",
+      "ctgov": {
+        "query.term": "\"lymphocyte count\" OR lymphopenia"
+      },
+      "local_match": [
+        "lymphocyte count",
+        "lymphocyte counts",
+        "lymphopenia",
+        "linfocitos"
+      ]
+    },
+    "exam:monocytes": {
+      "label": "Monocytes",
+      "group": "blood_count",
+      "pubmed": "monocytes[majr] OR \"monocyte count\"[tiab] OR \"monocyte counts\"[tiab]",
+      "ctgov": {
+        "query.term": "\"monocyte count\""
+      },
+      "local_match": [
+        "monocyte count",
+        "monocyte counts",
+        "monocitos"
+      ]
+    },
+    "exam:eosinophils": {
+      "label": "Eosinophils",
+      "group": "blood_count",
+      "pubmed": "eosinophils[majr] OR eosinophilia[mh] OR \"eosinophil count\"[tiab] OR \"eosinophil counts\"[tiab]",
+      "ctgov": {
+        "query.term": "\"eosinophil count\" OR eosinophilia"
+      },
+      "local_match": [
+        "eosinophil count",
+        "eosinophil counts",
+        "eosinophilia",
+        "eosinofilos"
+      ]
+    },
+    "exam:basophils": {
+      "label": "Basophils",
+      "group": "blood_count",
+      "pubmed": "basophils[majr] OR \"basophil count\"[tiab] OR \"basophil counts\"[tiab]",
+      "ctgov": {
+        "query.term": "\"basophil count\" OR basophils"
+      },
+      "local_match": [
+        "basophil count",
+        "basophil counts",
+        "basofilos"
+      ]
+    },
+    "exam:platelets": {
+      "label": "Platelet count",
+      "group": "blood_count",
+      "pubmed": "platelet count[mh] OR \"platelet count\"[tiab] OR \"platelet counts\"[tiab] OR thrombocytopenia[mh]",
+      "ctgov": {
+        "query.term": "\"platelet count\" OR thrombocytopenia"
+      },
+      "local_match": [
+        "platelet count",
+        "platelet counts",
+        "thrombocytopenia",
+        "contagem de plaquetas"
+      ]
+    },
+    "exam:reticulocytes": {
+      "label": "Reticulocytes",
+      "group": "blood_count",
+      "pubmed": "reticulocytes[mh] OR reticulocyte count[mh] OR reticulocyte[tiab] OR reticulocytes[tiab]",
+      "ctgov": {
+        "query.term": "reticulocyte OR reticulocytes"
+      },
+      "local_match": [
+        "reticulocyte",
+        "reticulocytes",
+        "reticulocitos"
+      ]
+    },
+    "exam:glucose": {
+      "label": "Glucose",
+      "group": "glucose",
+      "pubmed": "blood glucose[mh] OR \"fasting glucose\"[tiab] OR \"fasting plasma glucose\"[tiab] OR \"blood glucose\"[tiab]",
+      "ctgov": {
+        "query.term": "\"fasting glucose\" OR \"blood glucose\""
+      },
+      "local_match": [
+        "fasting glucose",
+        "fasting plasma glucose",
+        "blood glucose",
+        "glicemia de jejum"
+      ]
+    },
+    "exam:a1c": {
+      "label": "HbA1c",
+      "group": "glucose",
+      "pubmed": "glycated hemoglobin[mh] OR hba1c[tiab] OR \"glycated hemoglobin\"[tiab] OR \"glycated haemoglobin\"[tiab]",
+      "ctgov": {
+        "query.term": "hba1c OR \"glycated hemoglobin\""
+      },
+      "local_match": [
+        "hba1c",
+        "glycated hemoglobin",
+        "glycated haemoglobin",
+        "hemoglobina glicada"
+      ]
+    },
+    "exam:insulin": {
+      "label": "Insulin",
+      "group": "glucose",
+      "pubmed": "insulin/blood[mh] OR \"fasting insulin\"[tiab] OR \"serum insulin\"[tiab] OR \"plasma insulin\"[tiab]",
+      "ctgov": {
+        "query.term": "\"fasting insulin\" OR \"insulin level\""
+      },
+      "local_match": [
+        "fasting insulin",
+        "serum insulin",
+        "plasma insulin",
+        "insulina em jejum"
+      ]
+    },
+    "exam:homa_ir": {
+      "label": "HOMA-IR",
+      "group": "glucose",
+      "pubmed": "\"homa-ir\"[tiab] OR \"homeostasis model assessment\"[tiab] OR \"homeostatic model assessment\"[tiab]",
+      "ctgov": {
+        "query.term": "\"HOMA-IR\" OR \"homeostasis model assessment\""
+      },
+      "local_match": [
+        "homa-ir",
+        "homa ir",
+        "homeostasis model assessment",
+        "homeostatic model assessment"
+      ]
+    },
+    "exam:c_peptide": {
+      "label": "C-peptide",
+      "group": "glucose",
+      "pubmed": "c-peptide[mh] OR \"c-peptide\"[tiab] OR \"c peptide\"[tiab]",
+      "ctgov": {
+        "query.term": "\"C-peptide\""
+      },
+      "local_match": [
+        "c-peptide",
+        "c peptide",
+        "peptideo c"
+      ]
+    },
+    "exam:lipid_panel": {
+      "label": "Lipid panel",
+      "group": "lipids",
+      "pubmed": "lipids/blood[mh] OR \"lipid profile\"[tiab] OR \"lipid panel\"[tiab] OR dyslipidemias[mh]",
+      "ctgov": {
+        "query.term": "\"lipid profile\" OR dyslipidemia"
+      },
+      "local_match": [
+        "lipid profile",
+        "lipid panel",
+        "dyslipidemia",
+        "dyslipidaemia",
+        "perfil lipidico"
+      ]
+    },
+    "exam:total_cholesterol": {
+      "label": "Total cholesterol",
+      "group": "lipids",
+      "pubmed": "cholesterol/blood[mh] OR \"total cholesterol\"[tiab] OR \"serum cholesterol\"[tiab]",
+      "ctgov": {
+        "query.term": "\"total cholesterol\" OR hypercholesterolemia"
+      },
+      "local_match": [
+        "total cholesterol",
+        "serum cholesterol",
+        "hypercholesterolemia",
+        "hypercholesterolaemia",
+        "colesterol total"
+      ]
+    },
+    "exam:hdl": {
+      "label": "HDL cholesterol",
+      "group": "lipids",
+      "pubmed": "\"cholesterol, hdl\"[mh] OR \"hdl cholesterol\"[tiab] OR \"hdl-c\"[tiab] OR \"high-density lipoprotein cholesterol\"[tiab]",
+      "ctgov": {
+        "query.term": "\"HDL cholesterol\" OR \"high-density lipoprotein\""
+      },
+      "local_match": [
+        "hdl cholesterol",
+        "hdl-c",
+        "high-density lipoprotein cholesterol",
+        "colesterol hdl"
+      ]
+    },
+    "exam:ldl": {
+      "label": "LDL cholesterol",
+      "group": "lipids",
+      "pubmed": "\"cholesterol, ldl\"[mh] OR \"ldl cholesterol\"[tiab] OR \"ldl-c\"[tiab] OR \"low-density lipoprotein cholesterol\"[tiab]",
+      "ctgov": {
+        "query.term": "\"LDL cholesterol\" OR \"low-density lipoprotein\""
+      },
+      "local_match": [
+        "ldl cholesterol",
+        "ldl-c",
+        "low-density lipoprotein cholesterol",
+        "colesterol ldl"
+      ]
+    },
+    "exam:non_hdl": {
+      "label": "Non-HDL cholesterol",
+      "group": "lipids",
+      "pubmed": "\"non-hdl cholesterol\"[tiab] OR \"non-hdl-c\"[tiab] OR \"non-high-density lipoprotein cholesterol\"[tiab]",
+      "ctgov": {
+        "query.term": "\"non-HDL cholesterol\""
+      },
+      "local_match": [
+        "non-hdl cholesterol",
+        "non-hdl-c",
+        "non-high-density lipoprotein cholesterol",
+        "colesterol nao hdl"
+      ]
+    },
+    "exam:vldl": {
+      "label": "VLDL cholesterol",
+      "group": "lipids",
+      "pubmed": "\"cholesterol, vldl\"[mh] OR \"lipoproteins, vldl\"[mh] OR \"vldl cholesterol\"[tiab] OR \"very low-density lipoprotein\"[tiab]",
+      "ctgov": {
+        "query.term": "\"VLDL\" OR \"very low-density lipoprotein\""
+      },
+      "local_match": [
+        "vldl cholesterol",
+        "very low-density lipoprotein",
+        "very-low-density lipoprotein",
+        "colesterol vldl"
+      ]
+    },
+    "exam:triglycerides": {
+      "label": "Triglycerides",
+      "group": "lipids",
+      "pubmed": "triglycerides/blood[mh] OR hypertriglyceridemia[mh] OR triglycerides[tiab] OR triglyceride[tiab]",
+      "ctgov": {
+        "query.term": "triglycerides OR hypertriglyceridemia"
+      },
+      "local_match": [
+        "triglycerides",
+        "triglyceride",
+        "hypertriglyceridemia",
+        "hypertriglyceridaemia",
+        "triglicerides"
+      ]
+    },
+    "exam:apolipoprotein_a1": {
+      "label": "Apolipoprotein A1",
+      "group": "lipids",
+      "pubmed": "\"apolipoprotein a-i\"[mh] OR \"apolipoprotein a1\"[tiab] OR \"apolipoprotein a-i\"[tiab] OR apoa1[tiab] OR \"apoa-i\"[tiab]",
+      "ctgov": {
+        "query.term": "\"apolipoprotein A1\" OR \"apolipoprotein A-I\""
+      },
+      "local_match": [
+        "apolipoprotein a1",
+        "apolipoprotein a-i",
+        "apoa1",
+        "apoa-i",
+        "apolipoproteina a1"
+      ]
+    },
+    "exam:apolipoprotein_b": {
+      "label": "Apolipoprotein B",
+      "group": "lipids",
+      "pubmed": "\"apolipoproteins b\"[mh] OR \"apolipoprotein b\"[tiab] OR apob[tiab]",
+      "ctgov": {
+        "query.term": "\"apolipoprotein B\" OR apoB"
+      },
+      "local_match": [
+        "apolipoprotein b",
+        "apob",
+        "apolipoproteina b"
+      ]
+    },
+    "exam:lipoprotein_a": {
+      "label": "Lipoprotein(a)",
+      "group": "lipids",
+      "pubmed": "\"lipoprotein(a)\"[mh] OR \"lipoprotein(a)\"[tiab] OR \"lp(a)\"[tiab]",
+      "ctgov": {
+        "query.term": "\"lipoprotein(a)\" OR \"Lp(a)\""
+      },
+      "local_match": [
+        "lipoprotein(a)",
+        "lipoprotein (a)",
+        "lp(a)",
+        "lipoproteina a"
+      ]
+    },
+    "exam:cholesterol_hdl_ratio": {
+      "label": "Cholesterol/HDL ratio",
+      "group": "lipids",
+      "pubmed": "\"total cholesterol/hdl\"[tiab] OR \"cholesterol/hdl ratio\"[tiab] OR \"total cholesterol to hdl\"[tiab] OR \"tc/hdl\"[tiab] OR \"cholesterol ratio\"[tiab]",
+      "ctgov": {
+        "query.term": "\"cholesterol ratio\" OR \"total cholesterol to HDL\""
+      },
+      "local_match": [
+        "total cholesterol/hdl",
+        "cholesterol/hdl ratio",
+        "total cholesterol to hdl",
+        "tc/hdl",
+        "cholesterol ratio"
+      ]
+    },
+    "exam:omega_3_index": {
+      "label": "Omega-3 index",
+      "group": "lipids",
+      "pubmed": "\"omega-3 index\"[tiab] OR \"fatty acids, omega-3/blood\"[mh] OR \"erythrocyte omega-3\"[tiab]",
+      "ctgov": {
+        "query.term": "\"omega-3 index\""
+      },
+      "local_match": [
+        "omega-3 index",
+        "omega-3 fatty acid status",
+        "erythrocyte omega-3",
+        "indice omega-3"
+      ]
+    },
+    "exam:renal_panel": {
+      "label": "Kidney function panel",
+      "group": "kidney",
+      "pubmed": "kidney function tests[mh] OR \"kidney function\"[tiab] OR \"renal function\"[tiab]",
+      "ctgov": {
+        "query.term": "\"kidney function\" OR \"renal function\""
+      },
+      "local_match": [
+        "kidney function",
+        "renal function",
+        "funcao renal"
+      ]
+    },
+    "exam:creatinine": {
+      "label": "Creatinine",
+      "group": "kidney",
+      "pubmed": "creatinine/blood[mh] OR \"serum creatinine\"[tiab] OR \"plasma creatinine\"[tiab]",
+      "ctgov": {
+        "query.term": "\"serum creatinine\""
+      },
+      "local_match": [
+        "serum creatinine",
+        "plasma creatinine",
+        "creatinina"
+      ]
+    },
+    "exam:urea": {
+      "label": "Urea",
+      "group": "kidney",
+      "pubmed": "urea/blood[mh] OR \"serum urea\"[tiab] OR \"blood urea\"[tiab] OR \"plasma urea\"[tiab]",
+      "ctgov": {
+        "query.term": "\"serum urea\" OR \"blood urea\""
+      },
+      "local_match": [
+        "serum urea",
+        "blood urea",
+        "plasma urea",
+        "ureia"
+      ]
+    },
+    "exam:bun": {
+      "label": "Blood urea nitrogen",
+      "group": "kidney",
+      "pubmed": "blood urea nitrogen[mh] OR \"blood urea nitrogen\"[tiab]",
+      "ctgov": {
+        "query.term": "\"blood urea nitrogen\""
+      },
+      "local_match": [
+        "blood urea nitrogen"
+      ]
+    },
+    "exam:egfr": {
+      "label": "eGFR",
+      "group": "kidney",
+      "pubmed": "glomerular filtration rate[mh] OR \"estimated glomerular filtration rate\"[tiab] OR \"estimated gfr\"[tiab]",
+      "ctgov": {
+        "query.term": "\"estimated glomerular filtration rate\" OR \"glomerular filtration rate\""
+      },
+      "local_match": [
+        "estimated glomerular filtration rate",
+        "glomerular filtration rate",
+        "estimated gfr",
+        "taxa de filtracao glomerular"
+      ]
+    },
+    "exam:uric_acid": {
+      "label": "Uric acid",
+      "group": "kidney",
+      "pubmed": "uric acid[mh] OR hyperuricemia[mh] OR \"uric acid\"[tiab] OR \"serum urate\"[tiab]",
+      "ctgov": {
+        "query.term": "\"uric acid\" OR hyperuricemia"
+      },
+      "local_match": [
+        "uric acid",
+        "serum urate",
+        "hyperuricemia",
+        "hyperuricaemia",
+        "acido urico"
+      ]
+    },
+    "exam:cystatin_c": {
+      "label": "Cystatin C",
+      "group": "kidney",
+      "pubmed": "cystatin c[mh] OR \"cystatin c\"[tiab]",
+      "ctgov": {
+        "query.term": "\"cystatin C\""
+      },
+      "local_match": [
+        "cystatin c",
+        "cistatina c"
+      ]
+    },
+    "exam:sodium": {
+      "label": "Sodium",
+      "group": "electrolytes",
+      "pubmed": "sodium/blood[mh] OR hyponatremia[mh] OR hypernatremia[mh] OR \"serum sodium\"[tiab]",
+      "ctgov": {
+        "query.term": "hyponatremia OR hypernatremia OR \"serum sodium\""
+      },
+      "local_match": [
+        "serum sodium",
+        "plasma sodium",
+        "hyponatremia",
+        "hyponatraemia",
+        "hypernatremia",
+        "hypernatraemia"
+      ]
+    },
+    "exam:potassium": {
+      "label": "Potassium",
+      "group": "electrolytes",
+      "pubmed": "potassium/blood[mh] OR hyperkalemia[mh] OR hypokalemia[mh] OR \"serum potassium\"[tiab]",
+      "ctgov": {
+        "query.term": "hyperkalemia OR hypokalemia OR \"serum potassium\""
+      },
+      "local_match": [
+        "serum potassium",
+        "plasma potassium",
+        "hyperkalemia",
+        "hyperkalaemia",
+        "hypokalemia",
+        "hypokalaemia"
+      ]
+    },
+    "exam:chloride": {
+      "label": "Chloride",
+      "group": "electrolytes",
+      "pubmed": "chlorides/blood[mh] OR \"serum chloride\"[tiab] OR hyperchloremia[tiab] OR hypochloremia[tiab]",
+      "ctgov": {
+        "query.term": "\"serum chloride\" OR hyperchloremia OR hypochloremia"
+      },
+      "local_match": [
+        "serum chloride",
+        "plasma chloride",
+        "hyperchloremia",
+        "hypochloremia"
+      ]
+    },
+    "exam:bicarbonate": {
+      "label": "Bicarbonate",
+      "group": "electrolytes",
+      "pubmed": "bicarbonates/blood[mh] OR \"serum bicarbonate\"[tiab] OR \"plasma bicarbonate\"[tiab]",
+      "ctgov": {
+        "query.term": "\"serum bicarbonate\" OR \"metabolic acidosis\""
+      },
+      "local_match": [
+        "serum bicarbonate",
+        "plasma bicarbonate",
+        "bicarbonato"
+      ]
+    },
+    "exam:calcium": {
+      "label": "Calcium",
+      "group": "electrolytes",
+      "pubmed": "calcium/blood[mh] OR hypercalcemia[mh] OR hypocalcemia[mh] OR \"serum calcium\"[tiab]",
+      "ctgov": {
+        "query.term": "hypercalcemia OR hypocalcemia OR \"serum calcium\""
+      },
+      "local_match": [
+        "serum calcium",
+        "hypercalcemia",
+        "hypercalcaemia",
+        "hypocalcemia",
+        "hypocalcaemia",
+        "calcio total"
+      ]
+    },
+    "exam:adjusted_calcium": {
+      "label": "Adjusted calcium",
+      "group": "electrolytes",
+      "pubmed": "\"corrected calcium\"[tiab] OR \"adjusted calcium\"[tiab] OR \"albumin-corrected calcium\"[tiab] OR \"albumin-adjusted calcium\"[tiab]",
+      "ctgov": {
+        "query.term": "\"corrected calcium\" OR \"adjusted calcium\""
+      },
+      "local_match": [
+        "corrected calcium",
+        "adjusted calcium",
+        "albumin-corrected calcium",
+        "albumin-adjusted calcium",
+        "calcio corrigido"
+      ]
+    },
+    "exam:ionised_calcium": {
+      "label": "Ionised calcium",
+      "group": "electrolytes",
+      "pubmed": "\"ionized calcium\"[tiab] OR \"ionised calcium\"[tiab]",
+      "ctgov": {
+        "query.term": "\"ionized calcium\""
+      },
+      "local_match": [
+        "ionized calcium",
+        "ionised calcium",
+        "calcio ionizado"
+      ]
+    },
+    "exam:magnesium": {
+      "label": "Magnesium",
+      "group": "electrolytes",
+      "pubmed": "magnesium/blood[mh] OR magnesium deficiency[mh] OR \"serum magnesium\"[tiab] OR hypomagnesemia[tiab]",
+      "ctgov": {
+        "query.term": "\"serum magnesium\" OR hypomagnesemia"
+      },
+      "local_match": [
+        "serum magnesium",
+        "hypomagnesemia",
+        "hypomagnesaemia",
+        "magnesio"
+      ]
+    },
+    "exam:phosphate": {
+      "label": "Phosphate",
+      "group": "electrolytes",
+      "pubmed": "phosphates/blood[mh] OR hypophosphatemia[mh] OR hyperphosphatemia[mh] OR \"serum phosphate\"[tiab] OR \"serum phosphorus\"[tiab]",
+      "ctgov": {
+        "query.term": "hypophosphatemia OR hyperphosphatemia OR \"serum phosphate\""
+      },
+      "local_match": [
+        "serum phosphate",
+        "serum phosphorus",
+        "hypophosphatemia",
+        "hyperphosphatemia"
+      ]
+    },
+    "exam:zinc": {
+      "label": "Zinc",
+      "group": "electrolytes",
+      "pubmed": "zinc/blood[mh] OR zinc/deficiency[mh] OR \"serum zinc\"[tiab] OR \"plasma zinc\"[tiab] OR \"zinc deficiency\"[tiab]",
+      "ctgov": {
+        "query.term": "\"zinc deficiency\" OR \"serum zinc\" OR \"zinc supplementation\""
+      },
+      "local_match": [
+        "serum zinc",
+        "plasma zinc",
+        "zinc deficiency",
+        "zinc status",
+        "zinco"
+      ]
+    },
+    "exam:copper": {
+      "label": "Copper",
+      "group": "electrolytes",
+      "pubmed": "copper/blood[mh] OR copper/deficiency[mh] OR \"serum copper\"[tiab] OR \"plasma copper\"[tiab] OR \"copper deficiency\"[tiab]",
+      "ctgov": {
+        "query.term": "\"copper deficiency\" OR \"serum copper\""
+      },
+      "local_match": [
+        "serum copper",
+        "plasma copper",
+        "copper deficiency",
+        "copper status"
+      ]
+    },
+    "exam:liver_panel": {
+      "label": "Liver function panel",
+      "group": "liver",
+      "pubmed": "liver function tests[mh] OR \"liver function tests\"[tiab] OR \"liver enzymes\"[tiab]",
+      "ctgov": {
+        "query.term": "\"liver function tests\" OR \"liver enzymes\""
+      },
+      "local_match": [
+        "liver function tests",
+        "liver function test",
+        "liver enzymes",
+        "funcao hepatica"
+      ]
+    },
+    "exam:alt": {
+      "label": "ALT",
+      "group": "liver",
+      "pubmed": "alanine transaminase[mh] OR \"alanine aminotransferase\"[tiab] OR \"alanine transaminase\"[tiab]",
+      "ctgov": {
+        "query.term": "\"alanine aminotransferase\""
+      },
+      "local_match": [
+        "alanine aminotransferase",
+        "alanine transaminase",
+        "alanina aminotransferase"
+      ]
+    },
+    "exam:ast": {
+      "label": "AST",
+      "group": "liver",
+      "pubmed": "aspartate aminotransferases[mh] OR \"aspartate aminotransferase\"[tiab] OR \"aspartate transaminase\"[tiab]",
+      "ctgov": {
+        "query.term": "\"aspartate aminotransferase\""
+      },
+      "local_match": [
+        "aspartate aminotransferase",
+        "aspartate transaminase",
+        "aspartato aminotransferase"
+      ]
+    },
+    "exam:ggt": {
+      "label": "GGT",
+      "group": "liver",
+      "pubmed": "gamma-glutamyltransferase[mh] OR \"gamma-glutamyl transferase\"[tiab] OR \"gamma-glutamyltransferase\"[tiab] OR \"gamma-glutamyl transpeptidase\"[tiab]",
+      "ctgov": {
+        "query.term": "\"gamma-glutamyl transferase\" OR \"gamma-glutamyltransferase\""
+      },
+      "local_match": [
+        "gamma-glutamyl transferase",
+        "gamma-glutamyltransferase",
+        "gamma-glutamyl transpeptidase",
+        "ggt"
+      ]
+    },
+    "exam:alp": {
+      "label": "Alkaline phosphatase",
+      "group": "liver",
+      "pubmed": "alkaline phosphatase[mh] OR \"alkaline phosphatase\"[tiab]",
+      "ctgov": {
+        "query.term": "\"alkaline phosphatase\""
+      },
+      "local_match": [
+        "alkaline phosphatase",
+        "fosfatase alcalina"
+      ]
+    },
+    "exam:bilirubin": {
+      "label": "Total bilirubin",
+      "group": "liver",
+      "pubmed": "bilirubin[mh] OR hyperbilirubinemia[mh] OR bilirubin[tiab]",
+      "ctgov": {
+        "query.term": "bilirubin OR hyperbilirubinemia"
+      },
+      "local_match": [
+        "bilirubin",
+        "hyperbilirubinemia",
+        "hyperbilirubinaemia",
+        "bilirrubina"
+      ]
+    },
+    "exam:direct_bilirubin": {
+      "label": "Direct bilirubin",
+      "group": "liver",
+      "pubmed": "\"direct bilirubin\"[tiab] OR \"conjugated bilirubin\"[tiab] OR \"conjugated hyperbilirubinemia\"[tiab]",
+      "ctgov": {
+        "query.term": "\"direct bilirubin\" OR \"conjugated bilirubin\""
+      },
+      "local_match": [
+        "direct bilirubin",
+        "conjugated bilirubin",
+        "conjugated hyperbilirubinemia",
+        "bilirrubina direta"
+      ]
+    },
+    "exam:indirect_bilirubin": {
+      "label": "Indirect bilirubin",
+      "group": "liver",
+      "pubmed": "\"indirect bilirubin\"[tiab] OR \"unconjugated bilirubin\"[tiab] OR gilbert disease[mh]",
+      "ctgov": {
+        "query.term": "\"indirect bilirubin\" OR \"unconjugated bilirubin\" OR \"Gilbert syndrome\""
+      },
+      "local_match": [
+        "indirect bilirubin",
+        "unconjugated bilirubin",
+        "gilbert syndrome",
+        "bilirrubina indireta"
+      ]
+    },
+    "exam:albumin": {
+      "label": "Albumin",
+      "group": "liver",
+      "pubmed": "serum albumin[mh] OR hypoalbuminemia[mh] OR \"serum albumin\"[tiab]",
+      "ctgov": {
+        "query.term": "\"serum albumin\" OR hypoalbuminemia"
+      },
+      "local_match": [
+        "serum albumin",
+        "hypoalbuminemia",
+        "hypoalbuminaemia",
+        "albumina serica"
+      ]
+    },
+    "exam:total_protein": {
+      "label": "Total protein",
+      "group": "liver",
+      "pubmed": "\"blood proteins\"[mh:noexp] OR \"total protein\"[tiab] OR \"serum protein\"[tiab] OR \"serum total protein\"[tiab]",
+      "ctgov": {
+        "query.term": "\"serum total protein\" OR \"total serum protein\""
+      },
+      "local_match": [
+        "total protein",
+        "serum total protein",
+        "proteinas totais"
+      ]
+    },
+    "exam:globulin": {
+      "label": "Globulin",
+      "group": "liver",
+      "pubmed": "\"serum globulins\"[mh:noexp] OR \"serum globulin\"[tiab] OR \"albumin-globulin ratio\"[tiab] OR \"albumin/globulin ratio\"[tiab]",
+      "ctgov": {
+        "query.term": "\"albumin globulin ratio\" OR \"albumin/globulin ratio\""
+      },
+      "local_match": [
+        "serum globulin",
+        "total globulin",
+        "albumin-globulin ratio",
+        "albumin/globulin ratio",
+        "globulinas"
+      ]
+    },
+    "exam:iron_studies": {
+      "label": "Iron studies",
+      "group": "iron",
+      "pubmed": "iron/blood[mh] OR iron deficiencies[mh] OR \"iron status\"[tiab] OR \"iron studies\"[tiab] OR \"iron deficiency\"[tiab]",
+      "ctgov": {
+        "query.term": "\"iron deficiency\" OR \"iron status\""
+      },
+      "local_match": [
+        "iron studies",
+        "iron status",
+        "iron deficiency",
+        "deficiencia de ferro"
+      ]
+    },
+    "exam:iron": {
+      "label": "Serum iron",
+      "group": "iron",
+      "pubmed": "iron/blood[mh] OR \"serum iron\"[tiab] OR \"plasma iron\"[tiab]",
+      "ctgov": {
+        "query.term": "\"serum iron\""
+      },
+      "local_match": [
+        "serum iron",
+        "plasma iron",
+        "ferro serico"
+      ]
+    },
+    "exam:ferritin": {
+      "label": "Ferritin",
+      "group": "iron",
+      "pubmed": "ferritins[mh] OR ferritin[tiab]",
+      "ctgov": {
+        "query.term": "ferritin"
+      },
+      "local_match": [
+        "ferritin",
+        "ferritina"
+      ]
+    },
+    "exam:transferrin": {
+      "label": "Transferrin",
+      "group": "iron",
+      "pubmed": "transferrin[mh] OR transferrin[tiab]",
+      "ctgov": {
+        "query.term": "transferrin"
+      },
+      "local_match": [
+        "transferrin",
+        "transferrina"
+      ]
+    },
+    "exam:transferrin_saturation": {
+      "label": "Transferrin saturation",
+      "group": "iron",
+      "pubmed": "\"transferrin saturation\"[tiab] OR tsat[tiab]",
+      "ctgov": {
+        "query.term": "\"transferrin saturation\""
+      },
+      "local_match": [
+        "transferrin saturation",
+        "saturacao da transferrina"
+      ]
+    },
+    "exam:tibc": {
+      "label": "Iron-binding capacity",
+      "group": "iron",
+      "pubmed": "\"total iron binding capacity\"[tiab] OR \"total iron-binding capacity\"[tiab] OR tibc[tiab]",
+      "ctgov": {
+        "query.term": "\"total iron binding capacity\""
+      },
+      "local_match": [
+        "total iron binding capacity",
+        "total iron-binding capacity",
+        "tibc"
+      ]
+    },
+    "exam:b12": {
+      "label": "Vitamin B12",
+      "group": "iron",
+      "pubmed": "\"vitamin b 12\"[mh] OR \"vitamin b 12 deficiency\"[mh] OR \"vitamin b12\"[tiab] OR cobalamin[tiab]",
+      "ctgov": {
+        "query.term": "\"vitamin B12\" OR cobalamin"
+      },
+      "local_match": [
+        "vitamin b12",
+        "vitamin b 12",
+        "cobalamin",
+        "vitamina b12",
+        "cobalamina"
+      ]
+    },
+    "exam:folate": {
+      "label": "Folate",
+      "group": "iron",
+      "pubmed": "\"folic acid\"[mh] OR \"folic acid deficiency\"[mh] OR folate[tiab] OR \"folic acid\"[tiab]",
+      "ctgov": {
+        "query.term": "folate OR \"folic acid\""
+      },
+      "local_match": [
+        "folate",
+        "folic acid",
+        "acido folico",
+        "folato"
+      ]
+    },
+    "exam:vitamin_d": {
+      "label": "25-OH vitamin D",
+      "group": "iron",
+      "pubmed": "vitamin d[mh] OR \"vitamin d\"[tiab] OR \"25-hydroxyvitamin d\"[tiab]",
+      "ctgov": {
+        "query.term": "\"vitamin D\" OR \"25-hydroxyvitamin D\""
+      },
+      "local_match": [
+        "vitamin d",
+        "25-hydroxyvitamin d",
+        "25(oh)d",
+        "vitamina d"
+      ]
+    },
+    "exam:vitamin_a": {
+      "label": "Vitamin A",
+      "group": "iron",
+      "pubmed": "\"vitamin a\"[mh] OR \"vitamin a deficiency\"[mh] OR \"vitamin a\"[tiab] OR retinol[tiab]",
+      "ctgov": {
+        "query.term": "\"vitamin A\" OR retinol"
+      },
+      "local_match": [
+        "vitamin a",
+        "retinol",
+        "vitamina a"
+      ]
+    },
+    "exam:vitamin_c": {
+      "label": "Vitamin C",
+      "group": "iron",
+      "pubmed": "ascorbic acid[mh] OR ascorbic acid deficiency[mh] OR \"vitamin c\"[tiab] OR \"ascorbic acid\"[tiab]",
+      "ctgov": {
+        "query.term": "\"vitamin C\" OR \"ascorbic acid\""
+      },
+      "local_match": [
+        "vitamin c",
+        "ascorbic acid",
+        "vitamina c"
+      ]
+    },
+    "exam:tsh": {
+      "label": "TSH",
+      "group": "thyroid",
+      "pubmed": "thyrotropin[mh] OR tsh[tiab] OR \"thyroid-stimulating hormone\"[tiab] OR \"thyroid stimulating hormone\"[tiab]",
+      "ctgov": {
+        "query.term": "TSH OR \"thyroid stimulating hormone\""
+      },
+      "local_match": [
+        "tsh",
+        "thyrotropin",
+        "thyroid-stimulating hormone",
+        "thyroid stimulating hormone",
+        "hormonio tireoestimulante"
+      ]
+    },
+    "exam:free_t4": {
+      "label": "Free T4",
+      "group": "thyroid",
+      "pubmed": "thyroxine[mh] OR \"free thyroxine\"[tiab] OR \"free t4\"[tiab] OR ft4[tiab]",
+      "ctgov": {
+        "query.term": "\"free thyroxine\" OR \"free T4\""
+      },
+      "local_match": [
+        "free thyroxine",
+        "free t4",
+        "ft4",
+        "t4 livre"
+      ]
+    },
+    "exam:free_t3": {
+      "label": "Free T3",
+      "group": "thyroid",
+      "pubmed": "triiodothyronine[mh] OR \"free triiodothyronine\"[tiab] OR \"free t3\"[tiab] OR ft3[tiab]",
+      "ctgov": {
+        "query.term": "\"free triiodothyronine\" OR \"free T3\""
+      },
+      "local_match": [
+        "free triiodothyronine",
+        "free t3",
+        "ft3",
+        "t3 livre"
+      ]
+    },
+    "exam:thyroid_peroxidase": {
+      "label": "Thyroid peroxidase antibodies",
+      "group": "thyroid",
+      "pubmed": "iodide peroxidase[mh] OR \"thyroid peroxidase\"[tiab] OR \"anti-tpo\"[tiab] OR \"tpo antibodies\"[tiab]",
+      "ctgov": {
+        "query.term": "\"thyroid peroxidase\" OR \"Hashimoto thyroiditis\""
+      },
+      "local_match": [
+        "thyroid peroxidase",
+        "anti-tpo",
+        "tpo antibodies",
+        "antitireoperoxidase"
+      ]
+    },
+    "exam:reverse_t3": {
+      "label": "Reverse T3",
+      "group": "thyroid",
+      "pubmed": "\"triiodothyronine, reverse\"[mh] OR \"reverse t3\"[tiab] OR \"reverse triiodothyronine\"[tiab]",
+      "ctgov": {
+        "query.term": "\"reverse T3\" OR \"reverse triiodothyronine\""
+      },
+      "local_match": [
+        "reverse t3",
+        "reverse triiodothyronine",
+        "t3 reverso"
+      ]
+    },
+    "exam:testosterone": {
+      "label": "Total testosterone",
+      "group": "hormones",
+      "pubmed": "testosterone[mh] OR testosterone[tiab]",
+      "ctgov": {
+        "query.term": "testosterone"
+      },
+      "local_match": [
+        "testosterone",
+        "testosterona"
+      ]
+    },
+    "exam:free_testosterone": {
+      "label": "Free testosterone",
+      "group": "hormones",
+      "pubmed": "\"free testosterone\"[tiab] OR \"bioavailable testosterone\"[tiab]",
+      "ctgov": {
+        "query.term": "\"free testosterone\""
+      },
+      "local_match": [
+        "free testosterone",
+        "bioavailable testosterone",
+        "testosterona livre"
+      ]
+    },
+    "exam:shbg": {
+      "label": "SHBG",
+      "group": "hormones",
+      "pubmed": "sex hormone-binding globulin[mh] OR \"sex hormone-binding globulin\"[tiab] OR \"sex hormone binding globulin\"[tiab] OR shbg[tiab]",
+      "ctgov": {
+        "query.term": "\"sex hormone binding globulin\" OR SHBG"
+      },
+      "local_match": [
+        "shbg",
+        "sex hormone-binding globulin",
+        "sex hormone binding globulin"
+      ]
+    },
+    "exam:prolactin": {
+      "label": "Prolactin",
+      "group": "hormones",
+      "pubmed": "prolactin[mh] OR hyperprolactinemia[mh] OR prolactin[tiab]",
+      "ctgov": {
+        "query.term": "prolactin OR hyperprolactinemia"
+      },
+      "local_match": [
+        "prolactin",
+        "hyperprolactinemia",
+        "hyperprolactinaemia",
+        "prolactina"
+      ]
+    },
+    "exam:cortisol": {
+      "label": "Cortisol",
+      "group": "hormones",
+      "pubmed": "hydrocortisone/blood[mh] OR hydrocortisone/analysis[mh] OR \"serum cortisol\"[tiab] OR \"plasma cortisol\"[tiab] OR \"salivary cortisol\"[tiab] OR \"cortisol levels\"[tiab]",
+      "ctgov": {
+        "query.term": "cortisol"
+      },
+      "local_match": [
+        "cortisol",
+        "serum cortisol",
+        "salivary cortisol"
+      ]
+    },
+    "exam:estradiol": {
+      "label": "Estradiol",
+      "group": "hormones",
+      "pubmed": "estradiol[mh] OR estradiol[tiab] OR oestradiol[tiab]",
+      "ctgov": {
+        "query.term": "estradiol"
+      },
+      "local_match": [
+        "estradiol",
+        "oestradiol"
+      ]
+    },
+    "exam:progesterone": {
+      "label": "Progesterone",
+      "group": "hormones",
+      "pubmed": "progesterone[mh] OR progesterone[tiab]",
+      "ctgov": {
+        "query.term": "progesterone"
+      },
+      "local_match": [
+        "progesterone",
+        "progesterona"
+      ]
+    },
+    "exam:fsh": {
+      "label": "FSH",
+      "group": "hormones",
+      "pubmed": "follicle stimulating hormone[mh] OR \"follicle-stimulating hormone\"[tiab] OR \"follicle stimulating hormone\"[tiab]",
+      "ctgov": {
+        "query.term": "\"follicle stimulating hormone\""
+      },
+      "local_match": [
+        "follicle-stimulating hormone",
+        "follicle stimulating hormone",
+        "hormonio foliculo estimulante"
+      ]
+    },
+    "exam:lh": {
+      "label": "LH",
+      "group": "hormones",
+      "pubmed": "luteinizing hormone[mh] OR \"luteinizing hormone\"[tiab] OR \"luteinising hormone\"[tiab]",
+      "ctgov": {
+        "query.term": "\"luteinizing hormone\""
+      },
+      "local_match": [
+        "luteinizing hormone",
+        "luteinising hormone",
+        "hormonio luteinizante"
+      ]
+    },
+    "exam:dhea_s": {
+      "label": "DHEA-S",
+      "group": "hormones",
+      "pubmed": "dehydroepiandrosterone sulfate[mh] OR \"dehydroepiandrosterone sulfate\"[tiab] OR \"dehydroepiandrosterone sulphate\"[tiab] OR \"dhea-s\"[tiab] OR dheas[tiab]",
+      "ctgov": {
+        "query.term": "\"DHEA-S\" OR \"dehydroepiandrosterone sulfate\""
+      },
+      "local_match": [
+        "dhea-s",
+        "dheas",
+        "dehydroepiandrosterone sulfate",
+        "dehydroepiandrosterone sulphate"
+      ]
+    },
+    "exam:pth": {
+      "label": "Parathyroid hormone",
+      "group": "hormones",
+      "pubmed": "parathyroid hormone[mh] OR hyperparathyroidism[mh] OR \"parathyroid hormone\"[tiab]",
+      "ctgov": {
+        "query.term": "\"parathyroid hormone\" OR hyperparathyroidism"
+      },
+      "local_match": [
+        "parathyroid hormone",
+        "hyperparathyroidism",
+        "paratormonio"
+      ]
+    },
+    "exam:psa": {
+      "label": "PSA",
+      "group": "hormones",
+      "pubmed": "prostate-specific antigen[mh] OR \"prostate-specific antigen\"[tiab] OR \"prostate specific antigen\"[tiab]",
+      "ctgov": {
+        "query.term": "\"prostate specific antigen\""
+      },
+      "local_match": [
+        "prostate-specific antigen",
+        "prostate specific antigen",
+        "antigeno prostatico especifico"
+      ]
+    },
+    "exam:free_psa": {
+      "label": "Free PSA",
+      "group": "hormones",
+      "pubmed": "\"free psa\"[tiab] OR \"free prostate-specific antigen\"[tiab] OR \"free prostate specific antigen\"[tiab]",
+      "ctgov": {
+        "query.term": "\"free PSA\" OR \"free prostate specific antigen\""
+      },
+      "local_match": [
+        "free psa",
+        "free prostate-specific antigen",
+        "free prostate specific antigen",
+        "psa livre"
+      ]
+    },
+    "exam:free_psa_ratio": {
+      "label": "Free/total PSA ratio",
+      "group": "hormones",
+      "pubmed": "\"percent free psa\"[tiab] OR \"free-to-total psa\"[tiab] OR \"free/total psa\"[tiab] OR \"free psa ratio\"[tiab] OR \"f/t psa\"[tiab]",
+      "ctgov": {
+        "query.term": "\"percent free PSA\" OR \"free-to-total PSA\""
+      },
+      "local_match": [
+        "percent free psa",
+        "free-to-total psa",
+        "free/total psa",
+        "free psa ratio",
+        "free to total psa ratio"
+      ]
+    },
+    "exam:igf_1": {
+      "label": "IGF-1",
+      "group": "hormones",
+      "pubmed": "insulin-like growth factor i[mh] OR \"insulin-like growth factor 1\"[tiab] OR \"insulin-like growth factor-1\"[tiab] OR \"igf-1\"[tiab] OR \"igf-i\"[tiab]",
+      "ctgov": {
+        "query.term": "\"IGF-1\" OR \"insulin-like growth factor 1\""
+      },
+      "local_match": [
+        "igf-1",
+        "igf-i",
+        "insulin-like growth factor 1",
+        "insulin-like growth factor-1",
+        "insulin-like growth factor i",
+        "somatomedin c"
+      ]
+    },
+    "exam:growth_hormone": {
+      "label": "Growth hormone",
+      "group": "hormones",
+      "pubmed": "human growth hormone[mh] OR \"growth hormone\"[tiab] OR somatotropin[tiab]",
+      "ctgov": {
+        "query.term": "\"growth hormone\""
+      },
+      "local_match": [
+        "growth hormone",
+        "somatotropin",
+        "hormonio do crescimento"
+      ]
+    },
+    "exam:dht": {
+      "label": "Dihydrotestosterone",
+      "group": "hormones",
+      "pubmed": "dihydrotestosterone[mh] OR dihydrotestosterone[tiab]",
+      "ctgov": {
+        "query.term": "dihydrotestosterone"
+      },
+      "local_match": [
+        "dihydrotestosterone",
+        "dihidrotestosterona"
+      ]
+    },
+    "exam:crp": {
+      "label": "C-reactive protein",
+      "group": "inflammation",
+      "pubmed": "c-reactive protein[mh] OR \"c-reactive protein\"[tiab] OR \"c reactive protein\"[tiab]",
+      "ctgov": {
+        "query.term": "\"C-reactive protein\""
+      },
+      "local_match": [
+        "c-reactive protein",
+        "c reactive protein",
+        "hs-crp",
+        "proteina c reativa"
+      ]
+    },
+    "exam:esr": {
+      "label": "Erythrocyte sedimentation rate",
+      "group": "inflammation",
+      "pubmed": "blood sedimentation[mh] OR \"erythrocyte sedimentation rate\"[tiab]",
+      "ctgov": {
+        "query.term": "\"erythrocyte sedimentation rate\""
+      },
+      "local_match": [
+        "erythrocyte sedimentation rate",
+        "velocidade de hemossedimentacao"
+      ]
+    },
+    "exam:ck": {
+      "label": "Creatine kinase",
+      "group": "inflammation",
+      "pubmed": "creatine kinase[mh] OR \"creatine kinase\"[tiab] OR \"creatine phosphokinase\"[tiab] OR rhabdomyolysis[mh]",
+      "ctgov": {
+        "query.term": "\"creatine kinase\" OR rhabdomyolysis"
+      },
+      "local_match": [
+        "creatine kinase",
+        "creatine phosphokinase",
+        "rhabdomyolysis",
+        "creatina quinase"
+      ]
+    },
+    "exam:ldh": {
+      "label": "Lactate dehydrogenase",
+      "group": "inflammation",
+      "pubmed": "l-lactate dehydrogenase[mh] OR \"lactate dehydrogenase\"[tiab]",
+      "ctgov": {
+        "query.term": "\"lactate dehydrogenase\""
+      },
+      "local_match": [
+        "lactate dehydrogenase",
+        "desidrogenase latica"
+      ]
+    },
+    "exam:amylase": {
+      "label": "Amylase",
+      "group": "inflammation",
+      "pubmed": "amylases[mh] OR amylase[tiab]",
+      "ctgov": {
+        "query.term": "amylase"
+      },
+      "local_match": [
+        "amylase",
+        "amilase"
+      ]
+    },
+    "exam:lipase": {
+      "label": "Lipase",
+      "group": "inflammation",
+      "pubmed": "lipase[mh] OR lipase[tiab]",
+      "ctgov": {
+        "query.term": "lipase"
+      },
+      "local_match": [
+        "lipase"
+      ]
+    },
+    "exam:nt_probnp": {
+      "label": "NT-proBNP",
+      "group": "cardiac",
+      "pubmed": "\"natriuretic peptide, brain\"[mh] OR \"nt-probnp\"[tiab] OR \"n-terminal pro-b-type natriuretic peptide\"[tiab] OR \"n-terminal pro-brain natriuretic peptide\"[tiab]",
+      "ctgov": {
+        "query.term": "\"NT-proBNP\" OR \"natriuretic peptide\""
+      },
+      "local_match": [
+        "nt-probnp",
+        "n-terminal pro-b-type natriuretic peptide",
+        "n-terminal pro-brain natriuretic peptide",
+        "b-type natriuretic peptide"
+      ]
+    },
+    "exam:homocysteine": {
+      "label": "Homocysteine",
+      "group": "cardiac",
+      "pubmed": "homocysteine[mh] OR hyperhomocysteinemia[mh] OR homocysteine[tiab]",
+      "ctgov": {
+        "query.term": "homocysteine OR hyperhomocysteinemia"
+      },
+      "local_match": [
+        "homocysteine",
+        "hyperhomocysteinemia",
+        "hyperhomocysteinaemia",
+        "homocisteina"
+      ]
+    },
+    "exam:coagulation_panel": {
+      "label": "Coagulation panel",
+      "group": "coagulation",
+      "pubmed": "blood coagulation tests[mh] OR \"coagulation tests\"[tiab] OR \"coagulation profile\"[tiab]",
+      "ctgov": {
+        "query.term": "\"coagulation tests\" OR \"coagulation profile\""
+      },
+      "local_match": [
+        "coagulation tests",
+        "coagulation profile",
+        "coagulation screen",
+        "coagulograma"
+      ]
+    },
+    "exam:pt": {
+      "label": "Prothrombin time",
+      "group": "coagulation",
+      "pubmed": "prothrombin time[mh] OR \"prothrombin time\"[tiab]",
+      "ctgov": {
+        "query.term": "\"prothrombin time\""
+      },
+      "local_match": [
+        "prothrombin time",
+        "tempo de protrombina"
+      ]
+    },
+    "exam:inr": {
+      "label": "INR",
+      "group": "coagulation",
+      "pubmed": "international normalized ratio[mh] OR \"international normalized ratio\"[tiab] OR \"international normalised ratio\"[tiab]",
+      "ctgov": {
+        "query.term": "\"international normalized ratio\""
+      },
+      "local_match": [
+        "international normalized ratio",
+        "international normalised ratio"
+      ]
+    },
+    "exam:aptt": {
+      "label": "aPTT",
+      "group": "coagulation",
+      "pubmed": "partial thromboplastin time[mh] OR \"activated partial thromboplastin time\"[tiab] OR aptt[tiab]",
+      "ctgov": {
+        "query.term": "\"activated partial thromboplastin time\""
+      },
+      "local_match": [
+        "activated partial thromboplastin time",
+        "partial thromboplastin time",
+        "aptt"
+      ]
+    },
+    "exam:fibrinogen": {
+      "label": "Fibrinogen",
+      "group": "coagulation",
+      "pubmed": "fibrinogen[mh] OR fibrinogen[tiab]",
+      "ctgov": {
+        "query.term": "fibrinogen"
+      },
+      "local_match": [
+        "fibrinogen",
+        "fibrinogenio"
+      ]
+    },
+    "exam:d_dimer": {
+      "label": "D-dimer",
+      "group": "coagulation",
+      "pubmed": "fibrin fibrinogen degradation products[mh] OR \"d-dimer\"[tiab] OR \"d dimer\"[tiab]",
+      "ctgov": {
+        "query.term": "\"D-dimer\""
+      },
+      "local_match": [
+        "d-dimer",
+        "d dimer",
+        "dimero d"
+      ]
+    },
+    "exam:urinalysis": {
+      "label": "Urinalysis",
+      "group": "urine",
+      "pubmed": "urinalysis[mh] OR urinalysis[tiab] OR \"urine dipstick\"[tiab]",
+      "ctgov": {
+        "query.term": "urinalysis OR \"urine dipstick\""
+      },
+      "local_match": [
+        "urinalysis",
+        "urine dipstick",
+        "exame de urina"
+      ]
+    },
+    "exam:urine_culture": {
+      "label": "Urine culture",
+      "group": "urine",
+      "pubmed": "urine/microbiology[mh] OR \"urine culture\"[tiab] OR \"urine cultures\"[tiab]",
+      "ctgov": {
+        "query.term": "\"urine culture\""
+      },
+      "local_match": [
+        "urine culture",
+        "urine cultures",
+        "urocultura"
+      ]
+    },
+    "exam:urine_albumin": {
+      "label": "Urine albumin",
+      "group": "urine",
+      "pubmed": "albuminuria[mh] OR albuminuria[tiab] OR microalbuminuria[tiab] OR \"urine albumin\"[tiab]",
+      "ctgov": {
+        "query.term": "albuminuria OR microalbuminuria"
+      },
+      "local_match": [
+        "albuminuria",
+        "microalbuminuria",
+        "urine albumin",
+        "urinary albumin"
+      ]
+    },
+    "exam:urine_acr": {
+      "label": "Urine albumin-to-creatinine ratio",
+      "group": "urine",
+      "pubmed": "\"albumin-to-creatinine ratio\"[tiab] OR \"albumin creatinine ratio\"[tiab] OR \"albumin-creatinine ratio\"[tiab] OR uacr[tiab]",
+      "ctgov": {
+        "query.term": "\"albumin creatinine ratio\""
+      },
+      "local_match": [
+        "albumin-to-creatinine ratio",
+        "albumin creatinine ratio",
+        "albumin-creatinine ratio",
+        "uacr"
+      ]
+    },
+    "exam:urine_colour": {
+      "label": "Urine colour",
+      "group": "urine",
+      "pubmed": "\"urine color\"[tiab] OR \"urine colour\"[tiab] OR \"urine color chart\"[tiab]",
+      "ctgov": {
+        "query.term": "\"urine color\""
+      },
+      "local_match": [
+        "urine color",
+        "urine colour",
+        "cor da urina"
+      ]
+    },
+    "exam:urine_appearance": {
+      "label": "Urine appearance",
+      "group": "urine",
+      "pubmed": "\"urine appearance\"[tiab] OR \"urine clarity\"[tiab] OR \"urine turbidity\"[tiab] OR \"cloudy urine\"[tiab]",
+      "ctgov": {
+        "query.term": "\"urine appearance\" OR \"cloudy urine\""
+      },
+      "local_match": [
+        "urine appearance",
+        "urine clarity",
+        "urine turbidity",
+        "cloudy urine",
+        "aspecto da urina"
+      ]
+    },
+    "exam:urine_ph": {
+      "label": "Urine pH",
+      "group": "urine",
+      "pubmed": "\"urine ph\"[tiab] OR \"urinary ph\"[tiab]",
+      "ctgov": {
+        "query.term": "\"urine pH\" OR \"urinary pH\""
+      },
+      "local_match": [
+        "urine ph",
+        "urinary ph",
+        "ph urinario"
+      ]
+    },
+    "exam:urine_specific_gravity": {
+      "label": "Urine specific gravity",
+      "group": "urine",
+      "pubmed": "\"urine specific gravity\"[tiab] OR \"urinary specific gravity\"[tiab]",
+      "ctgov": {
+        "query.term": "\"urine specific gravity\""
+      },
+      "local_match": [
+        "urine specific gravity",
+        "urinary specific gravity",
+        "densidade urinaria"
+      ]
+    },
+    "exam:urine_protein": {
+      "label": "Urine protein",
+      "group": "urine",
+      "pubmed": "proteinuria[mh] OR proteinuria[tiab] OR \"urine protein\"[tiab] OR \"urinary protein\"[tiab]",
+      "ctgov": {
+        "query.term": "proteinuria OR \"urine protein\""
+      },
+      "local_match": [
+        "proteinuria",
+        "urine protein",
+        "urinary protein",
+        "proteina urinaria"
+      ]
+    },
+    "exam:urine_glucose": {
+      "label": "Urine glucose",
+      "group": "urine",
+      "pubmed": "glycosuria[mh] OR glycosuria[tiab] OR glucosuria[tiab] OR \"urine glucose\"[tiab] OR \"urinary glucose\"[tiab]",
+      "ctgov": {
+        "query.term": "glycosuria OR glucosuria OR \"urine glucose\""
+      },
+      "local_match": [
+        "glycosuria",
+        "glucosuria",
+        "urine glucose",
+        "urinary glucose",
+        "glicosuria"
+      ]
+    },
+    "exam:urine_blood": {
+      "label": "Urine blood",
+      "group": "urine",
+      "pubmed": "hematuria[mh] OR hematuria[tiab] OR haematuria[tiab]",
+      "ctgov": {
+        "query.term": "hematuria OR haematuria"
+      },
+      "local_match": [
+        "hematuria",
+        "haematuria",
+        "blood in urine",
+        "sangue na urina"
+      ]
+    },
+    "exam:urine_ketones": {
+      "label": "Urine ketones",
+      "group": "urine",
+      "pubmed": "ketone bodies/urine[mh] OR ketonuria[tiab] OR \"urine ketones\"[tiab] OR \"urinary ketones\"[tiab]",
+      "ctgov": {
+        "query.term": "ketonuria OR \"urine ketones\""
+      },
+      "local_match": [
+        "ketonuria",
+        "urine ketones",
+        "urinary ketones",
+        "cetonuria"
+      ]
+    },
+    "exam:urine_bilirubin": {
+      "label": "Urine bilirubin",
+      "group": "urine",
+      "pubmed": "bilirubin/urine[mh] OR bilirubinuria[tiab] OR \"urine bilirubin\"[tiab] OR \"urinary bilirubin\"[tiab]",
+      "ctgov": {
+        "query.term": "bilirubinuria OR \"urine bilirubin\""
+      },
+      "local_match": [
+        "bilirubinuria",
+        "urine bilirubin",
+        "urinary bilirubin",
+        "bilirrubina urinaria"
+      ]
+    },
+    "exam:urine_urobilinogen": {
+      "label": "Urine urobilinogen",
+      "group": "urine",
+      "pubmed": "urobilinogen[mh] OR urobilinogen[tiab]",
+      "ctgov": {
+        "query.term": "urobilinogen"
+      },
+      "local_match": [
+        "urobilinogen",
+        "urobilinogenio"
+      ]
+    },
+    "exam:urine_nitrite": {
+      "label": "Urine nitrite",
+      "group": "urine",
+      "pubmed": "nitrites/urine[mh] OR \"urine nitrite\"[tiab] OR \"urinary nitrite\"[tiab] OR \"nitrite test\"[tiab]",
+      "ctgov": {
+        "query.term": "\"urine nitrite\" OR \"nitrite test\""
+      },
+      "local_match": [
+        "urine nitrite",
+        "urine nitrites",
+        "urinary nitrite",
+        "nitrite test"
+      ]
+    },
+    "exam:urine_leucocyte_esterase": {
+      "label": "Urine leucocyte esterase",
+      "group": "urine",
+      "pubmed": "\"leukocyte esterase\"[tiab] OR \"leucocyte esterase\"[tiab]",
+      "ctgov": {
+        "query.term": "\"leukocyte esterase\""
+      },
+      "local_match": [
+        "leukocyte esterase",
+        "leucocyte esterase",
+        "esterase leucocitaria"
+      ]
+    },
+    "exam:urine_leucocytes": {
+      "label": "Urine leucocytes",
+      "group": "urine",
+      "pubmed": "pyuria[mh] OR pyuria[tiab] OR \"urinary leukocytes\"[tiab] OR \"urine white blood cells\"[tiab] OR \"urinary white blood cells\"[tiab]",
+      "ctgov": {
+        "query.term": "pyuria OR \"urinary leukocytes\""
+      },
+      "local_match": [
+        "pyuria",
+        "urinary leukocytes",
+        "urine leukocytes",
+        "urine white blood cells",
+        "urinary white blood cells",
+        "leucocituria"
+      ]
+    },
+    "exam:urine_erythrocytes": {
+      "label": "Urine erythrocytes",
+      "group": "urine",
+      "pubmed": "\"microscopic hematuria\"[tiab] OR \"microscopic haematuria\"[tiab] OR \"urinary red blood cells\"[tiab] OR \"urine red blood cells\"[tiab] OR \"dysmorphic erythrocytes\"[tiab]",
+      "ctgov": {
+        "query.term": "\"microscopic hematuria\" OR \"urine red blood cells\""
+      },
+      "local_match": [
+        "microscopic hematuria",
+        "microscopic haematuria",
+        "urinary red blood cells",
+        "urine red blood cells",
+        "dysmorphic erythrocytes"
+      ]
+    },
+    "exam:urine_epithelial_cells": {
+      "label": "Urine epithelial cells",
+      "group": "urine",
+      "pubmed": "\"urinary epithelial cells\"[tiab] OR \"squamous epithelial cells\"[tiab] OR (\"urine sediment\"[tiab] AND \"epithelial cells\"[tiab])",
+      "ctgov": {
+        "query.term": "\"urine sediment\" AND \"epithelial cells\""
+      },
+      "local_match": [
+        "urinary epithelial cells",
+        "urine epithelial cells",
+        "squamous epithelial cells",
+        "renal tubular epithelial cells"
+      ]
+    },
+    "exam:urine_yeast": {
+      "label": "Urine yeast",
+      "group": "urine",
+      "pubmed": "candiduria[tiab] OR funguria[tiab] OR \"yeast in urine\"[tiab]",
+      "ctgov": {
+        "query.term": "candiduria OR funguria"
+      },
+      "local_match": [
+        "candiduria",
+        "funguria",
+        "urine yeast"
+      ]
+    },
+    "exam:urine_bacteria": {
+      "label": "Urine bacteria",
+      "group": "urine",
+      "pubmed": "bacteriuria[mh] OR bacteriuria[tiab]",
+      "ctgov": {
+        "query.term": "bacteriuria"
+      },
+      "local_match": [
+        "bacteriuria",
+        "urine bacteria",
+        "bacteriuria assintomatica"
+      ]
+    },
+    "exam:urine_crystals": {
+      "label": "Urine crystals",
+      "group": "urine",
+      "pubmed": "crystalluria[tiab] OR \"urinary crystals\"[tiab] OR \"urine crystals\"[tiab]",
+      "ctgov": {
+        "query.term": "crystalluria OR \"urinary crystals\""
+      },
+      "local_match": [
+        "crystalluria",
+        "urinary crystals",
+        "urine crystals",
+        "cristaluria"
+      ]
+    },
+    "exam:urine_casts": {
+      "label": "Urine casts",
+      "group": "urine",
+      "pubmed": "\"urinary casts\"[tiab] OR \"urine casts\"[tiab] OR \"granular casts\"[tiab] OR \"hyaline casts\"[tiab] OR \"red cell casts\"[tiab]",
+      "ctgov": {
+        "query.term": "\"urinary casts\" OR \"urine casts\""
+      },
+      "local_match": [
+        "urinary casts",
+        "urine casts",
+        "granular casts",
+        "hyaline casts",
+        "red cell casts"
+      ]
+    },
+    "exam:hiv": {
+      "label": "HIV screening",
+      "group": "infection",
+      "pubmed": "hiv infections/diagnosis[mh] OR aids serodiagnosis[mh] OR \"hiv testing\"[tiab] OR \"hiv screening\"[tiab]",
+      "ctgov": {
+        "query.term": "\"HIV testing\" OR \"HIV screening\""
+      },
+      "local_match": [
+        "hiv testing",
+        "hiv screening",
+        "hiv test"
+      ]
+    },
+    "exam:hepatitis_b": {
+      "label": "Hepatitis B surface antigen",
+      "group": "infection",
+      "pubmed": "hepatitis b surface antigens[mh] OR hbsag[tiab] OR \"hepatitis b surface antigen\"[tiab]",
+      "ctgov": {
+        "query.term": "HBsAg OR \"hepatitis B surface antigen\""
+      },
+      "local_match": [
+        "hbsag",
+        "hepatitis b surface antigen"
+      ]
+    },
+    "exam:hepatitis_b_antibody": {
+      "label": "Hepatitis B surface antibodies",
+      "group": "infection",
+      "pubmed": "hepatitis b antibodies[mh] OR \"anti-hbs\"[tiab] OR \"hepatitis b surface antibody\"[tiab] OR \"hepatitis b vaccine response\"[tiab]",
+      "ctgov": {
+        "query.term": "\"anti-HBs\" OR \"hepatitis B surface antibody\""
+      },
+      "local_match": [
+        "anti-hbs",
+        "hepatitis b surface antibody",
+        "hepatitis b surface antibodies"
+      ]
+    },
+    "exam:hepatitis_b_core_antibody": {
+      "label": "Hepatitis B core antibody",
+      "group": "infection",
+      "pubmed": "hepatitis b core antigens[mh] OR \"anti-hbc\"[tiab] OR \"hepatitis b core antibody\"[tiab]",
+      "ctgov": {
+        "query.term": "\"anti-HBc\" OR \"hepatitis B core antibody\""
+      },
+      "local_match": [
+        "anti-hbc",
+        "hepatitis b core antibody",
+        "hepatitis b core antibodies",
+        "hbcab"
+      ]
+    },
+    "exam:hepatitis_b_e_antigen": {
+      "label": "Hepatitis B e antigen",
+      "group": "infection",
+      "pubmed": "hepatitis b e antigens[mh] OR hbeag[tiab] OR \"hepatitis b e antigen\"[tiab]",
+      "ctgov": {
+        "query.term": "HBeAg OR \"hepatitis B e antigen\""
+      },
+      "local_match": [
+        "hbeag",
+        "hepatitis b e antigen",
+        "antigeno e da hepatite b"
+      ]
+    },
+    "exam:hepatitis_b_e_antibody": {
+      "label": "Hepatitis B e antibody",
+      "group": "infection",
+      "pubmed": "\"anti-hbe\"[tiab] OR \"hepatitis b e antibody\"[tiab] OR hbeab[tiab] OR \"hbeag seroconversion\"[tiab]",
+      "ctgov": {
+        "query.term": "\"anti-HBe\" OR \"HBeAg seroconversion\""
+      },
+      "local_match": [
+        "anti-hbe",
+        "hepatitis b e antibody",
+        "hbeab",
+        "hbeag seroconversion"
+      ]
+    },
+    "exam:hepatitis_c": {
+      "label": "Hepatitis C antibody",
+      "group": "infection",
+      "pubmed": "hepatitis c antibodies[mh] OR \"hepatitis c antibody\"[tiab] OR \"anti-hcv\"[tiab] OR \"hcv antibody\"[tiab] OR \"hepatitis c screening\"[tiab]",
+      "ctgov": {
+        "query.term": "\"hepatitis C antibody\" OR \"hepatitis C screening\""
+      },
+      "local_match": [
+        "hepatitis c antibody",
+        "anti-hcv",
+        "hcv antibody",
+        "hepatitis c screening"
+      ]
+    },
+    "exam:syphilis": {
+      "label": "Syphilis serology",
+      "group": "infection",
+      "pubmed": "syphilis serodiagnosis[mh] OR \"syphilis serology\"[tiab] OR \"syphilis testing\"[tiab] OR \"syphilis screening\"[tiab]",
+      "ctgov": {
+        "query.term": "\"syphilis screening\" OR \"syphilis testing\""
+      },
+      "local_match": [
+        "syphilis serology",
+        "syphilis testing",
+        "syphilis screening",
+        "treponema pallidum"
+      ]
+    },
+    "exam:blood_culture": {
+      "label": "Blood culture",
+      "group": "infection",
+      "pubmed": "blood culture[mh] OR \"blood culture\"[tiab] OR \"blood cultures\"[tiab]",
+      "ctgov": {
+        "query.term": "\"blood culture\""
+      },
+      "local_match": [
+        "blood culture",
+        "blood cultures",
+        "hemocultura"
+      ]
+    },
+    "exam:stool_culture": {
+      "label": "Stool culture",
+      "group": "infection",
+      "pubmed": "feces/microbiology[mh] OR \"stool culture\"[tiab] OR \"stool cultures\"[tiab]",
+      "ctgov": {
+        "query.term": "\"stool culture\""
+      },
+      "local_match": [
+        "stool culture",
+        "stool cultures",
+        "coprocultura"
+      ]
+    },
+    "exam:ttg_iga": {
+      "label": "Tissue transglutaminase IgA",
+      "group": "coeliac",
+      "pubmed": "(celiac disease[mh] OR celiac[tiab] OR coeliac[tiab]) AND (transglutaminases[mh] OR \"tissue transglutaminase\"[tiab] OR \"anti-ttg\"[tiab] OR \"ttg-iga\"[tiab])",
+      "ctgov": {
+        "query.term": "\"celiac disease\" AND \"tissue transglutaminase\""
+      },
+      "local_match": [
+        "tissue transglutaminase",
+        "anti-ttg",
+        "ttg-iga",
+        "anti-transglutaminase",
+        "antitransglutaminase"
+      ]
+    },
+    "exam:dgp_igg": {
+      "label": "Deamidated gliadin peptide IgG",
+      "group": "coeliac",
+      "pubmed": "gliadin[mh] OR \"deamidated gliadin\"[tiab] OR \"gliadin antibodies\"[tiab]",
+      "ctgov": {
+        "query.term": "\"deamidated gliadin\" OR \"gliadin antibodies\""
+      },
+      "local_match": [
+        "deamidated gliadin",
+        "deamidated gliadin peptide",
+        "gliadin antibodies",
+        "anti-gliadin",
+        "gliadina deamidada"
+      ]
+    },
+    "activity:run": {
+      "label": "Running",
+      "group": "activity",
+      "pubmed": "running[mh] OR running[tiab] OR jogging[mh] OR jogging[tiab] OR runners[tiab]",
+      "ctgov": {
+        "query.term": "marathon OR \"running training\" OR \"running program\" OR \"treadmill running\""
+      },
+      "local_match": [
+        "runners",
+        "jogging",
+        "distance running",
+        "marathon",
+        "recreational running",
+        "corrida"
+      ]
+    },
+    "activity:walk": {
+      "label": "Walking",
+      "group": "activity",
+      "pubmed": "walking[mh] OR \"walking exercise\"[tiab] OR \"brisk walking\"[tiab] OR \"walking program\"[tiab] OR \"walking intervention\"[tiab]",
+      "ctgov": {
+        "query.term": "\"walking exercise\" OR \"walking program\" OR \"brisk walking\""
+      },
+      "local_match": [
+        "walking exercise",
+        "brisk walking",
+        "walking program",
+        "walking programme",
+        "walking intervention",
+        "caminhada"
+      ]
+    },
+    "activity:cycle": {
+      "label": "Cycling",
+      "group": "activity",
+      "pubmed": "bicycling[mh] OR bicycling[tiab] OR cyclists[tiab] OR \"cycling exercise\"[tiab] OR \"cycle ergometer\"[tiab]",
+      "ctgov": {
+        "query.term": "bicycling OR \"cycling exercise\" OR \"cycle ergometer\""
+      },
+      "local_match": [
+        "bicycling",
+        "cyclists",
+        "cycling exercise",
+        "cycle ergometer",
+        "ciclismo"
+      ]
+    },
+    "activity:swim": {
+      "label": "Swimming",
+      "group": "activity",
+      "pubmed": "swimming[mh] OR swimmers[tiab] OR \"swimming exercise\"[tiab] OR \"swimming training\"[tiab]",
+      "ctgov": {
+        "query.term": "\"swimming exercise\" OR \"aquatic exercise\" OR swimming"
+      },
+      "local_match": [
+        "swimmers",
+        "swimming exercise",
+        "swimming training",
+        "aquatic exercise",
+        "natacao"
+      ]
+    },
+    "activity:strength": {
+      "label": "Strength training",
+      "group": "activity",
+      "pubmed": "resistance training[mh] OR \"resistance training\"[tiab] OR \"strength training\"[tiab] OR \"resistance exercise\"[tiab]",
+      "ctgov": {
+        "query.term": "\"resistance training\" OR \"strength training\" OR \"resistance exercise\""
+      },
+      "local_match": [
+        "resistance training",
+        "strength training",
+        "resistance exercise",
+        "weight training",
+        "treinamento de forca"
+      ]
+    },
+    "activity:hiit": {
+      "label": "High-intensity interval training",
+      "group": "activity",
+      "pubmed": "high-intensity interval training[mh] OR \"high-intensity interval training\"[tiab] OR \"high intensity interval training\"[tiab] OR hiit[tiab]",
+      "ctgov": {
+        "query.term": "\"high intensity interval training\" OR HIIT"
+      },
+      "local_match": [
+        "high-intensity interval training",
+        "high intensity interval training",
+        "hiit",
+        "sprint interval training"
+      ]
+    },
+    "activity:yoga": {
+      "label": "Yoga",
+      "group": "activity",
+      "pubmed": "yoga[mh] OR yoga[tiab]",
+      "ctgov": {
+        "query.term": "yoga"
+      },
+      "local_match": [
+        "yoga"
+      ]
+    },
+    "goal:steps": {
+      "label": "Daily steps",
+      "group": "goal",
+      "pubmed": "fitness trackers[mh] OR \"step count\"[tiab] OR \"steps per day\"[tiab] OR \"daily steps\"[tiab] OR \"daily step count\"[tiab]",
+      "ctgov": {
+        "query.term": "\"step count\" OR \"steps per day\" OR pedometer"
+      },
+      "local_match": [
+        "step count",
+        "steps per day",
+        "daily steps",
+        "daily step count",
+        "pedometer",
+        "passos por dia"
+      ]
+    },
+    "goal:exercise_minutes": {
+      "label": "Exercise minutes",
+      "group": "goal",
+      "pubmed": "\"moderate-to-vigorous physical activity\"[tiab] OR \"exercise duration\"[tiab] OR \"exercise minutes\"[tiab] OR \"physical activity guidelines\"[tiab]",
+      "ctgov": {
+        "query.term": "\"moderate-to-vigorous physical activity\" OR \"exercise duration\""
+      },
+      "local_match": [
+        "moderate-to-vigorous physical activity",
+        "exercise duration",
+        "minutes of exercise",
+        "physical activity guidelines"
+      ]
+    },
+    "goal:active_energy": {
+      "label": "Active energy",
+      "group": "goal",
+      "pubmed": "\"activity energy expenditure\"[tiab] OR \"active energy expenditure\"[tiab] OR \"physical activity energy expenditure\"[tiab] OR \"exercise energy expenditure\"[tiab]",
+      "ctgov": {
+        "query.term": "\"energy expenditure\" AND \"physical activity\""
+      },
+      "local_match": [
+        "activity energy expenditure",
+        "active energy expenditure",
+        "physical activity energy expenditure",
+        "exercise energy expenditure"
+      ]
+    },
+    "goal:sleep_duration": {
+      "label": "Sleep duration",
+      "group": "goal",
+      "pubmed": "sleep duration[mh] OR \"sleep duration\"[tiab]",
+      "ctgov": {
+        "query.term": "\"sleep duration\""
+      },
+      "local_match": [
+        "sleep duration",
+        "short sleep",
+        "duracao do sono"
+      ]
+    },
+    "goal:distance": {
+      "label": "Distance walked or run",
+      "group": "goal",
+      "pubmed": "\"walking distance\"[tiab] OR \"running distance\"[tiab] OR \"distance walked\"[tiab] OR \"daily distance\"[tiab]",
+      "ctgov": {
+        "query.term": "\"walking distance\" OR \"running distance\""
+      },
+      "local_match": [
+        "walking distance",
+        "running distance",
+        "distance walked",
+        "daily distance"
+      ]
+    }
+  }
+}

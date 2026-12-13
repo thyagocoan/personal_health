@@ -1,0 +1,36 @@
+{
+ "id": "prescription",
+ "description": "One-page prescription with the patient's name mid-page after 'Sr(a).' and after a line-start 'Para:'. The zone rules drop the header and footer only; the mid-page name is stored sealed and removed at send time by the 4.4 label and name redaction (ASKME-06).",
+ "media_type": "application/pdf",
+ "category": "prescription",
+ "date": "2026-07-20",
+ "service": "text",
+ "pages": [
+  "CONSULTÓRIO SINTÉTICO DRA. OFÉLIA RIMBAULD\nClínica Médica - CRM 991122-SP\nRua das Amostras, 77 - Cidade Exemplo - SP\nTel. (11) 5555-0123\n\nRECEITUÁRIO\nPaciente: QUENILDO VARGASTROM PAIXEIRO\nData de nascimento: 07/04/1983\nEndereço: Rua Fictícia, 12 - Cidade Exemplo\n\nUso oral\n1) Produto sintético A ........ 1 frasco\nConforme orientação médica.\n2) Produto sintético B ........ 1 caixa\nConforme orientação médica.\n\nSr(a). QUENILDO VARGASTROM, apresentar esta receita na farmácia.\nOrientações gerais: manter hidratação e retornar com exames.\nPara: Quenildo Vargastrom\nEntregar ao paciente ou responsável.\n\nCidade Exemplo, 20/07/2026\n______________________________\nDra. Ofélia Rimbauld\nCRM 991122-SP\nAssinatura e carimbo\nValidade: 30 dias"
+ ],
+ "expect_kept": [
+  "Orientações gerais: manter hidratação e retornar com exames.",
+  "Entregar ao paciente ou responsável."
+ ],
+ "expect_dropped": [
+  "Endereço:",
+  "2) Produto sintético B",
+  "Validade: 30 dias",
+  "Assinatura e carimbo"
+ ],
+ "mid_page_identifier_lines": [
+  "Sr(a). QUENILDO VARGASTROM, apresentar esta receita na farmácia.",
+  "Para: Quenildo Vargastrom"
+ ],
+ "canary": {
+  "name": "QUENILDO VARGASTROM PAIXEIRO",
+  "name_tokens": [
+   "quenildo",
+   "vargastrom",
+   "paixeiro"
+  ],
+  "date_of_birth": "07/04/1983",
+  "record": "PRT-4471932"
+ },
+ "synthetic": true
+}

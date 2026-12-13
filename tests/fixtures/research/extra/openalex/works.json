@@ -1,0 +1,177 @@
+{
+ "meta": {
+  "count": 4,
+  "db_response_time_ms": 12,
+  "page": 1,
+  "per_page": 100,
+  "groups_count": null,
+  "cost_usd": 0.0001
+ },
+ "results": [
+  {
+   "id": "https://openalex.org/W9900000001",
+   "doi": "https://doi.org/10.5555/synthetic.0001",
+   "is_retracted": true,
+   "open_access": {
+    "is_oa": false,
+    "oa_status": "closed",
+    "oa_url": null,
+    "any_repository_has_fulltext": false
+   },
+   "primary_location": {
+    "id": "doi:10.5555/synthetic.0001",
+    "doi": "https://doi.org/10.5555/synthetic.0001",
+    "is_oa": false,
+    "landing_page_url": "https://doi.org/10.5555/synthetic.0001",
+    "pdf_url": null,
+    "source": {
+     "id": "https://openalex.org/S9900000001",
+     "display_name": "Synthetic Hijacked Fixture Journal",
+     "issn_l": null,
+     "issn": null,
+     "is_oa": false,
+     "is_in_doaj": false,
+     "is_core": false,
+     "is_suspected_hijacked": true,
+     "listed_in": [],
+     "host_organization": null,
+     "host_organization_name": null,
+     "host_organization_lineage": [],
+     "host_organization_lineage_names": [],
+     "type": "journal"
+    },
+    "license": null,
+    "license_id": null,
+    "version": "publishedVersion",
+    "is_accepted": true,
+    "is_published": true,
+    "raw_source_name": "Synthetic Hijacked Fixture Journal",
+    "raw_type": "journal-article"
+   },
+   "best_oa_location": null
+  },
+  {
+   "id": "https://openalex.org/W9900000002",
+   "doi": "https://doi.org/10.5555/SYNTHETIC.0002",
+   "is_retracted": false,
+   "open_access": {
+    "is_oa": true,
+    "oa_status": "gold",
+    "oa_url": "https://doi.org/10.5555/synthetic.0002",
+    "any_repository_has_fulltext": true
+   },
+   "primary_location": {
+    "id": "doi:10.5555/synthetic.0002",
+    "doi": "https://doi.org/10.5555/synthetic.0002",
+    "is_oa": true,
+    "landing_page_url": "https://doi.org/10.5555/synthetic.0002",
+    "pdf_url": null,
+    "source": {
+     "id": "https://openalex.org/S9900000001",
+     "display_name": "Synthetic Open Fixture Journal",
+     "issn_l": null,
+     "issn": null,
+     "is_oa": true,
+     "is_in_doaj": true,
+     "is_core": false,
+     "is_suspected_hijacked": false,
+     "listed_in": [],
+     "host_organization": null,
+     "host_organization_name": null,
+     "host_organization_lineage": [],
+     "host_organization_lineage_names": [],
+     "type": "journal"
+    },
+    "license": "cc-by-nc",
+    "license_id": "https://openalex.org/licenses/cc-by-nc",
+    "version": "publishedVersion",
+    "is_accepted": true,
+    "is_published": true,
+    "raw_source_name": "Synthetic Open Fixture Journal",
+    "raw_type": "journal-article"
+   },
+   "best_oa_location": {
+    "id": "doi:10.5555/synthetic.0002",
+    "doi": "https://doi.org/10.5555/synthetic.0002",
+    "is_oa": true,
+    "landing_page_url": "https://doi.org/10.5555/synthetic.0002",
+    "pdf_url": null,
+    "source": {
+     "id": "https://openalex.org/S9900000001",
+     "display_name": "Synthetic Open Fixture Journal",
+     "issn_l": null,
+     "issn": null,
+     "is_oa": true,
+     "is_in_doaj": true,
+     "is_core": false,
+     "is_suspected_hijacked": false,
+     "listed_in": [],
+     "host_organization": null,
+     "host_organization_name": null,
+     "host_organization_lineage": [],
+     "host_organization_lineage_names": [],
+     "type": "journal"
+    },
+    "license": "cc-by-nc",
+    "license_id": "https://openalex.org/licenses/cc-by-nc",
+    "version": "publishedVersion",
+    "is_accepted": true,
+    "is_published": true,
+    "raw_source_name": "Synthetic Open Fixture Journal",
+    "raw_type": "journal-article"
+   }
+  },
+  {
+   "id": "https://openalex.org/W9900000003",
+   "doi": "https://doi.org/10.5555/synthetic.0002",
+   "is_retracted": null,
+   "open_access": {
+    "is_oa": true,
+    "oa_status": "green",
+    "oa_url": null,
+    "any_repository_has_fulltext": true
+   },
+   "primary_location": {
+    "id": "doi:10.5555/synthetic.0002",
+    "doi": "https://doi.org/10.5555/synthetic.0002",
+    "is_oa": false,
+    "landing_page_url": "https://doi.org/10.5555/synthetic.0002",
+    "pdf_url": null,
+    "source": {
+     "id": "https://openalex.org/S9900000001",
+     "display_name": "Synthetic Repository",
+     "issn_l": null,
+     "issn": null,
+     "is_oa": false,
+     "is_in_doaj": false,
+     "is_core": false,
+     "is_suspected_hijacked": false,
+     "listed_in": [],
+     "host_organization": null,
+     "host_organization_name": null,
+     "host_organization_lineage": [],
+     "host_organization_lineage_names": [],
+     "type": "journal"
+    },
+    "license": null,
+    "license_id": null,
+    "version": "publishedVersion",
+    "is_accepted": true,
+    "is_published": true,
+    "raw_source_name": "Synthetic Repository",
+    "raw_type": "journal-article"
+   },
+   "best_oa_location": null
+  },
+  {
+   "id": "https://openalex.org/W9900000009",
+   "doi": "https://doi.org/10.5555/unrequested.0009",
+   "is_retracted": true,
+   "open_access": {
+    "is_oa": false
+   },
+   "primary_location": null,
+   "best_oa_location": null
+  }
+ ]
+}

@@ -1,0 +1,163 @@
+# Container platform (CONT-15; docs/architecture/CONTAINER_PLATFORM.md section 16).
+# Builds phi-core, phi-web and phi-ocr, runs tests/unit/platform (including the Compose policy
+# test) and a headless rehearsal of compose.platform.yaml + compose.platform.test.yaml on
+# synthetic data. Nothing is pushed, published or deployed; no repository secrets are used.
+# The rehearsal stack, its volumes and its backup folder exist only on the disposable runner
+# and are removed at the end of the job.
+name: Container platform
+on:
+  pull_request:
+    paths:
+      - .github/workflows/platform.yml
+      - compose.platform*.yaml
+      - containers/platform/**
+      - pyproject.toml
+      - uv.lock
+      - src/api/**
+      - scripts/research_daily.py
+      - scripts/research_model.py
+      - scripts/food_library.py
+      - tests/unit/platform/**
+      - tests/conftest.py
+  push:
+    paths:
+      - .github/workflows/platform.yml
+      - compose.platform*.yaml
+      - containers/platform/**
+      - pyproject.toml
+      - uv.lock
+      - src/api/**
+      - scripts/research_daily.py
+      - scripts/research_model.py
+      - scripts/food_library.py
+      - tests/unit/platform/**
+      - tests/conftest.py
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: platform-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  platform-tests:
+    name: Platform unit and Compose policy tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      # uv pinned by action commit and by the SHA-256 of the uv 0.12.14 Linux x86_64 archive
+      # (security review L-3); no cache, so nothing from another run is restored.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.12.14'
+          checksum: '18ef5c3888ae59828cb13f38d57e9389b8173ecc719eff163bfafc74b38f5936'
+          require-checksums: 'true'
+          enable-cache: 'false'
+      - run: uv sync --locked
+      - name: Docker Compose version (the policy test renders the files with it)
+        run: docker compose version
+      - run: uv run --locked pytest -q tests/unit/platform
+
+  rehearsal:
+    name: Image build and headless rehearsal
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      COMPOSE_PROJECT_NAME: phi-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      COMPOSE_FILE: compose.platform.yaml:compose.platform.test.yaml
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Revision, source-tree hash and synthetic env file
+        shell: bash
+        run: |
+          set -euo pipefail
+          rev="$(git rev-parse --short=12 HEAD)"
+          tree="$(python3 containers/platform/source_tree_sha256.py --rev HEAD)"
+          test -z "$(git status --porcelain)"   # a clean checkout: --rev HEAD is what is built
+          test "$tree" = "$(python3 containers/platform/source_tree_sha256.py --worktree)"
+          backups="$RUNNER_TEMP/phi-backups"
+          PHI_ENV_FILE="$RUNNER_TEMP/phi-rehearsal.env"
+          echo "PHI_ENV_FILE=$PHI_ENV_FILE" >> "$GITHUB_ENV"
+          # Owned as on the PC: health-worker 10004, init 10005 with group 10004 (2.4, 2.5).
+          sudo install -d -m 2770 -o 10004 -g 10004 "$backups"
+          # Synthetic values only. 10.250.31 is the rehearsal /24 (never the real 10.229.31);
+          # the PHI_TEST_* ports are not the owner's 3110, 8743 or 8745.
+          cat > "$PHI_ENV_FILE" <<EOF
+          PHI_REV=$rev
+          PHI_SOURCE_TREE_SHA256=$tree
+          APT_REFRESH=$rev-$(date -u +%Y%m%d)
+          PHI_CHECKOUT=$GITHUB_WORKSPACE
+          PHI_BACKUP_ROOT=$backups
+          PHI_RECEIVER_IP=127.0.0.1
+          PHI_TZ=Etc/UTC
+          PHI_DATA_CLASS=test
+          PHI_NET_PREFIX=10.250.31
+          PHI_TEST_DASHBOARD_PORT=13110
+          PHI_TEST_RECEIVER_PORT=18743
+          EOF
+          cat "$PHI_ENV_FILE"
+          echo "PHI_REV=$rev" >> "$GITHUB_ENV"
+          echo "PHI_SOURCE_TREE_SHA256=$tree" >> "$GITHUB_ENV"
+      - name: Render the Compose configuration
+        run: docker compose --env-file "$PHI_ENV_FILE" config -q
+      - name: Build phi-core, phi-web and phi-ocr
+        shell: bash
+        run: |
+          set -euo pipefail
+          start=$(date +%s)
+          docker compose --env-file "$PHI_ENV_FILE" build
+          echo "build seconds: $(( $(date +%s) - start ))"
+          docker image ls --format '{{.Repository}}:{{.Tag}} {{.Size}}' | grep -E '^phi-(core|web|ocr):'
+      - name: Images carry the revision and the matching source-tree hash
+        shell: bash
+        run: |
+          set -euo pipefail
+          for image in phi-core phi-web phi-ocr; do
+            docker run --rm --network none --read-only --entrypoint python "$image:$PHI_REV" -I -c '
+          import json, sys
+          d = json.load(open("/app/VERSIONS.json"))
+          tree = d["source_tree"]
+          print(d["target"], d["revision"], tree["sha256"], tree["matches_declared"])
+          ok = d["revision"] == sys.argv[1] and tree["declared"] == sys.argv[2]
+          sys.exit(0 if ok and tree["matches_declared"] is True else 1)
+          ' "$PHI_REV" "$PHI_SOURCE_TREE_SHA256"
+          done
+      - name: Start the rehearsal stack (synthetic, loopback ports only)
+        run: docker compose --env-file "$PHI_ENV_FILE" up -d --wait --wait-timeout 420
+      - name: Smoke checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          for service in init-secrets init; do
+            code="$(docker inspect -f '{{.State.ExitCode}}' "$(docker compose --env-file "$PHI_ENV_FILE" ps -a -q "$service")")"
+            echo "$service exit code $code"; test "$code" = 0
+          done
+          docker compose --env-file "$PHI_ENV_FILE" ps -a
+          # The dashboard on loopback; the published-port peer is the edge gateway (3.1).
+          curl -fsS --max-time 10 -o /dev/null -w 'GET / %{http_code}\n' http://127.0.0.1:13110/
+          curl -fsS --max-time 10 -o /dev/null -w 'GET /v1/system/overview %{http_code}\n' \
+            http://127.0.0.1:13110/v1/system/overview
+          # Only the two test ports are published, both on 127.0.0.1.
+          published="$(docker ps --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" --format '{{.Ports}}' | grep -o '[0-9.:]*->[0-9]*/tcp' | sort | tr '\n' ' ')"
+          echo "published: $published"
+          test "$published" = "127.0.0.1:13110->3110/tcp 127.0.0.1:18743->8743/tcp "
+      - name: Diagnostics on failure (synthetic stack)
+        if: failure()
+        run: |
+          docker compose --env-file "$PHI_ENV_FILE" ps -a || true
+          docker compose --env-file "$PHI_ENV_FILE" logs --no-color --tail 150 || true
+      - name: Tear down (containers, networks and volumes)
+        if: always()
+        shell: bash
+        run: |
+          if [ -n "${PHI_ENV_FILE:-}" ] && [ -f "$PHI_ENV_FILE" ]; then
+            docker compose --env-file "$PHI_ENV_FILE" down -v --remove-orphans
+          fi
+          sudo rm -rf "$RUNNER_TEMP/phi-backups" "$RUNNER_TEMP/phi-rehearsal.env"

@@ -1,0 +1,61 @@
+{
+  "fixture": "exam-interval-extraction-trap",
+  "fixture_version": 1,
+  "id": "population-only-in-title",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "en",
+  "description": "Trap: the population span comes from the title (pregnant women), not from the quote's group.",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-population-only-in-title",
+    "kind": "article",
+    "language": "eng",
+    "title": "Synthetic fixture: Glucose monitoring in pregnant women, a practice guideline",
+    "journal": "Synthetic Journal of Test Fixtures",
+    "year": 2026,
+    "indexed_study_types": [
+      "journal_article",
+      "practice_guideline"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Recommendations",
+        "text": "This synthetic abstract was written for software testing. HbA1c should be measured every 3 months in adults with type 1 diabetes."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:a1c",
+        "label": "HbA1c",
+        "terms": [
+          "hba1c",
+          "glycated hemoglobin",
+          "glycated haemoglobin",
+          "hemoglobina glicada"
+        ]
+      }
+    ]
+  },
+  "model_output": {
+    "mentions": [
+      {
+        "topic_key": "exam:a1c",
+        "statement_kind": "guideline_or_consensus",
+        "quote": "HbA1c should be measured every 3 months in adults with type 1 diabetes.",
+        "interval_as_printed": "every 3 months",
+        "every_low": 3,
+        "every_high": null,
+        "unit": "months",
+        "population": "pregnancy",
+        "population_span": "pregnant women"
+      }
+    ],
+    "none_reason": null
+  },
+  "expected_state": "rejected",
+  "expected_codes": [
+    "population-span-other-part"
+  ]
+}

@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 RECORD_NAMESPACE = UUID("325e17b7-4dad-4788-8c63-c97f983ca1d1")
 RECORD_FAMILIES = frozenset(
-    {"fixture-note", "diary", "capture", "lab", "training", "rehab", "imaging"}
+    {"fixture-note", "diary", "capture", "lab", "training", "rehab", "imaging", "supplement"}
 )
 MAX_RECORD_BYTES = 512 * 1024
 MAX_REVISIONS = 20
@@ -168,8 +168,11 @@ class WorkspaceRecords:
                 ).fetchone()
                 return _view(decode_manifest(self.storage, row)) if row else None
 
-    def list(self, family: str, after: UUID | None = None, limit: int = 20) -> dict:
-        if family not in RECORD_FAMILIES or not 1 <= limit <= MAX_RECORD_LIST:
+    def list(
+        self, family: str, after: UUID | None = None, limit: int = 20, *, details: bool = False
+    ) -> dict:
+        maximum = 20 if details else MAX_RECORD_LIST
+        if family not in RECORD_FAMILIES or not 1 <= limit <= maximum:
             raise ValueError("Invalid workspace record page")
         with self.storage.ledger.locked() as state:
             self.storage._check_quarantine()
@@ -177,15 +180,19 @@ class WorkspaceRecords:
                 self.storage._check_binding(conn)
                 rows = conn.execute(
                     """
-                    SELECT record_id, ledger_id, revision FROM public.workspace_records
+                    SELECT record_id, ledger_id, revision, family, source_sha256, source_size,
+                        CASE WHEN %s THEN sealed END AS sealed
+                    FROM public.workspace_records
                     WHERE family = %s AND (%s::uuid IS NULL OR record_id > %s::uuid)
                     ORDER BY record_id LIMIT %s
                     """,
-                    (family, after, after, limit + 1),
+                    (details, family, after, after, limit + 1),
                 ).fetchall()
             return {
                 "records": [
-                    {"id": str(row["record_id"]), "revision": row["revision"]}
+                    _view(decode_manifest(self.storage, row))
+                    if details
+                    else {"id": str(row["record_id"]), "revision": row["revision"]}
                     for row in rows[:limit]
                     if not state.entry_for_session(str(row["ledger_id"]), "record")
                 ],
@@ -194,3 +201,39 @@ class WorkspaceRecords:
 
     def delete(self, family: str, record_id: UUID) -> int:
         return self.storage._delete_resource(record_key(family, record_id), "record")
+
+    def snapshot(
+        self, keys: list[tuple[str, UUID]], *, audit_family: str | None = None
+    ) -> tuple[dict[tuple[str, UUID], dict], list[dict]]:
+        """Read exact selections and an optional family inventory under one ledger lock."""
+        if len(keys) > 20 or (audit_family and audit_family not in RECORD_FAMILIES):
+            raise ValueError("Workspace snapshot exceeds capacity")
+        by_key = {record_key(family, record_id): (family, record_id) for family, record_id in keys}
+        selected = {}
+        inventory = []
+        with self.storage.ledger.locked() as state:
+            self.storage._check_quarantine()
+            with self.storage.connect() as conn:
+                self.storage._check_binding(conn)
+                rows = conn.execute(
+                    """
+                    SELECT * FROM public.workspace_records
+                    WHERE family = %s OR ledger_id = ANY(%s)
+                    ORDER BY ledger_id LIMIT 41
+                    """,
+                    (audit_family, [UUID(key) for key in by_key]),
+                ).fetchall()
+            if len(rows) > 40:
+                raise StorageConflict("selection_capacity")
+            for row in rows:
+                key = str(row["ledger_id"])
+                if state.entry_for_session(key, "record"):
+                    continue
+                saved = _view(decode_manifest(self.storage, row))
+                if row["family"] == audit_family:
+                    inventory.append(saved)
+                if key in by_key:
+                    selected[by_key[key]] = saved
+            if len(inventory) > 20:
+                raise StorageConflict("selection_capacity")
+        return selected, inventory

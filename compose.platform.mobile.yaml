@@ -1,0 +1,88 @@
+# Optional mobile backend overlay (CONTAINER_PLATFORM.md 2.1 `mobile-api`, 2.3 `edge-mobile`).
+# Paused feature: the service sits behind the Compose profile `mobile` and keeps its own
+# SQLite store under ADR-013. It lives in this separate file so that the base file needs none
+# of its required bind paths: `compose.platform.yaml` alone renders and starts without them.
+#
+# Use ONLY together with compose.platform.yaml, and only when the owner wants the mobile
+# backend in the platform project:
+#
+#   docker compose --env-file "$env:LOCALAPPDATA\PersonalHealth\platform.env" `
+#     -f compose.platform.yaml -f compose.platform.mobile.yaml --profile mobile up -d --wait mobile-api
+#
+# Passing this file requires PHI_MOBILE_DATA_ROOT and PHI_MOBILE_SECRET_ROOT (both existing,
+# protected folders outside the checkout; Compose does not create them) even without
+# `--profile mobile`, because Compose substitutes variables before it applies profiles.
+#
+# BEFORE the first `up --profile mobile`: the owner's current mobile backend (project
+# personal-health-mobile, compose.mobile-health.yaml) holds 127.0.0.1:8745 and the same data
+# folder. Two processes on one SQLite store and one port must never run at once. Moving it is
+# an owner step of CONT-22; rollback is `... --profile mobile stop mobile-api` followed by the
+# old project's `up -d`. Rehearsals set PHI_MOBILE_HTTP_PORT to a free port (never 8745) and
+# point both roots at throwaway synthetic folders.
+#
+# Residual risk (2.1, RC1): like every container on a non-internal network, mobile-api can
+# reach the dashboard on the host as the owner. It therefore stays off unless the lead
+# accepts that for it or it moves behind a relay as the receiver did.
+#
+# LAN HTTPS (compose.mobile-health.tls.yaml binds PHI_MOBILE_BIND_IP) is NOT part of the
+# platform; a LAN bind needs explicit approval and its own policy rows.
+
+x-logging: &logging
+  driver: local
+  options: { max-size: 10m, max-file: "3" }
+
+services:
+  mobile-api:
+    profiles: [mobile]
+    # Existing image definition (pinned python:3.12-slim digest); unchanged mobile code.
+    image: phi-mobile:${PHI_REV:?Set PHI_REV}
+    build:
+      context: .
+      dockerfile: containers/mobile-health/Dockerfile
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    init: true
+    pids_limit: 128
+    mem_limit: 512m
+    stop_grace_period: 20s
+    logging: *logging
+    restart: unless-stopped
+    # No outbound name resolution: the mobile backend makes no outbound calls.
+    dns: [127.0.0.1]
+    tmpfs:
+      - /tmp:size=16m,mode=1777,noexec,nosuid,nodev
+    environment:
+      PHI_MOBILE_DATA_DIR: /data
+      PHI_MOBILE_SECRET_DIR: /run/mobile-secrets
+    volumes:
+      - type: bind
+        source: ${PHI_MOBILE_DATA_ROOT:?Set PHI_MOBILE_DATA_ROOT (protected folder outside the checkout)}
+        target: /data
+        bind: { create_host_path: false }
+      - type: bind
+        source: ${PHI_MOBILE_SECRET_ROOT:?Set PHI_MOBILE_SECRET_ROOT (protected folder outside the checkout)}
+        target: /run/mobile-secrets
+        read_only: true
+        bind: { create_host_path: false }
+    ports:
+      - target: 8000
+        host_ip: 127.0.0.1
+        published: "${PHI_MOBILE_HTTP_PORT:-8745}"
+        protocol: tcp
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2).close()"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+      start_interval: 2s
+    networks:
+      edge-mobile: {}
+
+networks:
+  # Routed (published port), one member. Inside PHI_NET_PREFIX after the base file's .0-.103.
+  edge-mobile:
+    enable_ipv6: false
+    ipam: { config: [{ subnet: "${PHI_NET_PREFIX:-10.229.31}.104/29" }] }

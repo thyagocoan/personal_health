@@ -1,0 +1,73 @@
+{
+  "fixture": "exam-interval-extraction-golden",
+  "fixture_version": 1,
+  "id": "pt-04",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "pt",
+  "case": "positive",
+  "tags": [
+    "authors_conclusion",
+    "older_adults"
+  ],
+  "description": "Conclusão dos autores: 'a cada 12 meses' em idosos institucionalizados.",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-pt-04",
+    "kind": "article",
+    "language": "por",
+    "title": "Synthetic fixture: Vitamina D em idosos institucionalizados: ensaio clínico randomizado",
+    "journal": "Revista Sintética de Geriatria",
+    "year": 2024,
+    "indexed_study_types": [
+      "journal_article",
+      "randomized_controlled_trial"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Métodos",
+        "text": "Este resumo sintético foi escrito para testes de software. Foram randomizados 410 idosos institucionalizados para exposição solar orientada ou cuidado habitual."
+      },
+      {
+        "section": "Conclusões",
+        "text": "Os autores sugerem dosar a vitamina D a cada 12 meses em idosos institucionalizados."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:vitamin_d",
+        "label": "25-OH vitamin D",
+        "terms": [
+          "vitamin d",
+          "25-hydroxyvitamin d",
+          "25(oh)d",
+          "vitamina d"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "mentions": [
+      {
+        "topic_key": "exam:vitamin_d",
+        "statement_kind": "authors_conclusion",
+        "quote": "Os autores sugerem dosar a vitamina D a cada 12 meses em idosos institucionalizados.",
+        "interval_as_printed": "a cada 12 meses",
+        "every_low": 12,
+        "every_high": null,
+        "unit": "months",
+        "population": "older_adults",
+        "population_span": "idosos institucionalizados"
+      }
+    ],
+    "none_reason": null
+  },
+  "expected_locations": [
+    {
+      "part": "abstract",
+      "part_ordinal": 1,
+      "quote_offset": 0
+    }
+  ]
+}

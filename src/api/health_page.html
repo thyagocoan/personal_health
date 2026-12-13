@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="x-dns-prefetch-control" content="off">
+    <title>Health stats | Personal Health</title>
+    <script src="/theme.js"></script>
+    <link rel="stylesheet" href="/health-ui.css">
+    <link rel="stylesheet" href="/health-page.css">
+    <noscript><style>.hs-section [role="status"] { display: none; }</style></noscript>
+    <script src="/health-page.js" defer></script>
+  </head>
+  <body class="health-page hs-page">
+    <a class="health-skip-link" href="#health-content">Skip to content</a>
+    <div class="health-workspace">
+      <aside class="health-sidebar">
+        <div class="health-sidebar-top">
+          <a class="health-wordmark" href="/">Personal Health</a>
+          <button type="button" class="health-menu-toggle" aria-expanded="false" aria-controls="health-nav-panel" hidden>Menu</button>
+        </div>
+        <div class="health-nav-panel" id="health-nav-panel">
+          <nav class="health-category-links" aria-label="Health sections">
+            <a href="/#overview">Overview</a>
+            <a href="/health" aria-current="page">Health stats</a>
+            <a href="/#cardiovascular">Cardiovascular</a>
+            <a href="/panels">Blood panels</a>
+            <a href="/#training">Training</a>
+            <a href="/#sleep">Sleep</a>
+            <a href="/#body-composition">Body composition</a>
+            <a href="/nutrition">Nutrition</a>
+            <a href="/records">Medical records</a>
+            <a href="/timeline">Timeline</a>
+            <a href="/medicines">Medicines</a>
+            <a href="/research">Research</a>
+            <a href="/askme">Ask me</a>
+            <a href="/#data-sources">Data sources</a>
+            <a href="/profile">Profile</a>
+            <a href="/system">System</a>
+          </nav>
+          <div class="health-theme-switch" role="group" aria-labelledby="health-theme-label" aria-describedby="health-theme-note" hidden>
+            <span class="health-theme-label" id="health-theme-label">Appearance</span>
+            <span class="visually-hidden" id="health-theme-note">Auto follows the Windows light or dark setting.</span>
+            <div class="health-theme-options">
+              <button type="button" class="health-theme-option" data-theme-choice="auto" aria-pressed="false">Auto</button>
+              <button type="button" class="health-theme-option" data-theme-choice="light" aria-pressed="false">Light</button>
+              <button type="button" class="health-theme-option" data-theme-choice="dark" aria-pressed="false">Dark</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+      <main class="health-content" id="health-content" tabindex="-1">
+        <div class="intro">
+          <h1 class="health-page-heading" id="page-title" tabindex="-1">Health stats</h1>
+          <p class="hs-notice" id="page-notice">Counts and history from the records on this PC. Nothing on this page is sent anywhere. Ranges come only from your own reports; above, within or below is placed on this PC against each report's printed range.</p>
+        </div>
+
+        <noscript><p class="health-card">Turn on JavaScript in your browser to see your health stats.</p></noscript>
+
+        <section class="hs-section" id="inventory" aria-labelledby="inventory-title">
+          <h2 id="inventory-title" tabindex="-1">Your data at a glance</h2>
+          <p class="feedback" id="inventory-status" role="status">Loading your data…</p>
+          <p class="feedback error" id="inventory-error" role="alert"></p>
+          <button type="button" id="inventory-retry" hidden>Try again</button>
+          <div class="hs-cards">
+            <div class="hs-card-set" id="inventory-cards"></div>
+            <div class="hs-card-set" id="research-cards"></div>
+          </div>
+          <section class="health-card hs-years" id="years" aria-labelledby="years-title" hidden>
+            <h3 id="years-title">Documents by year</h3>
+            <p class="hint">By the date printed on each document. Documents without one are counted as Date not set; the upload time is never used as the date.</p>
+            <div class="hs-table-wrap">
+              <table class="hs-table hs-stack" id="years-table">
+                <thead><tr id="years-head"></tr></thead>
+                <tbody id="years-rows"></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        <section class="hs-section" id="trends" aria-labelledby="trends-title">
+          <h2 id="trends-title" tabindex="-1">Result trends</h2>
+          <p class="hint">Each test over time, using only the ranges printed on your reports. Each result is placed against the range printed on its own report. Shapes and words show the placement; colour never does.</p>
+          <p class="feedback" id="trends-status" role="status">Loading your results…</p>
+          <p class="feedback error" id="trends-error" role="alert"></p>
+          <button type="button" id="trends-retry" hidden>Try again</button>
+          <div class="hs-filters" id="trend-filters" hidden>
+            <div class="field">
+              <label for="trend-group">Group</label>
+              <select id="trend-group"><option value="">All groups</option></select>
+            </div>
+            <div class="field">
+              <label for="trend-search">Search tests</label>
+              <input id="trend-search" type="search" autocomplete="off" spellcheck="false">
+            </div>
+          </div>
+          <div class="hs-legend" id="trend-legend" hidden></div>
+          <p class="feedback" id="trend-count" role="status"></p>
+          <ul class="hs-tests" id="trend-list"></ul>
+          <p class="health-card hs-empty" id="trends-empty" hidden>No results saved yet. Results appear here once you review a lab report in Medical records.</p>
+        </section>
+
+        <section class="hs-section" id="activity" aria-labelledby="activity-title">
+          <div class="hs-section-head">
+            <h2 id="activity-title" tabindex="-1">Activity</h2>
+            <div class="hs-toggle" role="group" aria-label="Period">
+              <button type="button" class="hs-chip" data-period="week" aria-pressed="true">12 weeks</button>
+              <button type="button" class="hs-chip" data-period="month" aria-pressed="false">12 months</button>
+            </div>
+          </div>
+          <p class="hint">From your Apple Health uploads. Weeks run Monday to Sunday in this browser's time zone. A missing day is never counted as zero.</p>
+          <p class="feedback" id="activity-status" role="status">Loading activity…</p>
+          <p class="feedback error" id="activity-error" role="alert"></p>
+          <button type="button" id="activity-retry" hidden>Try again</button>
+          <div class="field hs-metric-pick" id="activity-pick" hidden>
+            <label for="activity-metric">Show</label>
+            <select id="activity-metric"></select>
+          </div>
+          <div class="hs-activity" id="activity-charts"></div>
+
+          <section class="health-card hs-plan" id="plan" aria-labelledby="plan-title" hidden>
+            <h3 id="plan-title" tabindex="-1">Planned and recorded training, by week</h3>
+            <p class="hint">The weekly training plan saved in your Profile beside the Apple workouts recorded each week, as counts and minutes. Last 12 weeks, newest first. Strava workouts are not counted.</p>
+            <p class="feedback" id="plan-status" role="status"></p>
+            <p class="feedback error" id="plan-error" role="alert"></p>
+            <button type="button" id="plan-retry" hidden>Try again</button>
+            <ul class="hs-plan-weeks" id="plan-weeks"></ul>
+            <p class="hint" id="plan-empty" hidden>No weeks to show.</p>
+          </section>
+
+          <section class="health-card hs-zones" id="zones" aria-labelledby="zones-title">
+            <h3 id="zones-title" tabindex="-1">Heart-rate zone time, last 12 weeks</h3>
+            <p class="feedback" id="zones-status" role="status"></p>
+            <p class="feedback error" id="zones-error" role="alert"></p>
+            <button type="button" id="zones-retry" hidden>Try again</button>
+            <div id="zones-body"></div>
+          </section>
+        </section>
+
+        <section class="hs-section" id="ai" aria-labelledby="ai-title">
+          <h2 id="ai-title" tabindex="-1">AI and data sent from this PC</h2>
+          <p class="hint">What this dashboard sent to AI models, and what it cost, from the records kept on this PC. No question text is kept, so none is shown.</p>
+
+          <section class="health-card hs-usage" id="usage" aria-labelledby="usage-title">
+            <h3 id="usage-title" tabindex="-1">Research AI</h3>
+            <p class="feedback" id="usage-status" role="status"></p>
+            <p class="feedback error" id="usage-error" role="alert"></p>
+            <button type="button" id="usage-retry" hidden>Try again</button>
+            <div id="usage-body"></div>
+          </section>
+
+          <section class="health-card hs-sends" id="sends" aria-labelledby="sends-title">
+            <h3 id="sends-title" tabindex="-1">Lab cross-check sends</h3>
+            <p class="hint">Report pages sent to an AI model for a second reading. The cost of these sends is not recorded.</p>
+            <p class="feedback" id="sends-status" role="status"></p>
+            <p class="feedback error" id="sends-error" role="alert"></p>
+            <button type="button" id="sends-retry" hidden>Try again</button>
+            <div id="sends-body"></div>
+          </section>
+
+          <section class="health-card hs-sends" id="askme-sends" aria-labelledby="askme-sends-title" hidden>
+            <h3 id="askme-sends-title" tabindex="-1">Ask me sends</h3>
+            <p class="hint">Ask me questions asked with Use my health data on, newest first: when, which kinds of records and how many, and how each send ended. Questions asked with it off are not listed here; their text is still sent to OpenRouter. Questions and values are not shown here.</p>
+            <div id="askme-sends-body"></div>
+            <p class="feedback" id="askme-sends-status" role="status"></p>
+          </section>
+
+          <p class="hint hs-not-logged" id="not-logged">Map images for workout routes are fetched by your browser from OpenStreetMap and are not recorded here.</p>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

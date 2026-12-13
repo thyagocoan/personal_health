@@ -1,0 +1,59 @@
+{
+  "fixture": "exam-interval-extraction-trap",
+  "fixture_version": 1,
+  "id": "observed-audit-frequency",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "en",
+  "description": "Trap: how often tests were done in an audit, not a repeat-testing statement.",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-observed-audit-frequency",
+    "kind": "article",
+    "language": "eng",
+    "title": "Synthetic fixture: laboratory monitoring statements for software tests",
+    "journal": "Synthetic Journal of Test Fixtures",
+    "year": 2026,
+    "indexed_study_types": [
+      "journal_article",
+      "systematic_review"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Recommendations",
+        "text": "This synthetic abstract was written for software testing. In the audited practices, most patients were tested for ferritin twice a year."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:ferritin",
+        "label": "Ferritin",
+        "terms": [
+          "ferritin",
+          "ferritina"
+        ]
+      }
+    ]
+  },
+  "model_output": {
+    "mentions": [
+      {
+        "topic_key": "exam:ferritin",
+        "statement_kind": "review_finding",
+        "quote": "In the audited practices, most patients were tested for ferritin twice a year.",
+        "interval_as_printed": "twice a year",
+        "every_low": 6,
+        "every_high": null,
+        "unit": "months",
+        "population": "not_stated",
+        "population_span": null
+      }
+    ],
+    "none_reason": null
+  },
+  "expected_state": "rejected",
+  "expected_codes": [
+    "observed-practice"
+  ]
+}

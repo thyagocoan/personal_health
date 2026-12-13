@@ -1,0 +1,35 @@
+{
+ "id": "lab_ocr_header16",
+ "description": "Scanned two-page lab report (no text layer) read by OCR; the 16-line header carries different OCR misreadings on each page, so page 2's header goes only by fuzzy repeated-line equality.",
+ "media_type": "application/pdf",
+ "category": "lab",
+ "date": "2026-06-05",
+ "service": "ocr",
+ "pages": [
+  "LAB0RATÓRIO SINTÉTICO B0A VISTA\nRua dos Ipês Sintéticos, 88 - Sala 4\nCidade Exemplo - SP  CEP 04567-890\nFone (11) 5555-0142\nPaciente: QUENILDO VARGASTROM PAIXEIRO\nDN: 07/04/1983  Sexo: M\nProntuário: PRT-4471932\nAtendimento: 5521890\nSolicitante: Dra. Ofélia Rimbauld CRM 991122\nConvênio: PLANO SINTÉTICO PRATA\nColeta: 05/06/2026  Liberação: 06/06/2026\nMaterial: soro\nPaciente (2a via): QUENILDO VARGASTROM PAIXEIRO\nDN 07/04/1983\n\nEXAME  RESULTADO  UNIDADE  REFERÊNCIA\nFERRITINA  41  ng/mL  30 a 400\nVITAMINA D (25-OH)  28,4  ng/mL  20 a 60\nTSH  2,1  µUI/mL  0,4 a 4,5\n\nObservação: exame realizado em equipamento sintético calibrado.\nPagina 1 de 2\nAssinado por Dr. Xavier Plumbeo CRM 55443",
+  "LABORATÓRIO SINTÉTICO BOA VISTA\nRua dos Ipes Sintéticos, 88 - Sala 4\nCidade Exemplo - SP  CEP 04567-B90\nFone (11) 5555-0l42\nPacienle: QUENILD0 VARGASTROM PAIXEIRO\nDN: O7/04/1983  Sexo: M\nProntuario: PRT-447I932\nAtendimento: 552189O\nSolicitante: Dra. Ofelia Rimbauld CRM 991l22\nConvenio: PLANO SINTETICO PRATA\nColeta: 05/06/2026  Liberacao: 06/06/2026\nMaterial: soro\nPaciente (2a via): QUENlLDO VARGASTROM PAIXEIRO\nDN 07/O4/1983\n\nEXAME  RESULTADO  UNIDADE  REFERENCIA\nVITAMINA B12  388  pg/mL  197 a 771\nFOLATO  9,8  ng/mL  3,0 a 17,0\n\nObservação: valores sujeitos a variação analítica.\nPagina 2 de 2\nAssinado por Dr. Xavier Plumbeo CRM 55443"
+ ],
+ "expect_kept": [
+  "VITAMINA D (25-OH)",
+  "Observação: exame realizado em equipamento sintético calibrado.",
+  "VITAMINA B12",
+  "Observação: valores sujeitos a variação analítica."
+ ],
+ "expect_dropped": [
+  "Pacienle",
+  "Pagina 2 de 2",
+  "Material: soro",
+  "EXAME  RESULTADO"
+ ],
+ "canary": {
+  "name": "QUENILDO VARGASTROM PAIXEIRO",
+  "name_tokens": [
+   "quenildo",
+   "vargastrom",
+   "paixeiro"
+  ],
+  "date_of_birth": "07/04/1983",
+  "record": "PRT-4471932"
+ },
+ "synthetic": true
+}

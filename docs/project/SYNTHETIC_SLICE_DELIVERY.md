@@ -28,4 +28,4 @@
 - QA reran unit and static checks. Browser smoke checked cancellation of the delete confirmation dialog. The HTTP suite performed deletion. The suite checks both serialized replay/delete outcomes and runs a concurrent attempt whose scheduler may choose either order.
 - The hosted workflow is configured but has not run because this is a local repository without a remote. Real records, hardware, clinical validation and external connectors were outside the increment. Joint rollback of the canonical ledger and its independent head remains a residual risk before any real-data approval.
 
-**G1** Owner approved the synthetic LLD and new local repository. **G2** Local acceptance evidence passed on the tested implementation. **G3** No merge, publication or deployment approved. See the [setup](../../README.md) and [recovery runbook](../security/RECOVERY.md).
+**G1** Owner approved the synthetic LLD and new local repository. **G2** Local acceptance evidence passed on the tested implementation. **G3** No merge, publication or deployment approved. See the [setup](../USER_GUIDE.md#run-locally-on-windows) and [recovery runbook](../security/RECOVERY.md).

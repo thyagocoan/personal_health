@@ -79,16 +79,13 @@ export default function LabsPanel({ token, request }) {
     }, "Loading verified trends…"))
   }
 
-  const inputStyle = { display: "block", width: "100%", minHeight: "13rem", font: "inherit" }
-  const checkboxStyle = { display: "inline-block", width: "auto", minHeight: "auto", marginRight: ".45rem" }
-
   return (
     <div className="workspace">
       <section className="panel access-panel" aria-labelledby="lab-preview-title">
         <h2 id="lab-preview-title">Synthetic lab report</h2>
         <form onSubmit={preview}>
           <label htmlFor="lab-report-input">Synthetic report JSON</label>
-          <textarea id="lab-report-input" style={inputStyle} value={reportText}
+          <textarea id="lab-report-input" value={reportText}
             onChange={(event) => setReportText(event.target.value)} spellCheck="false" required />
           <button type="submit" className="primary" disabled={Boolean(pending)}>Preview report</button>
           <button type="button" disabled={Boolean(pending)} onClick={() => setReportText(jsonText(amendment))}>Load amendment fixture</button>
@@ -110,7 +107,7 @@ export default function LabsPanel({ token, request }) {
                     <p><time dateTime={row.reported_timestamp}>{row.reported_timestamp}</time></p>
                     {row.flag && <p>Source flag: {row.flag}</p>}
                     <label>
-                      <input type="checkbox" style={checkboxStyle} checked={confirmed.includes(row.review_id)}
+                      <input type="checkbox" checked={confirmed.includes(row.review_id)}
                         disabled={Boolean(pending)} onChange={(event) => review(row.review_id, event.target.checked)} />
                       Verified {row.code} from {report.report_id}
                     </label>

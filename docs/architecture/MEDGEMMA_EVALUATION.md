@@ -27,3 +27,6 @@ Live inference remains pending gated checkpoint access and a configured local
 runtime. No model latency, memory use or live accuracy has been measured. The
 evaluator and fallback operate independently of the application and use the
 synthetic benchmark only.
+
+The [host and checkpoint preflight](MEDGEMMA_RUN_READINESS.md) records model
+access, tested fallback results, and the procedure for a pinned local run.

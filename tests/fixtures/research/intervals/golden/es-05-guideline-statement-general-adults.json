@@ -1,0 +1,70 @@
+{
+  "fixture": "exam-interval-extraction-golden",
+  "fixture_version": 1,
+  "id": "es-05",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "es",
+  "case": "positive",
+  "tags": [
+    "guideline_statement",
+    "general_adults",
+    "years_unit"
+  ],
+  "description": "Guía: 'cada 2 años' para colesterol LDL en adultos sin enfermedad cardiovascular.",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-es-05",
+    "kind": "article",
+    "language": "spa",
+    "title": "Synthetic fixture: Guía sintética sobre el control de lípidos en prevención primaria",
+    "journal": "Revista Sintética de Prevención Cardiovascular",
+    "year": 2025,
+    "indexed_study_types": [
+      "journal_article",
+      "practice_guideline"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Recomendaciones",
+        "text": "Este texto sintético se redactó para pruebas de software. En adultos sin enfermedad cardiovascular, se sugiere repetir el colesterol LDL cada 2 años si el valor previo fue cercano al objetivo."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:ldl",
+        "label": "LDL cholesterol",
+        "terms": [
+          "ldl cholesterol",
+          "ldl-c",
+          "low-density lipoprotein cholesterol",
+          "colesterol ldl"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "mentions": [
+      {
+        "topic_key": "exam:ldl",
+        "statement_kind": "guideline_or_consensus",
+        "quote": "En adultos sin enfermedad cardiovascular, se sugiere repetir el colesterol LDL cada 2 años si el valor previo fue cercano al objetivo.",
+        "interval_as_printed": "cada 2 años",
+        "every_low": 2,
+        "every_high": null,
+        "unit": "years",
+        "population": "general_adults",
+        "population_span": "adultos sin enfermedad cardiovascular"
+      }
+    ],
+    "none_reason": null
+  },
+  "expected_locations": [
+    {
+      "part": "abstract",
+      "part_ordinal": 0,
+      "quote_offset": 58
+    }
+  ]
+}

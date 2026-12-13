@@ -1,0 +1,779 @@
+# Container platform of the local Personal Health system (CONT-14).
+# Design: docs/architecture/CONTAINER_PLATFORM.md sections 2 (topology), 3 (trust and egress),
+# 5.1 (init), 8.1 (ocr) and 10.1 (commands); OCR_AGREEMENT.md 10.2 (ocr-render, C1 and C2);
+# ASK_ME.md C6 (askme-ledger). Decision record: docs/adr/021-container-platform.md.
+#
+# THIS PROJECT HOLDS REAL HEALTH DATA. `name: personal-health-local` adopts the existing
+# PostgreSQL and Qdrant volumes (personal-health-local_pgdata, _qdrant, _qdrant-snapshots).
+# Rehearsals and tests use compose.platform.test.yaml, which renames the project, plus their
+# own -p, --env-file and PHI_NET_PREFIX. Never run `down -v` on this project.
+#
+# Commands (PowerShell, from the checkout root; section 10.1):
+#   $env:PHI_REV = git rev-parse --short=12 HEAD
+#   $env:APT_REFRESH = "$env:PHI_REV-$(Get-Date -Format yyyyMMdd)"
+#   $env:PHI_CHECKOUT = (Get-Location).Path
+#   docker compose --env-file "$env:LOCALAPPDATA\PersonalHealth\platform.env" `
+#     -f compose.platform.yaml up -d --build --wait          # first start or update
+#   ... up -d --wait                                         # start (images already built)
+#   ... stop                                                 # stop everything
+#
+# Variables: PHI_REV and PHI_CHECKOUT on the command line; everything else from platform.env
+# (template: containers/platform/platform.env.example). Nothing here is secret: generated
+# secrets live in the secrets-* volumes, owner keys in keys-* (written from /system).
+#
+# Start-up order (`up`; Docker Desktop's own restart at sign-in ignores depends_on, which is
+# fine because secrets and schema exist by then):
+#   1. init-secrets  `init --secrets-only`: secrets, TLS and configuration into the volumes.
+#                    No network. Exit 0 or the stack stops here (3 refused, 1 internal).
+#   2. postgres, qdrant, pg-drill   start once init-secrets succeeded (they read its files).
+#   3. init          once postgres and qdrant are healthy: databases, roles, pre-update
+#                    backup, migrations, Qdrant checks, job catalogue. Exits 4 when they do not
+#                    answer within 5 minutes; nothing below starts on a failure.
+#   4. health-worker once init succeeded. Seeds secrets-receiver and secrets-dashboard from
+#                    secrets-core and reports healthy only after that (heartbeat file).
+#   5. dashboard, receiver   once health-worker is healthy. research-worker, egress-proxy,
+#                    ocr, ocr-render and receiver-relay need no data and start alongside.
+# When a dependency is not ready later (restart, outage): the dashboard answers 503
+# `starting` and the receiver spools uploads until PostgreSQL answers (LOCAL_STORAGE 1.4);
+# workers keep their loop and runs exit 4 (`unavailable`, retried); a proxy outage makes AI
+# and research calls fail to connect (nothing is sent another way); ocr down gives
+# `ocr_unavailable` and the upload is still saved; the relay closes connections it cannot
+# forward and the iPad re-sends.
+#
+# Control from the web: there is no Docker socket anywhere (2.6 policy test). /system writes
+# command rows into phi_ops; workers and services claim them; a "restart" is the service
+# exiting 0 so `restart: unless-stopped` brings it back. A stopped container, an image
+# rebuild and this file's changes need the commands above.
+name: personal-health-local
+
+x-logging: &logging
+  driver: local
+  options: { max-size: 10m, max-file: "3" }
+
+# Baseline of 2.6 for every service. Services override pids_limit, mem_limit, tmpfs, dns and
+# stop_grace_period where the design says so.
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  init: true
+  pids_limit: 256
+  stop_grace_period: 20s
+  logging: *logging
+  restart: unless-stopped
+  dns: [127.0.0.1]
+
+x-phi-build: &phi-build
+  context: .
+  dockerfile: containers/platform/Dockerfile
+  args:
+    REVISION: ${PHI_REV:?Set PHI_REV, e.g. $env:PHI_REV = git rev-parse --short=12 HEAD}
+    APT_REFRESH: ${APT_REFRESH:-}
+    SOURCE_TREE_SHA256: ${PHI_SOURCE_TREE_SHA256:-}
+
+# Environment shared by every phi-core and phi-web service.
+x-phi-env: &phi-env
+  PHI_RUNTIME: container
+  PHI_REV: ${PHI_REV:?Set PHI_REV}
+  PHI_DATA_CLASS: ${PHI_DATA_CLASS:?Set PHI_DATA_CLASS (real or test) in platform.env}
+  PHI_PLATFORM_SELFTEST: "0"
+
+# init (both stages): host path strings for the M3 checks (2.4), never mounted as such.
+x-init-env: &init-env
+  <<: *phi-env
+  PHI_RECEIVER_IP: ${PHI_RECEIVER_IP:?Set PHI_RECEIVER_IP in platform.env}
+  PHI_BACKUP_ROOT: ${PHI_BACKUP_ROOT:?Set PHI_BACKUP_ROOT in platform.env}
+  PHI_BACKUP_COPY_ROOT: ${PHI_BACKUP_COPY_ROOT:-}
+  PHI_CHECKOUT: ${PHI_CHECKOUT:?Set PHI_CHECKOUT, e.g. $env:PHI_CHECKOUT = (Get-Location).Path}
+  PHI_USERPROFILE: ${PHI_USERPROFILE:-${USERPROFILE:-}}
+  PHI_ASKME_LEDGER_DIR: /var/lib/phi/askme-ledger
+  PHI_IMPORT_LEGACY: "0"
+
+# init's mounts (CONT-06, L-9). Never: keyin, handoff, secrets-receiver, secrets-dashboard,
+# keys-*, research-home (its group 10004 would read keyin).
+x-init-volumes: &init-volumes
+  - { type: volume, source: secrets-postgres, target: /run/phi/secrets/postgres }
+  - { type: volume, source: secrets-qdrant, target: /run/phi/secrets/qdrant }
+  - { type: volume, source: secrets-research, target: /run/phi/secrets/research }
+  - { type: volume, source: secrets-health, target: /run/phi/secrets/health }
+  - { type: volume, source: secrets-drill, target: /run/phi/secrets/drill }
+  - { type: volume, source: secrets-dashboard-gen, target: /run/phi/secrets/dashboard-gen }
+  - { type: volume, source: secrets-receiver-gen, target: /run/phi/secrets/receiver-gen }
+  - { type: volume, source: secrets-core, target: /run/phi/secrets/core }
+  - { type: volume, source: config-system, target: /var/lib/phi/config-system }
+  - { type: volume, source: config-ui, target: /var/lib/phi/config-ui }
+  - { type: volume, source: recovery, target: /var/lib/phi/recovery, read_only: true }
+  - { type: volume, source: askme-ledger, target: /var/lib/phi/askme-ledger, read_only: true }
+  - type: bind
+    source: ${PHI_BACKUP_ROOT:?Set PHI_BACKUP_ROOT in platform.env}
+    target: /var/lib/phi/backups
+    bind: { create_host_path: true }
+
+x-postgres-command: &postgres-command
+  - postgres
+  - -c
+  - shared_buffers=256MB
+  - -c
+  - max_connections=40
+  # Lock-table headroom (256 x 40 slots). CONT-17 found that the Apple import's single
+  # transaction ran out of shared memory (53200) at the default 64; the import code is the
+  # real fix, this only adds margin.
+  - -c
+  - max_locks_per_transaction=256
+  - -c
+  - max_wal_size=512MB
+  - -c
+  - password_encryption=scram-sha-256
+  - -c
+  - log_statement=none
+  - -c
+  - log_min_duration_statement=-1
+  - -c
+  - log_parameter_max_length=0
+  - -c
+  - log_parameter_max_length_on_error=0
+  # M1 (LOCAL_STORAGE): no DETAIL/CONTEXT with row values and no statement text after an error.
+  - -c
+  - log_error_verbosity=terse
+  - -c
+  - log_min_error_statement=panic
+
+x-postgres-health: &postgres-health
+  # -h 127.0.0.1: the first-run temporary server listens on the socket only, so this passes
+  # only once the real server is up.
+  test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-p", "5432"]
+  interval: 10s
+  timeout: 5s
+  retries: 6
+  start_period: 120s
+  start_interval: 2s
+
+services:
+  # ------------------------------------------------------------------------------- set-up
+  init-secrets:
+    <<: *hardening
+    image: phi-core:${PHI_REV:?Set PHI_REV}
+    build: { <<: *phi-build, target: phi-core }
+    user: "10005:10005"
+    group_add: ["10004"]
+    command: ["python", "-m", "api.platform.init", "--secrets-only"]
+    restart: "no"
+    network_mode: none
+    dns: []
+    mem_limit: 512m
+    tmpfs:
+      - /tmp:size=64m,mode=1777,noexec,nosuid,nodev
+      - /run/phi:size=1m,mode=0755,noexec,nosuid,nodev
+    environment: *init-env
+    volumes: *init-volumes
+
+  init:
+    <<: *hardening
+    image: phi-core:${PHI_REV:?Set PHI_REV}
+    pull_policy: never
+    user: "10005:10005"
+    group_add: ["10004"]
+    command: ["python", "-m", "api.platform.init"]
+    restart: "no"
+    mem_limit: 1g
+    tmpfs:
+      - /tmp:size=256m,mode=1777,noexec,nosuid,nodev
+      - /run/phi:size=1m,mode=0755,noexec,nosuid,nodev
+    environment: *init-env
+    volumes: *init-volumes
+    networks: [db, vector]
+    depends_on:
+      init-secrets: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
+      qdrant: { condition: service_healthy }
+
+  # ------------------------------------------------------------------------------- stores
+  postgres:
+    <<: *hardening
+    # PostgreSQL 17.12. The same digest as pg-drill and the Dockerfile's POSTGRES_IMAGE (D2).
+    image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+    user: "70:70"
+    command: *postgres-command
+    stop_grace_period: 60s
+    # 2 GB (was 1536m): CONT-17 measured a 1.32 GB peak while importing 2 million samples.
+    mem_limit: 2g
+    shm_size: 256m
+    environment:
+      # No POSTGRES_DB: init creates phi_local owned by phi_migrator (its owner check).
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/phi/secrets/postgres/postgres-admin-password
+      POSTGRES_INITDB_ARGS: --data-checksums --auth-host=scram-sha-256
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+    tmpfs:
+      - /var/run/postgresql:size=1m,uid=70,gid=70,mode=0775,noexec,nosuid,nodev
+      - /tmp:size=64m,mode=1777,noexec,nosuid,nodev
+    volumes:
+      - { type: volume, source: pgdata, target: /var/lib/postgresql/data }
+      - type: volume
+        source: secrets-postgres
+        target: /run/phi/secrets/postgres
+        read_only: true
+    healthcheck: *postgres-health
+    networks: [db]
+    depends_on:
+      init-secrets: { condition: service_completed_successfully }
+
+  qdrant:
+    <<: *hardening
+    # The -unprivileged v1.20.3 build (uid 1000; RT13 needs at least 1.20.3). Same pin as
+    # compose.local-health.yaml and the Dockerfile's QDRANT_IMAGE.
+    image: qdrant/qdrant:v1.20.3-unprivileged@sha256:0a1e0b01002a7d5d4f5f4d8a6e04ab2df7ae42f796ff1483e2dfc4b8c2aa0dc3
+    user: "1000:1000"
+    # Reads the two keys from secrets-qdrant into this process's environment only (not the
+    # container config, not docker inspect), then the image's own entrypoint.
+    entrypoint:
+      - /bin/sh
+      - -euc
+      - |
+        QDRANT__SERVICE__API_KEY="$$(cat /run/phi/secrets/qdrant/qdrant-api-key)"
+        QDRANT__SERVICE__READ_ONLY_API_KEY="$$(cat /run/phi/secrets/qdrant/qdrant-read-key)"
+        if [ -z "$$QDRANT__SERVICE__API_KEY" ] || [ -z "$$QDRANT__SERVICE__READ_ONLY_API_KEY" ]; then
+          echo "qdrant: key files empty" >&2; exit 1
+        fi
+        export QDRANT__SERVICE__API_KEY QDRANT__SERVICE__READ_ONLY_API_KEY
+        cd /qdrant
+        exec ./entrypoint.sh
+    mem_limit: 1g
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
+      QDRANT__SERVICE__ENABLE_STATIC_CONTENT: "false"
+      QDRANT__SERVICE__ENABLE_CORS: "false"
+      QDRANT__SERVICE__HOST: 0.0.0.0
+      QDRANT_INIT_FILE_PATH: /tmp/.qdrant-initialized
+    tmpfs:
+      - /tmp:size=64m,mode=1777,noexec,nosuid,nodev
+    volumes:
+      - { type: volume, source: qdrant, target: /qdrant/storage }
+      - { type: volume, source: qdrant-snapshots, target: /qdrant/snapshots }
+      - type: volume
+        source: secrets-qdrant
+        target: /run/phi/secrets/qdrant
+        read_only: true
+    healthcheck:
+      # /readyz needs no key. The image has bash but neither curl nor wget.
+      test:
+        - CMD
+        - bash
+        - -c
+        - exec 3<>/dev/tcp/127.0.0.1/6333 && printf 'GET /readyz HTTP/1.0\r\n\r\n' >&3 && head -n 1 <&3 | grep -q ' 200 '
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 120s
+      start_interval: 2s
+    networks: [vector]
+    depends_on:
+      init-secrets: { condition: service_completed_successfully }
+
+  pg-drill:
+    <<: *hardening
+    # Second server for the restore drill (7.2); emptied after every drill.
+    image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+    user: "70:70"
+    command: *postgres-command
+    stop_grace_period: 60s
+    mem_limit: 1g
+    shm_size: 128m
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/phi/secrets/drill/drill-admin-password
+      POSTGRES_INITDB_ARGS: --data-checksums --auth-host=scram-sha-256
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+    tmpfs:
+      - /var/run/postgresql:size=1m,uid=70,gid=70,mode=0775,noexec,nosuid,nodev
+      - /tmp:size=64m,mode=1777,noexec,nosuid,nodev
+    volumes:
+      - { type: volume, source: drill-data, target: /var/lib/postgresql/data }
+      - type: volume
+        source: secrets-drill
+        target: /run/phi/secrets/drill
+        read_only: true
+    healthcheck: *postgres-health
+    networks: [drill]
+    depends_on:
+      init-secrets: { condition: service_completed_successfully }
+
+  # ------------------------------------------------------------------------------- edge
+  egress-proxy:
+    <<: *hardening
+    # The only way out (3.4). Real DNS (it resolves allow-listed names itself), so no dns line.
+    dns: []
+    image: phi-core:${PHI_REV:?Set PHI_REV}
+    pull_policy: never
+    user: "10006:10006"
+    command: ["python", "-m", "api.platform.egress_proxy"]
+    mem_limit: 128m
+    tmpfs:
+      - /tmp:size=8m,mode=1777,noexec,nosuid,nodev
+    environment:
+      <<: *phi-env
+      PHI_EGRESS_RESEARCH_ADDRESS: ${PHI_NET_PREFIX:-10.229.31}.26
+      PHI_EGRESS_RESEARCH_PORT: "3128"
+      PHI_EGRESS_DASHBOARD_ADDRESS: ${PHI_NET_PREFIX:-10.229.31}.34
+      PHI_EGRESS_DASHBOARD_PORT: "3129"
+      PHI_DOCKER_SUBNET: ${PHI_DOCKER_SUBNET:-}
+    healthcheck:
+      test: ["CMD", "python", "-m", "api.platform.egress_proxy", "--check"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+    networks:
+      egress-out: {}
+      proxy-research: { ipv4_address: "${PHI_NET_PREFIX:-10.229.31}.26" }
+      proxy-dashboard: { ipv4_address: "${PHI_NET_PREFIX:-10.229.31}.34" }
+
+  receiver-relay:
+    <<: *hardening
+    # TLS pass-through (3.2, CONT-27). Binds only its edge-receiver address.
+    image: phi-core:${PHI_REV:?Set PHI_REV}
+    pull_policy: never
+    user: "10008:10008"
+    command: ["python", "-m", "api.platform.tcp_relay"]
+    mem_limit: 64m
+    tmpfs:
+      - /tmp:size=4m,mode=1777,noexec,nosuid,nodev
+    environment:
+      <<: *phi-env
+      PHI_RELAY_LISTEN: ${PHI_NET_PREFIX:-10.229.31}.10
+      PHI_RELAY_PORT: "8743"
+      PHI_RELAY_TARGET_HOST: receiver
+      PHI_RELAY_TARGET_PORT: "8743"
+    ports:
+      - target: 8743
+        host_ip: ${PHI_RECEIVER_IP:?Set PHI_RECEIVER_IP in platform.env}
+        published: "${PHI_RECEIVER_PORT:-8743}"
+        protocol: tcp
+    healthcheck:
+      test: ["CMD", "python", "-m", "api.platform.tcp_relay", "--check"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+    networks:
+      edge-receiver: { ipv4_address: "${PHI_NET_PREFIX:-10.229.31}.10" }
+      relay-net: { ipv4_address: "${PHI_NET_PREFIX:-10.229.31}.18" }
+    depends_on:
+      receiver: { condition: service_started }
+
+  # ------------------------------------------------------------------------------- apps
+  dashboard:
+    <<: *hardening
+    # One uvicorn process, no --workers, one replica (L3; api.platform.serve).
+    image: phi-web:${PHI_REV:?Set PHI_REV}
+    build: { <<: *phi-build, target: phi-web }
+    user: "10001:10001"
+    command: ["python", "-m", "api.platform.serve", "dashboard"]
+    mem_limit: 4g
+    tmpfs:
+      - /tmp:size=256m,mode=1777,noexec,nosuid,nodev
+      - /run/phi:size=16m,uid=10001,gid=10001,mode=0700,noexec,nosuid,nodev
+    environment:
+      <<: *phi-env
+      PHI_TZ: ${PHI_TZ:?Set PHI_TZ (IANA zone) in platform.env}
+      PHI_SERVE_ADDRESS: ${PHI_NET_PREFIX:-10.229.31}.2
+      PHI_EDGE_DASHBOARD_SUBNET: ${PHI_NET_PREFIX:-10.229.31}.0/29
+      PHI_PUBLIC_PORT: "${PHI_PUBLIC_PORT:-3110}"
+      PHI_TRUSTED_PEERS: ${PHI_TRUSTED_PEERS:-}
+      HTTPS_PROXY: http://egress-proxy:3129
+      NO_PROXY: postgres,qdrant,ocr,ocr-render,127.0.0.1
+      PHI_ASKME_LEDGER_DIR: /var/lib/phi/askme-ledger
+      PHI_OCR_URL: http://ocr:8080
+      PHI_OCR_RENDER_URL: http://ocr-render:8080
+      # The agreement-mode switch (OCR_AGREEMENT 3.1, 12; OCR-AGREE-11): PHI_OCR_ENGINE from
+      # platform.env, default none (L7). `tesseract` takes effect only because the render URL
+      # above names the single-use ocr-render (C1); keep both URLs fixed here, never in the env
+      # file. Changing the value needs `up -d --no-deps dashboard`, not a /system restart.
+      PHI_OCR_ENGINE: ${PHI_OCR_ENGINE:-none}
+    ports:
+      - target: 3110
+        host_ip: 127.0.0.1
+        published: "${PHI_PUBLIC_PORT:-3110}"
+        protocol: tcp
+    volumes:
+      - { type: volume, source: config-system, target: /var/lib/phi/config-system, read_only: true }
+      - { type: volume, source: config-ui, target: /var/lib/phi/config-ui }
+      - { type: volume, source: askme-ledger, target: /var/lib/phi/askme-ledger }
+      - type: volume
+        source: research-home
+        target: /var/lib/phi/research-home
+        read_only: true
+      - type: volume
+        source: secrets-dashboard
+        target: /run/phi/secrets/dashboard
+        read_only: true
+      - type: volume
+        source: secrets-dashboard-gen
+        target: /run/phi/secrets/dashboard-gen
+        read_only: true
+      - { type: volume, source: keys-dashboard, target: /run/phi/keys/keys-dashboard }
+      - { type: volume, source: keys-research-job, target: /run/phi/keys/keys-research-job }
+      # One-shot channels (2.5): writer keyin, reader handoff (group read only).
+      - { type: volume, source: keyin, target: /run/phi/keyin, volume: { nocopy: true } }
+      - type: volume
+        source: handoff
+        target: /run/phi/handoff
+        read_only: true
+        volume: { nocopy: true }
+    healthcheck:
+      test: ["CMD", "python", "-m", "api.platform.serve", "dashboard", "--check"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+      start_interval: 2s
+    networks:
+      edge-dashboard: { ipv4_address: "${PHI_NET_PREFIX:-10.229.31}.2" }
+      db: {}
+      vector: {}
+      proxy-dashboard: {}
+      ocr-net: {}
+      ocr-render-net: {}
+    depends_on:
+      init: { condition: service_completed_successfully }
+      health-worker: { condition: service_healthy }
+      egress-proxy: { condition: service_started }
+      ocr: { condition: service_started }
+      ocr-render: { condition: service_started }
+
+  ocr:
+    <<: *hardening
+    # Secret-less PDF tools (8.1). Binds only its ocr-net address; peer must be the dashboard.
+    # --limit-max-requests bounds how long a parser compromise persists (RC19, C2): the
+    # process exits after N requests (health checks count too) and Docker starts a fresh
+    # container with a new tmpfs. With N=50 and a 300 s health-check interval an idle process
+    # recycles about every 4 hours (50 x 300 s); real requests shorten that.
+    # PHI_OCR_MAX_REQUESTS may only lower N: 1 to 50 (RC19). Compose cannot range-check a
+    # value, so the effective-config policy test enforces it; uvicorn itself accepts any int.
+    image: phi-ocr:${PHI_REV:?Set PHI_REV}
+    build: { <<: *phi-build, target: phi-ocr }
+    user: "10007:10007"
+    command:
+      - uvicorn
+      - --factory
+      - api.ocr_service:create_app
+      - --host
+      - ${PHI_NET_PREFIX:-10.229.31}.42
+      - --port
+      - "8080"
+      - --no-access-log
+      - --no-server-header
+      - --no-proxy-headers
+      - --limit-max-requests
+      - "${PHI_OCR_MAX_REQUESTS:-50}"
+    pids_limit: 128
+    mem_limit: 768m
+    cpus: 1.0
+    tmpfs:
+      - /run/phi/transient:size=256m,uid=10007,gid=10007,mode=0700,noexec,nosuid,nodev
+      - /tmp:size=16m,mode=1777,noexec,nosuid,nodev
+    environment:
+      PHI_OCR_ROLE: ocr
+      PHI_OCR_BIND_HOST: ${PHI_NET_PREFIX:-10.229.31}.42
+      PHI_OCR_NET: ${PHI_NET_PREFIX:-10.229.31}.40/29
+      PHI_OCR_PORT: "8080"
+      PHI_OCR_ALLOWED_PEER: dashboard
+      PHI_OCR_TMPDIR: /run/phi/transient
+      PHI_OCR_CHILD_AS_MIB: "${PHI_OCR_CHILD_AS_MIB:-320}"
+    healthcheck:
+      test: ["CMD", "python", "-m", "api.ocr_service", "--healthcheck"]
+      interval: 300s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 5s
+    networks:
+      ocr-net: { ipv4_address: "${PHI_NET_PREFIX:-10.229.31}.42" }
+
+  ocr-render:
+    <<: *hardening
+    # Single-use page renderer for the AI cross-check (OCR_AGREEMENT C1): one request per
+    # process, then a fresh container and tmpfs. The health check reads /proc/net/tcp for the
+    # listening socket instead of sending a request, which would use up the one request.
+    # C1 limits enforced in the service, not here (OCR-AGREE-07): uvicorn checks
+    # --limit-max-requests only about every 0.1 s, so the render role itself refuses any
+    # second request, and the process stays up at least 10 s before it exits so Docker's
+    # restart backoff (doubling for containers that ran under 10 s) does not grow.
+    # Keep the client's readiness wait as it is.
+    image: phi-ocr:${PHI_REV:?Set PHI_REV}
+    pull_policy: never
+    user: "10007:10007"
+    command:
+      - uvicorn
+      - --factory
+      - api.ocr_service:create_app
+      - --host
+      - ${PHI_NET_PREFIX:-10.229.31}.50
+      - --port
+      - "8080"
+      - --no-access-log
+      - --no-server-header
+      - --no-proxy-headers
+      - --limit-max-requests
+      - "1"
+    pids_limit: 128
+    mem_limit: 256m
+    cpus: 1.0
+    tmpfs:
+      - /run/phi/transient:size=256m,uid=10007,gid=10007,mode=0700,noexec,nosuid,nodev
+      - /tmp:size=16m,mode=1777,noexec,nosuid,nodev
+    environment:
+      PHI_OCR_ROLE: render
+      PHI_OCR_BIND_HOST: ${PHI_NET_PREFIX:-10.229.31}.50
+      PHI_OCR_NET: ${PHI_NET_PREFIX:-10.229.31}.48/29
+      PHI_OCR_PORT: "8080"
+      PHI_OCR_ALLOWED_PEER: dashboard
+      PHI_OCR_TMPDIR: /run/phi/transient
+      PHI_OCR_CHILD_AS_MIB: "${PHI_OCR_CHILD_AS_MIB:-320}"
+    healthcheck:
+      # Port 8080 = 1F90, state 0A = LISTEN.
+      test: ["CMD", "grep", "-q", ":1F90 00000000:0000 0A", "/proc/net/tcp"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+      start_interval: 1s
+    networks:
+      ocr-render-net: { ipv4_address: "${PHI_NET_PREFIX:-10.229.31}.50" }
+
+  receiver:
+    <<: *hardening
+    # Apple Health receiver, internal-only behind receiver-relay (3.2, M8).
+    image: phi-core:${PHI_REV:?Set PHI_REV}
+    pull_policy: never
+    user: "10002:10002"
+    command: ["python", "-m", "api.platform.serve", "receiver"]
+    mem_limit: 512m
+    tmpfs:
+      - /tmp:size=64m,mode=1777,noexec,nosuid,nodev
+      - /run/phi:size=8m,uid=10002,gid=10002,mode=0700,noexec,nosuid,nodev
+    environment:
+      <<: *phi-env
+      PHI_SERVE_ADDRESS: ${PHI_NET_PREFIX:-10.229.31}.19
+      PHI_RELAY_SUBNET: ${PHI_NET_PREFIX:-10.229.31}.16/29
+      PHI_TRUSTED_PEERS: ${PHI_NET_PREFIX:-10.229.31}.18
+    volumes:
+      - { type: volume, source: config-system, target: /var/lib/phi/config-system, read_only: true }
+      - { type: volume, source: spool, target: /var/lib/phi/spool }
+      - type: volume
+        source: secrets-receiver
+        target: /run/phi/secrets/receiver
+        read_only: true
+      - type: volume
+        source: secrets-receiver-gen
+        target: /run/phi/secrets/receiver-gen
+        read_only: true
+    healthcheck:
+      test: ["CMD", "python", "-m", "api.platform.serve", "receiver", "--check"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+    networks:
+      relay-net: { ipv4_address: "${PHI_NET_PREFIX:-10.229.31}.19" }
+      db: {}
+    depends_on:
+      init: { condition: service_completed_successfully }
+      health-worker: { condition: service_healthy }
+
+  # ------------------------------------------------------------------------------- workers
+  research-worker:
+    <<: *hardening
+    # Public literature only; no phi_local credentials (ADR-016). Internal networks only;
+    # out through egress-proxy :3128.
+    image: phi-core:${PHI_REV:?Set PHI_REV}
+    pull_policy: never
+    user: "10003:10003"
+    command: ["python", "-m", "api.platform.worker", "--role", "research"]
+    stop_grace_period: 90s
+    mem_limit: 4g
+    tmpfs:
+      - /tmp:size=256m,mode=1777,noexec,nosuid,nodev
+      - /run/phi:size=1m,mode=0755,noexec,nosuid,nodev
+    environment:
+      <<: *phi-env
+      PHI_WORKER_ROLE: research
+      PHI_TZ: ${PHI_TZ:?Set PHI_TZ (IANA zone) in platform.env}
+      HTTPS_PROXY: http://egress-proxy:3128
+      NO_PROXY: postgres,qdrant,ocr,ocr-render,127.0.0.1
+    volumes:
+      - { type: volume, source: research-home, target: /var/lib/phi/research-home }
+      - { type: volume, source: config-ui, target: /var/lib/phi/config-ui, read_only: true }
+      - type: volume
+        source: secrets-research
+        target: /run/phi/secrets/research
+        read_only: true
+      - type: volume
+        source: keys-research-job
+        target: /run/phi/keys/keys-research-job
+        read_only: true
+    healthcheck:
+      test: ["CMD", "python", "-m", "api.platform.worker", "--role", "research", "--check-heartbeat"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+      start_interval: 5s
+    networks: [db, vector, proxy-research]
+    depends_on:
+      init: { condition: service_completed_successfully }
+      egress-proxy: { condition: service_started }
+
+  health-worker:
+    <<: *hardening
+    # Owner-data jobs: backups, drill, restore, recovery key, receiver token and
+    # certificate, migration (exec only). No internet route.
+    image: phi-core:${PHI_REV:?Set PHI_REV}
+    pull_policy: never
+    user: "10004:10004"
+    command: ["python", "-m", "api.platform.worker", "--role", "health"]
+    stop_grace_period: 90s
+    mem_limit: 2g
+    tmpfs:
+      - /tmp:size=256m,mode=1777,noexec,nosuid,nodev
+      - /run/phi:size=1m,mode=0755,noexec,nosuid,nodev
+    environment:
+      <<: *phi-env
+      PHI_WORKER_ROLE: health
+      PHI_TZ: ${PHI_TZ:?Set PHI_TZ (IANA zone) in platform.env}
+      PHI_BACKUP_ROOT: ${PHI_BACKUP_ROOT:?Set PHI_BACKUP_ROOT in platform.env}
+      PHI_BACKUP_COPY_ROOT: ${PHI_BACKUP_COPY_ROOT:-}
+      PHI_CHECKOUT: ${PHI_CHECKOUT:?Set PHI_CHECKOUT}
+      PHI_USERPROFILE: ${PHI_USERPROFILE:-${USERPROFILE:-}}
+      PHI_ASKME_LEDGER_DIR: /var/lib/phi/askme-ledger
+    volumes:
+      - type: bind
+        source: ${PHI_BACKUP_ROOT:?Set PHI_BACKUP_ROOT in platform.env}
+        target: /var/lib/phi/backups
+        bind: { create_host_path: true }
+      # Optional second drive (ADR-015 D2). Unset: an empty placeholder volume, and the
+      # off-site copy is off because PHI_BACKUP_COPY_ROOT is empty.
+      - ${PHI_BACKUP_COPY_ROOT:-backup-copy-off}:/var/lib/phi/backup-copy
+      - { type: volume, source: secrets-core, target: /run/phi/secrets/core }
+      - { type: volume, source: secrets-receiver, target: /run/phi/secrets/receiver }
+      - { type: volume, source: secrets-dashboard, target: /run/phi/secrets/dashboard }
+      - { type: volume, source: secrets-health, target: /run/phi/secrets/health, read_only: true }
+      - { type: volume, source: recovery, target: /var/lib/phi/recovery }
+      - { type: volume, source: config-system, target: /var/lib/phi/config-system, read_only: true }
+      - { type: volume, source: config-ui, target: /var/lib/phi/config-ui, read_only: true }
+      - { type: volume, source: askme-ledger, target: /var/lib/phi/askme-ledger, read_only: true }
+      # One-shot channels (2.5): writer handoff, reader keyin (group read only).
+      - { type: volume, source: handoff, target: /run/phi/handoff, volume: { nocopy: true } }
+      - type: volume
+        source: keyin
+        target: /run/phi/keyin
+        read_only: true
+        volume: { nocopy: true }
+    healthcheck:
+      # The heartbeat file is written only after the start hooks (secret seeding) succeeded.
+      test: ["CMD", "python", "-m", "api.platform.worker", "--role", "health", "--check-heartbeat"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 180s
+      start_interval: 5s
+    networks: [db, drill]
+    depends_on:
+      init: { condition: service_completed_successfully }
+      pg-drill: { condition: service_started }
+
+volumes:
+  # Compose prefixes every volume with the project name (personal-health-local_pgdata, ...).
+  # No explicit `name:`, so a test project never shares a volume with the real one.
+  pgdata: {}
+  qdrant: {}
+  qdrant-snapshots: {}
+  drill-data: {}
+  secrets-postgres: {}
+  secrets-qdrant: {}
+  secrets-research: {}
+  secrets-health: {}
+  secrets-drill: {}
+  secrets-dashboard-gen: {}
+  secrets-receiver-gen: {}
+  secrets-core: {}
+  secrets-receiver: {}
+  secrets-dashboard: {}
+  keys-dashboard: {}
+  keys-research-job: {}
+  askme-ledger: {}
+  config-system: {}
+  config-ui: {}
+  recovery: {}
+  research-home: {}
+  spool: {}
+  backup-copy-off: {}
+  # Writer-owned one-shot channels in memory (2.4, M-2/M-3). The writer is the owner; the
+  # reader has group read only, so it can neither delete nor replace a file.
+  handoff:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: size=64k,uid=10004,gid=10001,mode=2750,noexec,nosuid,nodev
+  keyin:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: size=64k,uid=10001,gid=10004,mode=2750,noexec,nosuid,nodev
+
+# Only edge-dashboard, edge-receiver and egress-out have a route out, each with exactly one
+# member (2.3). Every other network is internal. Subnets and static addresses come from
+# PHI_NET_PREFIX (a private /24; the platform uses .0 to .103 of it, and .104/29 edge-mobile
+# with compose.platform.mobile.yaml). Default 10.229.31.
+# OWNER: choose a /24 that no LAN, VPN or other Docker network on this PC uses (`up` fails
+# with "Pool overlaps" otherwise; the design's 172.29.31 collides on the owner's PC).
+# Rehearsals use 10.250.31 (compose.platform.test.yaml) so they never collide with this stack.
+networks:
+  edge-dashboard:
+    enable_ipv6: false
+    ipam: { config: [{ subnet: "${PHI_NET_PREFIX:-10.229.31}.0/29" }] }
+  edge-receiver:
+    enable_ipv6: false
+    ipam: { config: [{ subnet: "${PHI_NET_PREFIX:-10.229.31}.8/29" }] }
+  egress-out:
+    enable_ipv6: false
+    ipam: { config: [{ subnet: "${PHI_NET_PREFIX:-10.229.31}.96/29" }] }
+  relay-net:
+    internal: true
+    enable_ipv6: false
+    ipam: { config: [{ subnet: "${PHI_NET_PREFIX:-10.229.31}.16/29" }] }
+  proxy-research:
+    internal: true
+    enable_ipv6: false
+    ipam: { config: [{ subnet: "${PHI_NET_PREFIX:-10.229.31}.24/29" }] }
+  proxy-dashboard:
+    internal: true
+    enable_ipv6: false
+    ipam: { config: [{ subnet: "${PHI_NET_PREFIX:-10.229.31}.32/29" }] }
+  ocr-net:
+    internal: true
+    enable_ipv6: false
+    ipam: { config: [{ subnet: "${PHI_NET_PREFIX:-10.229.31}.40/29" }] }
+  ocr-render-net:
+    internal: true
+    enable_ipv6: false
+    ipam: { config: [{ subnet: "${PHI_NET_PREFIX:-10.229.31}.48/29" }] }
+  # The networks without fixed addresses are pinned to the same /24 too, so Docker's default
+  # pools (172.17-31/16 and 192.168.x/20 on Docker Desktop) never place one on top of the LAN.
+  db:
+    internal: true
+    enable_ipv6: false
+    ipam: { config: [{ subnet: "${PHI_NET_PREFIX:-10.229.31}.64/28" }] }
+  vector:
+    internal: true
+    enable_ipv6: false
+    ipam: { config: [{ subnet: "${PHI_NET_PREFIX:-10.229.31}.80/29" }] }
+  drill:
+    internal: true
+    enable_ipv6: false
+    ipam: { config: [{ subnet: "${PHI_NET_PREFIX:-10.229.31}.88/29" }] }

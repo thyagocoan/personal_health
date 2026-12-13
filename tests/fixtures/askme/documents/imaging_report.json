@@ -1,0 +1,33 @@
+{
+ "id": "imaging_report",
+ "description": "One-page abdominal ultrasound report with no result line: page 1 drops to non-empty line 12, and the last 6 non-empty lines (signature and patient) go by the footer fallback.",
+ "media_type": "application/pdf",
+ "category": "imaging",
+ "date": "2026-08-14",
+ "service": "text",
+ "pages": [
+  "CLÍNICA DE IMAGEM SINTÉTICA AURORA\nAv. Central Sintética, 900 - Cidade Exemplo\nTel. (21) 5555-0110\nPaciente: QUENILDO VARGASTROM PAIXEIRO\nData de nascimento: 07/04/1983\nAtendimento: 5521890\nMédico solicitante: Dra. Ofélia Rimbauld\nConvênio: PLANO SINTÉTICO OURO\nData do exame: 14/08/2026\n\nULTRASSONOGRAFIA DE ABDOME TOTAL\n\nTécnica: exame realizado com transdutor convexo multifrequencial.\nRelatório:\nFígado de dimensões normais, contornos regulares e ecotextura homogênea.\nVesícula biliar de paredes finas, sem cálculos no seu interior.\nPâncreas parcialmente visualizado, sem alterações nas porções avaliadas.\nBaço de dimensões normais e ecotextura homogênea.\nRins tópicos, de dimensões normais, sem dilatação pielocalicinal.\nBexiga com boa repleção e paredes regulares.\n\nImpressão: exame ultrassonográfico do abdome dentro dos padrões descritos.\n\nDr. Xavier Plumbeo\nMédico radiologista - CRM 55443-SP\nExame de: QUENILDO VARGASTROM PAIXEIRO\nAtendimento 5521890\nLaudo liberado em 14/08/2026\nPágina 1/1"
+ ],
+ "expect_kept": [
+  "Fígado de dimensões normais",
+  "Rins tópicos",
+  "Impressão: exame ultrassonográfico do abdome dentro dos padrões descritos."
+ ],
+ "expect_dropped": [
+  "Relatório:",
+  "ULTRASSONOGRAFIA",
+  "Médico radiologista",
+  "Laudo liberado"
+ ],
+ "canary": {
+  "name": "QUENILDO VARGASTROM PAIXEIRO",
+  "name_tokens": [
+   "quenildo",
+   "vargastrom",
+   "paixeiro"
+  ],
+  "date_of_birth": "07/04/1983",
+  "record": "PRT-4471932"
+ },
+ "synthetic": true
+}

@@ -1,0 +1,70 @@
+# Migration overlay for the one-time move of the legacy SQLite profile (CONTAINER_PLATFORM.md
+# 9.4 step 6, 2.4, L4). Used once by the lead, with G3 approval, together with
+# compose.platform.yaml:
+#
+#   docker compose --env-file "$env:LOCALAPPDATA\PersonalHealth\platform.env" `
+#     -f compose.platform.yaml -f compose.platform.migrate.yaml `
+#     up -d --build --wait postgres qdrant pg-drill init health-worker dashboard
+#
+# It adds, and only while it is used:
+#   - the legacy profile and research home, READ-ONLY, into init-secrets and init (secret
+#     import, PHI_IMPORT_LEGACY=1) and the profile alone into health-worker (migration.* jobs,
+#     run with `docker compose exec health-worker python -m api.platform.cli run ...`);
+#   - the private `migration-scratch` volume, health-worker only. The jobs empty it on every
+#     exit path; the lead removes it after step 12
+#     (`docker volume rm personal-health-local_migration-scratch`);
+#   - the `receiver` profile on receiver and receiver-relay, so a plain `up` with this overlay
+#     cannot start the receiver before the import is verified (9.4 step 12 starts it).
+#
+# Extra variables (in platform.env or the shell for that one command; paths, not secrets):
+#   PHI_LEGACY_PROFILE        the legacy profile, %LOCALAPPDATA%\PersonalHealthSync
+#   PHI_LEGACY_RESEARCH_HOME  the legacy research home, %LOCALAPPDATA%\PersonalHealthResearch
+# Both must exist (create_host_path: false): a typo fails the start instead of mounting an
+# empty folder.
+#
+# Rollback: stop the project; start it again without this file (9.4 step 12). The legacy
+# folders were mounted read-only and are unchanged.
+
+x-legacy-profile: &legacy-profile
+  type: bind
+  source: ${PHI_LEGACY_PROFILE:?Set PHI_LEGACY_PROFILE to the legacy profile folder}
+  target: /var/lib/phi/legacy/profile
+  read_only: true
+  bind: { create_host_path: false }
+
+x-legacy-research-home: &legacy-research-home
+  type: bind
+  source: ${PHI_LEGACY_RESEARCH_HOME:?Set PHI_LEGACY_RESEARCH_HOME to the legacy research home}
+  target: /var/lib/phi/legacy/research-home
+  read_only: true
+  bind: { create_host_path: false }
+
+services:
+  init-secrets:
+    environment:
+      PHI_IMPORT_LEGACY: "1"
+    volumes:
+      - *legacy-profile
+      - *legacy-research-home
+
+  init:
+    environment:
+      PHI_IMPORT_LEGACY: "1"
+    volumes:
+      - *legacy-profile
+      - *legacy-research-home
+
+  health-worker:
+    volumes:
+      - *legacy-profile
+      - { type: volume, source: migration-scratch, target: /var/lib/phi/migration-scratch }
+
+  receiver:
+    profiles: [receiver]
+
+  receiver-relay:
+    profiles: [receiver]
+
+volumes:
+  # Defined only here (L4): it never exists outside the migration window.
+  migration-scratch: {}

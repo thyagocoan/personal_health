@@ -1,0 +1,18 @@
+services:
+  mobile-api:
+    environment:
+      UVICORN_SSL_CERTFILE: /run/mobile-tls/server.pem
+      UVICORN_SSL_KEYFILE: /run/mobile-tls/server-key.pem
+    volumes:
+      - type: bind
+        source: ${PHI_MOBILE_TLS_ROOT:?Provide the protected TLS certificate directory}
+        target: /run/mobile-tls
+        read_only: true
+        bind: { create_host_path: false }
+    ports: !override
+      - host_ip: ${PHI_MOBILE_BIND_IP:?Provide a specific host IP for HTTPS}
+        published: "${PHI_MOBILE_TLS_PORT:-8745}"
+        target: 8000
+        protocol: tcp
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8000), timeout=2).close()"]

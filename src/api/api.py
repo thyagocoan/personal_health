@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlsplit
 from uuid import UUID
+from zoneinfo import ZoneInfoNotFoundError
 
 from fastapi import Depends, FastAPI, Query, Request
 from fastapi.concurrency import run_in_threadpool
@@ -19,7 +20,11 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from starlette.exceptions import HTTPException
 
+from .capture_records import capture_snapshot
+from .clinical_handoff import audit_lab_lineage, export_options, resolve_selections
+from .clinical_records import decode_clinical_source, imaging_snapshot, lab_example, lab_snapshot
 from .diary_records import diary_snapshot
+from .fhir_export import FHIR_VERSION, InvalidFhirExport, export_clinician_handoff
 from .fixture import (
     MAX_PAGE_SIZE,
     MAX_UPLOAD_BYTES,
@@ -30,13 +35,19 @@ from .fixture import (
     parse_fixture,
     session_summary,
 )
+from .imaging import build_synthetic_dicom, dicom_preview
+from .lab_documents import reviewed_lab_document_trends
 from .labs import normalize_report, verified_trends
+from .meal_planning import calculate_meal_plan, supplement_review
 from .nutrition import NutritionInputError, calculate_diary, synthetic_foods
 from .nutrition_capture import capture_draft, confirm_capture
 from .records import RECORD_FAMILIES, WorkspaceRecords
+from .rehab import RehabInputError, rehab_diary, review_rehab_plan
 from .storage import Storage, StorageConflict
 from .timeline import daily_timeline
+from .training_records import training_snapshot
 from .wearables import InvalidWearable, NonSyntheticWearable, WearableFormat, parse_wearable
+from .workspace_dashboard import dashboard
 
 TOKEN_FORMAT = re.compile(rb"[A-Za-z0-9._~-]{32,256}")
 MUTATION_METHODS = {"DELETE", "PATCH", "POST", "PUT"}
@@ -311,9 +322,19 @@ def get_timeline(
     day: date,
     timezone: Annotated[str, Query(min_length=1, max_length=100)],
     preferred: WearableFormat | None = None,
+    annotation_id: UUID | None = None,
 ):
     try:
-        return daily_timeline(storage.list_wearables(), day, timezone, preferred)
+        annotation = None
+        if annotation_id is not None:
+            annotation = WorkspaceRecords(storage).get("training", annotation_id)
+            if annotation is None or annotation["payload"]["day"] != day.isoformat():
+                raise ApiError(404, "not_found")
+            preferred = preferred or annotation["payload"].get("preferred_source")
+        result = daily_timeline(storage.list_wearables(), day, timezone, preferred)
+        if annotation is not None:
+            result["annotation"] = _attach_training_source(storage, annotation)
+        return result
     except ValueError:
         raise ApiError(422, "invalid_timeline") from None
 
@@ -401,8 +422,11 @@ def list_records(
     storage: SessionStorage,
     after: UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    details: bool = False,
 ):
-    return _record_store(storage, family).list(family, after, limit)
+    if details and limit > 20:
+        raise ApiError(422, "invalid_record_page")
+    return _record_store(storage, family).list(family, after, limit, details=details)
 
 
 @app.get("/v1/records/{family}/{record_id}")
@@ -410,7 +434,7 @@ def get_record(family: str, record_id: UUID, _: Authorized, storage: SessionStor
     record = _record_store(storage, family).get(family, record_id)
     if record is None:
         raise ApiError(404, "not_found")
-    return record
+    return _attach_training_source(storage, record) if family == "training" else record
 
 
 @app.delete("/v1/records/{family}/{record_id}")
@@ -445,3 +469,261 @@ async def put_diary_record(
     except NutritionInputError:
         raise ApiError(422, "invalid_nutrition") from None
     return await _save_record(storage, "diary", record_id, payload.get("revision"), snapshot)
+
+
+@app.put("/v1/records/capture/{record_id}")
+async def put_capture_record(
+    record_id: UUID, request: Request, _: Authorized, storage: SessionStorage
+):
+    payload = await _synthetic_json(request)
+    try:
+        snapshot = await run_in_threadpool(capture_snapshot, payload)
+    except NutritionInputError:
+        raise ApiError(422, "invalid_nutrition_capture") from None
+    return await _save_record(storage, "capture", record_id, payload.get("revision"), snapshot)
+
+
+@app.get("/v1/labs/example/{source_format}")
+def get_lab_example(source_format: str, _: Authorized):
+    try:
+        raw = lab_example(source_format)
+    except ValueError:
+        raise ApiError(404, "not_found") from None
+    media_type = "application/pdf" if source_format == "pdf" else "application/json"
+    return Response(raw, media_type=media_type)
+
+
+@app.put("/v1/records/lab/{record_id}")
+async def put_lab_document(
+    record_id: UUID, request: Request, _: Authorized, storage: SessionStorage
+):
+    payload = await _synthetic_json(request)
+    try:
+        snapshot = await run_in_threadpool(lab_snapshot, payload)
+    except (ValueError, TypeError, OverflowError):
+        raise ApiError(422, "invalid_lab_document") from None
+    return await _save_record(storage, "lab", record_id, payload.get("revision"), snapshot)
+
+
+def _reviewed_lab_series(storage: Storage, record_ids: list[UUID]) -> dict:
+    repository = WorkspaceRecords(storage)
+    keys = [("lab", record_id) for record_id in record_ids]
+    try:
+        selected, inventory = repository.snapshot(keys, audit_family="lab")
+    except StorageConflict as error:
+        raise ApiError(409, error.code) from None
+    if len(selected) != len(keys):
+        raise ApiError(404, "not_found")
+    reports = [selected[key]["payload"] for key in keys]
+    try:
+        successors = audit_lab_lineage(inventory)
+    except InvalidFhirExport:
+        raise ApiError(409, "invalid_lab_lineage") from None
+    report_ids = {row["document"]["report_id"] for row in reports}
+    if any(report in successors and successors[report] not in report_ids for report in report_ids):
+        raise ApiError(409, "report_superseded")
+    try:
+        return reviewed_lab_document_trends(
+            [record["document"] for record in reports],
+            [review for record in reports for review in record["confirmed"]],
+        )
+    except ValueError:
+        raise ApiError(422, "invalid_lab_review") from None
+
+
+@app.post("/v1/labs/document-trends")
+async def post_lab_document_trends(request: Request, _: Authorized, storage: SessionStorage):
+    payload = await _synthetic_json(request)
+    ids = payload.get("record_ids")
+    if not isinstance(ids, list) or not 1 <= len(ids) <= 20:
+        raise ApiError(422, "invalid_record_selection")
+    try:
+        selected = [UUID(value) for value in ids]
+    except (ValueError, TypeError, AttributeError):
+        raise ApiError(422, "invalid_record_selection") from None
+    if len(set(selected)) != len(selected):
+        raise ApiError(422, "invalid_record_selection")
+    return await run_in_threadpool(_reviewed_lab_series, storage, selected)
+
+
+def _attach_training_source(storage: Storage, record: dict) -> dict:
+    payload = record["payload"]
+    link = payload.get("workout")
+    if link is None:
+        return record
+    source = storage.get_wearable(link["import_id"])
+    if source is None or source["source_sha256"] != link["source_sha256"]:
+        fields = {"source_unavailable": True}
+    else:
+        fields = {"original": source["records"][link["index"]]}
+    return record | {"payload": payload | {"workout": link | fields}}
+
+
+def _checked_annotation(storage: Storage, payload: dict) -> dict:
+    link = payload.get("workout")
+    source = None
+    if link is not None:
+        source_id = UUID(link["import_id"])
+        source = storage.get_wearable(str(source_id))
+    return training_snapshot(payload, source)
+
+
+@app.put("/v1/records/training/{record_id}")
+async def put_training_record(
+    record_id: UUID, request: Request, _: Authorized, storage: SessionStorage
+):
+    payload = await _synthetic_json(request)
+    try:
+        snapshot = await run_in_threadpool(_checked_annotation, storage, payload)
+    except (ValueError, TypeError, AttributeError, KeyError):
+        raise ApiError(422, "invalid_training") from None
+    saved = await _save_record(storage, "training", record_id, payload.get("revision"), snapshot)
+    return await run_in_threadpool(_attach_training_source, storage, saved)
+
+
+def _rehab_snapshot(payload: dict) -> dict:
+    if set(payload) != {"synthetic", "revision", "diary", "plan_review"}:
+        raise RehabInputError("Invalid synthetic rehabilitation record")
+    return {
+        "synthetic": True,
+        "diary": rehab_diary(payload["diary"]),
+        "plan_review": review_rehab_plan(payload["plan_review"]),
+    }
+
+
+@app.put("/v1/records/rehab/{record_id}")
+async def put_rehab_record(
+    record_id: UUID, request: Request, _: Authorized, storage: SessionStorage
+):
+    payload = await _synthetic_json(request)
+    try:
+        snapshot = await run_in_threadpool(_rehab_snapshot, payload)
+    except RehabInputError:
+        raise ApiError(422, "invalid_rehab") from None
+    return await _save_record(storage, "rehab", record_id, payload.get("revision"), snapshot)
+
+
+@app.get("/v1/workspace/dashboard")
+def get_workspace_dashboard(
+    _: Authorized,
+    storage: SessionStorage,
+    day: date,
+    timezone: Annotated[str, Query(min_length=1, max_length=100)],
+    days: Annotated[int, Query(ge=1, le=7)] = 1,
+):
+    repository = WorkspaceRecords(storage)
+    try:
+        if days not in {1, 7}:
+            raise ValueError("Unsupported dashboard period")
+        wearables = storage.list_wearables()
+        insoles, partial_insoles = storage.list_insole_starts()
+        pages = {
+            family: repository.list(family, details=True)
+            for family in ("diary", "training", "capture", "rehab")
+        }
+        result = dashboard(day, days, timezone, wearables, insoles, pages)
+        if partial_insoles:
+            result["incomplete_sources"].append("insole")
+        return result
+    except (ValueError, OverflowError, ZoneInfoNotFoundError):
+        raise ApiError(422, "invalid_dashboard") from None
+
+
+@app.get("/v1/imaging/example")
+def synthetic_dicom_example(_: Authorized):
+    return Response(
+        build_synthetic_dicom(
+            rows=16,
+            columns=16,
+            pixels=bytes(range(256)),
+            pixel_spacing=("1", "1"),
+            burned_in_annotation="NO",
+        ),
+        media_type="application/dicom",
+    )
+
+
+@app.put("/v1/records/imaging/{record_id}")
+async def put_imaging_record(
+    record_id: UUID, request: Request, _: Authorized, storage: SessionStorage
+):
+    payload = await _synthetic_json(request)
+    try:
+        snapshot = await run_in_threadpool(imaging_snapshot, payload)
+    except (ValueError, TypeError):
+        raise ApiError(422, "invalid_synthetic_dicom") from None
+    return await _save_record(storage, "imaging", record_id, payload.get("revision"), snapshot)
+
+
+@app.get("/v1/imaging/{record_id}/preview")
+def get_imaging_preview(record_id: UUID, _: Authorized, storage: SessionStorage):
+    saved = get_record("imaging", record_id, None, storage)
+    return Response(
+        dicom_preview(decode_clinical_source(saved["payload"]["data_base64"])),
+        media_type="image/png",
+    )
+
+
+@app.get("/v1/imaging/{record_id}/export")
+def get_imaging_export(record_id: UUID, _: Authorized, storage: SessionStorage):
+    saved = get_record("imaging", record_id, None, storage)
+    payload = {key: value for key, value in saved["payload"].items() if key != "data_base64"}
+    return JSONResponse(
+        saved | {"payload": payload},
+        headers={"Content-Disposition": 'attachment; filename="synthetic-imaging-review.json"'},
+    )
+
+
+def _clinical_export(storage: Storage, payload: dict) -> bytes:
+    if set(payload) != {"synthetic", "selections"}:
+        raise InvalidFhirExport("Invalid synthetic handoff fields")
+    return export_clinician_handoff(
+        resolve_selections(WorkspaceRecords(storage), payload["selections"])
+    )
+
+
+@app.post("/v1/clinical/fhir")
+async def post_fhir_export(request: Request, _: Authorized, storage: SessionStorage):
+    payload = await _synthetic_json(request)
+    try:
+        raw = await run_in_threadpool(_clinical_export, storage, payload)
+    except StorageConflict as error:
+        raise ApiError(409, error.code) from None
+    except InvalidFhirExport:
+        raise ApiError(422, "invalid_clinical_selection") from None
+    return Response(
+        raw,
+        media_type=f"application/fhir+json; fhirVersion={FHIR_VERSION}",
+        headers={"Content-Disposition": 'attachment; filename="synthetic-fhir-handoff.json"'},
+    )
+
+
+@app.get("/v1/clinical/export-options")
+def get_clinical_export_options(_: Authorized, storage: SessionStorage):
+    return export_options(WorkspaceRecords(storage))
+
+
+@app.post("/v1/nutrition/meal-plan")
+async def post_meal_plan(request: Request, _: Authorized):
+    payload = await _synthetic_json(request)
+    try:
+        return await run_in_threadpool(calculate_meal_plan, payload)
+    except NutritionInputError:
+        raise ApiError(422, "invalid_meal_plan") from None
+
+
+@app.put("/v1/records/supplement/{record_id}")
+async def put_supplement(record_id: UUID, request: Request, _: Authorized, storage: SessionStorage):
+    payload = await _synthetic_json(request)
+    inputs = {key: value for key, value in payload.items() if key != "revision"}
+    try:
+        result = await run_in_threadpool(supplement_review, inputs)
+    except NutritionInputError:
+        raise ApiError(422, "invalid_supplement") from None
+    return await _save_record(
+        storage,
+        "supplement",
+        record_id,
+        payload.get("revision"),
+        {"synthetic": True, "input": inputs, "result": result},
+    )

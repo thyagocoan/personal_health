@@ -1,0 +1,4 @@
+{"studies":[
+{"protocolSection":{"identificationModule":{"nctId":"NOT-AN-NCT","briefTitle":"Synthetic fixture with a malformed identifier"},"statusModule":{"overallStatus":"RECRUITING"}},"hasResults":false},
+{"protocolSection":{"identificationModule":{"nctId":"NCT99000003","briefTitle":"Synthetic Fixture Trial With a Month-Only Post Date"},"statusModule":{"overallStatus":"WITHDRAWN","studyFirstPostDateStruct":{"date":"2026-12","type":"ACTUAL"}},"designModule":{"studyType":"INTERVENTIONAL","phases":["NA"]}},"hasResults":false}
+]}

@@ -1,6 +1,8 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
+import { CatalogNotice } from "./nutrition-catalog"
+import { localToday } from "./lib/dates"
 
 const methods = {
   manual: "Manual food entry",
@@ -13,31 +15,24 @@ const fluids = ["water", "coffee", "tea", "milk", "sports_drink", "other"]
 const statusMessages = { 422: "Check the synthetic fixture, selected food and amount." }
 const defaultAmount = "1"
 
-export default function NutritionCapturePanel({ token, request, onFood, diaryFull }) {
+export default function NutritionCapturePanel({ token, request, catalog: sharedCatalog, onFood, diaryFull }) {
+  const catalog = sharedCatalog.foods ?? []
   const [method, setMethod] = useState("manual")
-  const [catalog, setCatalog] = useState([])
-  const [fluidsLogged, setFluidsLogged] = useState([])
-  const [favorites, setFavorites] = useState([])
+  const [saved, setSaved] = useState([])
+  const [next, setNext] = useState(null)
+  const [recordId, setRecordId] = useState("")
+  const [day, setDay] = useState(localToday)
   const [draft, setDraft] = useState(null)
   const [confirmed, setConfirmed] = useState(null)
   const [pending, setPending] = useState("")
   const [error, setError] = useState("")
 
-  useEffect(() => {
-    const controller = new AbortController()
-    request(token, "/v1/nutrition/catalog", { signal: controller.signal })
-      .then((response) => response.json())
-      .then((data) => { if (!controller.signal.aborted) setCatalog(data) })
-      .catch((failure) => { if (!controller.signal.aborted) setError(failure.message) })
-    return () => controller.abort()
-  }, [token, request])
-
-  async function submit(path, payload, message) {
+  async function submit(path, payload, message, requestMethod = "POST") {
     setPending(message)
     setError("")
     try {
       const response = await request(token, path, {
-        method: "POST",
+        method: requestMethod,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ synthetic: true, ...payload }),
       }, statusMessages)
@@ -56,6 +51,7 @@ export default function NutritionCapturePanel({ token, request, onFood, diaryFul
     const payload = { method, ...Object.fromEntries(fields) }
     if (!payload.food_id) delete payload.food_id
     setDraft(null)
+    setRecordId("")
     setConfirmed(null)
     setDraft(await submit("/v1/nutrition/drafts", payload, "Preparing draft…"))
   }
@@ -63,26 +59,56 @@ export default function NutritionCapturePanel({ token, request, onFood, diaryFul
   async function confirm(event) {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
-    const response = await submit("/v1/nutrition/confirm", {
-      draft,
-      confirm: true,
-      ...Object.fromEntries(fields),
-    }, "Confirming entry…")
+    const id = recordId || crypto.randomUUID()
+    setRecordId(id)
+    const response = await submit(`/v1/records/capture/${id}`, {
+      revision: 0,
+      day,
+      type: "confirmation",
+      confirmation: { synthetic: true, draft, confirm: true, ...Object.fromEntries(fields) },
+    }, "Confirming entry…", "PUT")
     if (response) {
-      setConfirmed(response.entry)
+      setConfirmed(response.payload.entry)
       setDraft(null)
-      if (response.entry.volume_ml) {
-        const key = crypto.randomUUID()
-        setFluidsLogged((previous) => [...previous, { key, ...response.entry }])
-      }
+      setRecordId("")
+      setSaved((previous) => [response, ...previous.filter((entry) => entry.id !== response.id)])
     }
   }
 
+  async function readSaved(cursor) {
+    setPending("Opening saved captures…")
+    setError("")
+    try {
+      const query = new URLSearchParams({ details: "true" })
+      if (cursor) query.set("after", cursor)
+      const response = await request(token, `/v1/records/capture?${query}`)
+      const page = await response.json()
+      setSaved((previous) => cursor
+        ? [...previous, ...page.records.filter((item) => !previous.some(({ id }) => id === item.id))]
+        : page.records)
+      setNext(page.next)
+    } catch (failure) {
+      setError(failure.message)
+    } finally {
+      setPending("")
+    }
+  }
+
+  async function saveFavorite() {
+    const record = await submit(`/v1/records/capture/${crypto.randomUUID()}`, {
+      revision: 0, day, type: "favorite", food_id: confirmed.food_id,
+    }, "Saving favorite…", "PUT")
+    if (record) setSaved((previous) => [record, ...previous])
+  }
+
+  const favorites = [...new Set(saved.filter(({ payload }) => payload.type === "favorite").map(({ payload }) => payload.food.id))]
+  const fluidsLogged = saved.filter(({ payload }) => payload.entry?.volume_ml)
   const hydration = draft?.input.method === "hydration"
   const foodName = (id) => catalog.find((food) => food.id === id)?.name ?? id
 
   return (
     <div className="workspace">
+      <CatalogNotice catalog={sharedCatalog} />
       <section className="panel access-panel" aria-labelledby="capture-draft-title">
         <h2 id="capture-draft-title">Create a nutrition draft</h2>
         <p className="muted">Photo and voice fixtures use metadata IDs only.</p>
@@ -113,7 +139,7 @@ export default function NutritionCapturePanel({ token, request, onFood, diaryFul
           {["photo", "voice"].includes(method) && (
             <>
               <label htmlFor="draft-fixture">Synthetic fixture ID</label>
-              <input id="draft-fixture" name="fixture_id" defaultValue="example-metadata" required maxLength={48} />
+              <input key={method} id="draft-fixture" name="fixture_id" defaultValue={method === "photo" ? "photo-blurry" : "voice-ambiguous"} required maxLength={48} />
             </>
           )}
           {method === "barcode" && (
@@ -142,6 +168,8 @@ export default function NutritionCapturePanel({ token, request, onFood, diaryFul
             <p>{draft.candidates.length ? `Candidate: ${draft.candidates.map(({ name }) => name).join(", ")}` : "Choose a catalog food to complete this draft."}</p>
           )}
           <form onSubmit={confirm}>
+            <label htmlFor="capture-day">Capture date</label>
+            <input id="capture-day" type="date" value={day} onChange={(event) => setDay(event.target.value)} required />
             {!hydration && (
               <>
                 <label htmlFor="confirmed-food">Confirm catalog food</label>
@@ -175,24 +203,21 @@ export default function NutritionCapturePanel({ token, request, onFood, diaryFul
                 onFood(confirmed)
                 setConfirmed(null)
               }}>Add to diary</button>
-              <button type="button" aria-pressed={favorites.includes(confirmed.food_id)} onClick={() => {
-                const id = confirmed.food_id
-                setFavorites((previous) => previous.includes(id) ? previous.filter((favorite) => favorite !== id) : [...previous, id])
-              }}>Favorite {foodName(confirmed.food_id)}</button>
+              <button type="button" disabled={Boolean(pending) || favorites.includes(confirmed.food_id)} onClick={saveFavorite}>Save favorite {foodName(confirmed.food_id)}</button>
             </div>
           )}
         </section>
       )}
-      {fluidsLogged.length > 0 && (
-        <section className="panel" aria-labelledby="fluid-log-title">
-          <h2 id="fluid-log-title">Session hydration log</h2>
+      <section className="panel" aria-labelledby="fluid-log-title">
+          <h2 id="fluid-log-title">Saved hydration and favorites</h2>
+          <button type="button" disabled={Boolean(pending)} onClick={() => readSaved(null)}>Open saved captures</button>
+          {next && <button type="button" disabled={Boolean(pending)} onClick={() => readSaved(next)}>More captures</button>}
           <ul>
-            {fluidsLogged.map(({ key, fluid_type, volume_ml }) => (
-              <li key={key}>{fluid_type.replace("_", " ")} · {volume_ml} ml</li>
+            {fluidsLogged.map(({ id, payload: { entry } }) => (
+              <li key={id}>{entry.fluid_type.replace("_", " ")} · {entry.volume_ml} ml</li>
             ))}
           </ul>
         </section>
-      )}
     </div>
   )
 }

@@ -1,0 +1,255 @@
+/* Ask me page (askme_ui.js). Tokens, the workspace shell and the shared controls come from
+   health-ui.css, so the page follows the light and dark themes. Using your own data is shown
+   with neutral markers and words, never a warning colour. AI-written parts sit in the dashed
+   AI block, as on the Research page. */
+
+.askme-notice {
+  max-width: 78ch;
+  margin-bottom: 1.25rem;
+  padding: .75rem .95rem;
+  border-left: .25rem solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent-tint);
+  color: var(--text);
+}
+.askme-notice p { margin: 0; }
+noscript > .health-card { margin: 0 0 1rem; }
+.askme-page .health-card { overflow-wrap: anywhere; }
+.askme-page .empty { margin-top: .6rem; color: var(--text-muted); }
+.askme-page .missing { color: var(--text-muted); font-style: italic; }
+.askme-page .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .6rem; }
+.askme-page button.quiet { border-color: var(--border-strong); background: var(--surface); color: var(--accent-ink); }
+.askme-page button.quiet:hover { background: var(--surface-3); }
+.askme-page button.quiet[aria-disabled="true"] { border-color: transparent; background: var(--surface-3); color: var(--text-muted); }
+
+/* Banners: settings and notices in neutral colours; only the last-hour spend alert uses the calm
+   caution style. */
+.askme-banners { display: grid; gap: .6rem; margin-bottom: 1.25rem; }
+.askme-banners:empty { display: none; }
+.askme-banner {
+  display: grid;
+  gap: .45rem;
+  max-width: 78ch;
+  padding: .65rem .9rem;
+  border-left: .25rem solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: .92rem;
+}
+.askme-banner p { margin: 0; }
+.askme-banner.is-alert { border-left-color: var(--status-attention); background: var(--status-attention-tint); }
+.askme-banner .actions button { min-height: 2.3rem; }
+
+/* Two columns on a wide screen: the list (280 px) and the conversation. */
+.askme-layout { display: grid; grid-template-columns: 17.5rem minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.askme-list-toggle { display: none; }
+.askme-list { display: grid; gap: .6rem; align-content: start; }
+.askme-list .askme-new { justify-self: start; }
+.askme-list .feedback { margin: 0; }
+.askme-delete-all { justify-self: start; margin-top: .4rem; }
+.conversation-list { display: grid; gap: .25rem; margin: 0; padding: 0; list-style: none; }
+.conversation-list:empty { display: none; }
+.askme-page .conversation-item {
+  display: grid;
+  justify-content: stretch;
+  justify-items: start;
+  gap: .1rem;
+  width: 100%;
+  min-height: 2.8rem;
+  padding: .5rem .7rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text);
+  font-weight: var(--weight-regular);
+  text-align: left;
+}
+.askme-page .conversation-item:hover { background: var(--surface-3); }
+.askme-page .conversation-item[aria-current="true"] { border-color: var(--accent); background: var(--accent-tint); color: var(--text); }
+.conversation-name { font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
+.conversation-when { color: var(--text-muted); font-size: .8rem; }
+.own-marker {
+  display: inline-block;
+  padding: .02rem .5rem;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font-size: .74rem;
+  font-weight: var(--weight-semibold);
+  line-height: 1.5;
+}
+
+/* The conversation. */
+.askme-thread { display: grid; gap: .75rem; min-width: 0; }
+.askme-thread > .feedback { margin: 0; }
+.conversation-head { display: grid; gap: .35rem; }
+.conversation-head h2 { overflow-wrap: anywhere; }
+.conversation-head h2:focus { outline-offset: .3rem; }
+.rename-form { display: grid; gap: .5rem; max-width: 32rem; }
+.unreadable { padding: .65rem .9rem; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface-2); }
+
+.conversation-settings { display: grid; gap: .5rem; padding: .8rem .95rem; border: 1px solid var(--border); border-radius: var(--radius-md); }
+.conversation-settings .feedback { margin: 0; }
+.switch-row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; }
+.askme-page .switch[aria-pressed="false"] { border-color: var(--border-control); background: var(--surface); color: var(--text); }
+.askme-page .switch[aria-pressed="false"]:hover { background: var(--surface-3); }
+.askme-page .switch[aria-pressed="true"], .askme-page .switch[aria-pressed="true"]:hover { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-ink); }
+.askme-page .switch[aria-pressed="true"]::before { content: "✓" / ""; }
+.askme-page .switch[aria-disabled="true"], .askme-page .switch[aria-disabled="true"]:hover { border-color: transparent; background: var(--surface-3); color: var(--text-muted); }
+.switch-state { color: var(--text-muted); font-size: .875rem; font-weight: var(--weight-semibold); }
+.categories { min-width: 0; margin: 0; padding: 0; border: 0; }
+.categories legend { margin-bottom: .3rem; padding: 0; font-size: .875rem; font-weight: var(--weight-semibold); }
+.category-ticks, .ticks { display: flex; flex-wrap: wrap; gap: .3rem 1.1rem; }
+.askme-page .tick { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.2rem; font-weight: var(--weight-regular); }
+.askme-page .tick input { width: 1.1rem; height: 1.1rem; margin: 0; }
+
+/* Turns. The question in a plain box; the answer in the dashed AI block, or a solid neutral box
+   when nothing AI-written is shown. */
+.turn-log { display: grid; gap: 1.1rem; margin: 0; padding: 0; list-style: none; }
+.turn-log:empty { display: none; }
+.turn { min-width: 0; }
+.turn-asked { padding: .6rem .85rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.turn-asked-head { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; }
+.askme-page .turn-title { color: var(--text-muted); font-size: .82rem; font-weight: var(--weight-semibold); }
+.turn-q { margin-top: .15rem; white-space: pre-wrap; }
+.turn-answer { display: grid; gap: .55rem; min-width: 0; margin-top: .5rem; padding: .9rem 1rem; border: 1px dashed var(--border-control); border-radius: var(--radius-md); background: var(--surface-2); }
+.turn-answer[data-kind="plain"] { border-style: solid; border-color: var(--border-strong); background: var(--surface); }
+.askme-page .turn-answer-title { font-size: 1rem; }
+.turn-answer-title:focus { outline-offset: .3rem; }
+.turn-answer h5 { margin: 0; font-size: .95rem; }
+.written-on, .ai-label, .turn-label, .footer-line { color: var(--text-muted); font-size: .875rem; }
+.turn-label { color: var(--text); font-weight: var(--weight-semibold); }
+.notice-line, .separator-line, .withheld-line {
+  padding: .45rem .75rem;
+  border-left: .2rem solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: .9rem;
+}
+.answer-part { display: grid; gap: .4rem; min-width: 0; }
+.answer-sentence + .answer-sentence { margin-top: .1rem; }
+.cite { margin-left: .2rem; font-size: .85em; font-weight: var(--weight-semibold); white-space: nowrap; }
+
+/* Records used: a table per kind of record; stacked rows in a narrow column. */
+.records-used { display: grid; gap: .4rem; min-width: 0; container-type: inline-size; }
+.records-wrap { min-width: 0; }
+.records-table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+.records-table caption { padding: .3rem 0; color: var(--text); font-weight: var(--weight-semibold); text-align: left; }
+.records-table :is(th, td) { padding: .4rem .6rem .4rem 0; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.records-table thead th { color: var(--text-muted); font-size: .78rem; font-weight: var(--weight-semibold); }
+.records-table tbody th { font-weight: var(--weight-semibold); }
+.records-table td { font-variant-numeric: tabular-nums; }
+.records-table tr:focus { outline: .16rem solid var(--focus); outline-offset: -.16rem; }
+.records-table p { margin: 0; }
+.records-table p + * { margin-top: .25rem; }
+.record-text { white-space: pre-wrap; }
+.not-applicable { color: var(--text-muted); }
+/* Outside the printed range: a hollow diamond and the words, never a colour alone. */
+.position-outside { font-weight: var(--weight-semibold); }
+.outside-mark { color: var(--text); }
+.record-changed, .record-ocr { color: var(--text-muted); font-size: .8rem; }
+@container (max-width: 46rem) {
+  .records-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .records-table, .records-table tbody, .records-table tr, .records-table th, .records-table td { display: block; width: auto; }
+  .records-table caption { display: block; }
+  .records-table tr { padding: .4rem 0; border-bottom: 1px solid var(--border-strong); }
+  .records-table :is(tbody th, td) { display: grid; grid-template-columns: minmax(0, 9rem) minmax(0, 1fr); gap: .1rem .6rem; padding: .2rem 0; border: 0; }
+  .records-table :is(tbody th, td)::before { content: attr(data-label); color: var(--text-muted); font-size: .78rem; font-weight: var(--weight-semibold); }
+}
+@container (max-width: 20rem) {
+  .records-table :is(tbody th, td) { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Papers. */
+.papers { display: grid; gap: .35rem; }
+.citations { display: grid; gap: .55rem; margin: 0; padding-left: 0; list-style: none; }
+.citations > li:focus { outline: .16rem solid var(--focus); outline-offset: .2rem; }
+.paper-ref { color: var(--text-muted); font-weight: var(--weight-semibold); }
+.paper-title { font-weight: var(--weight-semibold); }
+.paper-meta { margin-top: .2rem; color: var(--text-muted); font-size: .85rem; }
+.badges { display: flex; flex-wrap: wrap; gap: .3rem; margin: .35rem 0 0; padding: 0; list-style: none; }
+.badges li { padding: .05rem .55rem; border: 1px solid transparent; border-radius: var(--radius-pill); background: var(--cat-neutral-tint); color: var(--text); font-size: .76rem; font-weight: var(--weight-semibold); }
+.badges .caution { border-color: var(--status-attention); background: var(--status-attention-tint); }
+.source-links { margin: .3rem 0 0; padding-left: 1.1rem; font-size: .86rem; }
+.label-key > summary, .receipt > summary, .exact > summary, .collapsed-list > summary { font-size: .85rem; }
+
+/* Facts lists in the preview and the receipt. */
+.facts { display: grid; gap: .45rem; margin-top: .55rem; }
+.facts > div { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); gap: .1rem .75rem; }
+.facts dt { color: var(--text-muted); font-size: .86rem; font-weight: var(--weight-semibold); }
+.facts dd { min-width: 0; font-size: .92rem; }
+.plain-list, .earlier-list, .earlier-sentences { margin: 0; padding-left: 1.1rem; }
+.plain-list li + li, .earlier-list > li + li { margin-top: .2rem; }
+.earlier-q { font-weight: var(--weight-semibold); white-space: pre-wrap; }
+.earlier-sentences { color: var(--text-muted); font-size: .88rem; }
+.collapsed-list > :not(summary) { margin-top: .4rem; }
+.receipt { margin-top: .2rem; }
+.receipt > :not(summary) { margin-top: .5rem; }
+.exact > :not(summary) { margin-top: .4rem; }
+.exact-block {
+  max-height: 24rem;
+  margin: 0;
+  padding: .65rem .8rem;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: .8rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Composer: below the turns, never fixed over them. */
+.composer { display: grid; gap: .55rem; padding-top: .75rem; border-top: 1px solid var(--border); }
+.composer .feedback { margin: 0; }
+.own-data-banner { display: grid; gap: .4rem; padding: .6rem .85rem; border: 1px solid var(--border-control); border-radius: var(--radius-md); background: var(--surface); }
+.own-data-banner p { margin: 0; }
+.calm-note { padding: .45rem .75rem; border-left: .2rem solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-2); font-size: .9rem; }
+.question-field textarea { min-height: 4.5rem; resize: vertical; }
+.check-list { margin: 0; padding-left: 1.2rem; color: var(--status-error); font-weight: var(--weight-semibold); }
+.check-list:empty { display: none; }
+#send-block { color: var(--text); }
+.spend-line { color: var(--text-muted); font-size: .86rem; }
+.preview { display: grid; gap: .5rem; padding: 1rem 1.1rem; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--reference-tint); }
+.preview h3:focus { outline-offset: .3rem; }
+.preview h4 { margin-top: .4rem; font-size: .92rem; }
+.preview-question { white-space: pre-wrap; }
+.refusal { font-size: .95rem; }
+
+/* Dialog. */
+.askme-dialog {
+  width: min(40rem, calc(100vw - 1rem));
+  max-width: none;
+  max-height: calc(100dvh - 1rem);
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.askme-dialog::backdrop { background: #00000066; }
+.dialog-form { display: grid; gap: .85rem; padding: clamp(1rem, 3vw, 1.5rem); }
+.dialog-form h2:focus:not(:focus-visible) { outline: none; }
+.dialog-body { display: grid; gap: .6rem; }
+.dialog-form .feedback { margin: 0; }
+.dialog-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+/* Narrow: a Conversations button opens the list as a full-width panel above the conversation. */
+@media (max-width: 64rem) {
+  .askme-layout { grid-template-columns: minmax(0, 1fr); gap: .9rem; }
+  .askme-page .askme-list-toggle { display: inline-flex; justify-self: start; border-color: var(--border-strong); background: var(--surface); color: var(--accent-ink); }
+  .askme-page .askme-list-toggle[aria-expanded="true"] { background: var(--accent-tint); }
+  .askme-layout[data-list="closed"] .askme-list { display: none; }
+}
+@media (max-width: 30rem) {
+  .facts > div { grid-template-columns: minmax(0, 1fr); }
+  .turn-answer { padding: .75rem .7rem; }
+  .conversation-settings { padding: .7rem .75rem; }
+}

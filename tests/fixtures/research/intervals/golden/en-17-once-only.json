@@ -1,0 +1,50 @@
+{
+  "fixture": "exam-interval-extraction-golden",
+  "fixture_version": 1,
+  "id": "en-17",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "en",
+  "case": "negative",
+  "tags": [
+    "once_only"
+  ],
+  "description": "A once-in-adulthood statement is not a repeat interval.",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-en-17",
+    "kind": "article",
+    "language": "eng",
+    "title": "Synthetic fixture: Lipoprotein(a) testing in adults, a consensus statement",
+    "journal": "Synthetic Journal of Lipid Guidelines",
+    "year": 2025,
+    "indexed_study_types": [
+      "consensus_development_conference",
+      "journal_article"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Summary",
+        "text": "This synthetic consensus text was written for software testing. The panel advises measuring lipoprotein(a) at least once in adulthood. Repeat measurement was not addressed."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:lipoprotein_a",
+        "label": "Lipoprotein(a)",
+        "terms": [
+          "lipoprotein(a)",
+          "lipoprotein (a)",
+          "lp(a)",
+          "lipoproteina a"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "mentions": [],
+    "none_reason": "no_interval_statement"
+  },
+  "expected_locations": []
+}

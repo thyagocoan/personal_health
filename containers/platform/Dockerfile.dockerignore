@@ -1,0 +1,28 @@
+# Build-context allowlist for containers/platform/Dockerfile (CONT-01,
+# docs/architecture/CONTAINER_PLATFORM.md 2.2). Everything is excluded, then only the
+# files the images copy are let back in. The root .env, Launch-Claude.ps1, .claude/,
+# .git/, .venv/, node_modules, tests/ and docs/ therefore never reach the builder.
+**
+
+!pyproject.toml
+!uv.lock
+!src/api/**
+!scripts/research_daily.py
+!scripts/research_model.py
+!scripts/food_library.py
+
+# Never sent, even from inside the allowlist: caches, dotenv files, key material and
+# stray local databases.
+**/__pycache__
+**/*.py[cod]
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.cer
+**/*.p12
+**/*.pfx
+**/*.sqlite
+**/*.sqlite3
+**/*.db
+**/*.db-*

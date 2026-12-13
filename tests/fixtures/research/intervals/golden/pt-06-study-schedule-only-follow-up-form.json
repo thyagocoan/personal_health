@@ -1,0 +1,51 @@
+{
+  "fixture": "exam-interval-extraction-golden",
+  "fixture_version": 1,
+  "id": "pt-06",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "pt",
+  "case": "negative",
+  "tags": [
+    "study_schedule_only",
+    "follow_up_form"
+  ],
+  "description": "Apenas o cronograma do estudo ('no início', 'após 12 e 24 semanas', 'seguimento de 6 meses').",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-pt-06",
+    "kind": "article",
+    "language": "por",
+    "title": "Synthetic fixture: Treinamento resistido e glicemia em adultos com pré-diabetes: ensaio randomizado",
+    "journal": "Revista Sintética de Medicina do Exercício",
+    "year": 2026,
+    "indexed_study_types": [
+      "journal_article",
+      "randomized_controlled_trial"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Métodos",
+        "text": "Este resumo sintético foi escrito para testes de software. A glicemia de jejum foi medida no início do estudo e após 12 e 24 semanas, com seguimento de 6 meses."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:glucose",
+        "label": "Glucose",
+        "terms": [
+          "fasting glucose",
+          "fasting plasma glucose",
+          "blood glucose",
+          "glicemia de jejum"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "mentions": [],
+    "none_reason": "only_study_schedule"
+  },
+  "expected_locations": []
+}

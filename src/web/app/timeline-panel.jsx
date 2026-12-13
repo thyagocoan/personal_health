@@ -1,6 +1,8 @@
 "use client"
 
 import { useState } from "react"
+import { localToday } from "./lib/dates"
+import { TIME_ZONE_LIST } from "./time-zone-list"
 
 const sources = {
   fit: "FIT",
@@ -10,10 +12,11 @@ const sources = {
   csv: "CSV",
 }
 
-export default function TimelinePanel({ token, request }) {
-  const [day, setDay] = useState(() => new Date().toISOString().slice(0, 10))
-  const [timezone, setTimezone] = useState("UTC")
+export default function TimelinePanel({ token, request, zone }) {
+  const [day, setDay] = useState(localToday)
+  const [timezone, setTimezone] = useState(zone)
   const [preferred, setPreferred] = useState("")
+  const [annotationId, setAnnotationId] = useState("")
   const [result, setResult] = useState(null)
   const [limit, setLimit] = useState(50)
   const [pending, setPending] = useState(false)
@@ -26,9 +29,11 @@ export default function TimelinePanel({ token, request }) {
     setError("")
     const query = new URLSearchParams({ day, timezone: timezone.trim() })
     if (preferred) query.set("preferred", preferred)
+    if (annotationId.trim()) query.set("annotation_id", annotationId.trim())
     try {
       const response = await request(token, `/v1/wearables/timeline?${query}`, {}, {
         422: "Check the date, time zone, preferred source and timeline limits.",
+        404: "The training annotation is unavailable for the selected date.",
       })
       setResult(await response.json())
       setLimit(50)
@@ -47,15 +52,14 @@ export default function TimelinePanel({ token, request }) {
           <label htmlFor="timeline-day">Date</label>
           <input id="timeline-day" type="date" required value={day} onChange={(event) => setDay(event.target.value)} />
           <label htmlFor="timeline-timezone">Time zone</label>
-          <input id="timeline-timezone" list="timeline-timezones" required value={timezone} onChange={(event) => setTimezone(event.target.value)} />
-          <datalist id="timeline-timezones">
-            <option value="UTC" /><option value="Australia/Sydney" /><option value="America/New_York" />
-          </datalist>
+          <input id="timeline-timezone" list={TIME_ZONE_LIST} required value={timezone} onChange={(event) => setTimezone(event.target.value)} />
           <label htmlFor="timeline-source">Preferred workout source</label>
           <select id="timeline-source" value={preferred} onChange={(event) => setPreferred(event.target.value)}>
             <option value="">Default</option>
             {Object.entries(sources).map(([id, label]) => <option value={id} key={id}>{label}</option>)}
           </select>
+          <label htmlFor="timeline-annotation">Saved training annotation ID</label>
+          <input id="timeline-annotation" value={annotationId} maxLength={36} onChange={(event) => setAnnotationId(event.target.value)} />
           <button type="submit" className="primary" disabled={pending}>{pending ? "Loading timeline…" : "Load timeline"}</button>
         </form>
         {error && <p className="error" role="alert">{error}</p>}
@@ -66,6 +70,7 @@ export default function TimelinePanel({ token, request }) {
           <p role="status">{result.events.length} observations across a {result.day_seconds / 3600}-hour calendar day.</p>
           {result.untimed_records_excluded > 0 && <p>Untimed records excluded: {result.untimed_records_excluded}</p>}
           <p className="muted">Event and interval timestamps are shown in UTC.</p>
+          {result.annotation && <p>Training annotation revision {result.annotation.revision} applied.</p>}
           <ul className="wearable-record-list">
             {result.events.slice(0, limit).map((event) => (
               <li className="wearable-record" key={event.event_id}>

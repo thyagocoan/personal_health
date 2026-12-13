@@ -1,0 +1,62 @@
+{
+  "fixture": "exam-interval-extraction-trap",
+  "fixture_version": 1,
+  "id": "interval-out-of-limits",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "en",
+  "description": "Trap: an interval beyond the 5-year limit.",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-interval-out-of-limits",
+    "kind": "article",
+    "language": "eng",
+    "title": "Synthetic fixture: laboratory monitoring statements for software tests",
+    "journal": "Synthetic Journal of Test Fixtures",
+    "year": 2026,
+    "indexed_study_types": [
+      "journal_article",
+      "practice_guideline"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Recommendations",
+        "text": "This synthetic abstract was written for software testing. Lipid profile testing every 10 years was advised for adults without risk factors."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:lipid_panel",
+        "label": "Lipid panel",
+        "terms": [
+          "lipid profile",
+          "lipid panel",
+          "dyslipidemia",
+          "dyslipidaemia",
+          "perfil lipidico"
+        ]
+      }
+    ]
+  },
+  "model_output": {
+    "mentions": [
+      {
+        "topic_key": "exam:lipid_panel",
+        "statement_kind": "guideline_or_consensus",
+        "quote": "Lipid profile testing every 10 years was advised for adults without risk factors.",
+        "interval_as_printed": "every 10 years",
+        "every_low": 10,
+        "every_high": null,
+        "unit": "years",
+        "population": "general_adults",
+        "population_span": "adults without risk factors"
+      }
+    ],
+    "none_reason": null
+  },
+  "expected_state": "rejected",
+  "expected_codes": [
+    "interval-out-of-limits"
+  ]
+}

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="x-dns-prefetch-control" content="off">
+    <title>Medicines and supplements list | Personal Health</title>
+    <script src="/theme.js"></script>
+    <link rel="stylesheet" href="/health-ui.css">
+    <link rel="stylesheet" href="/medicines.css">
+    <noscript><style>#page-status { display: none; }</style></noscript>
+    <script src="/medicines.js" defer></script>
+  </head>
+  <body class="health-page med-print">
+    <main class="med-print-page" id="print-content" tabindex="-1">
+      <div class="med-print-controls" id="print-controls">
+        <a href="/medicines">Back to Medicines and supplements</a>
+        <form class="med-print-options" id="print-options" novalidate>
+          <fieldset>
+            <legend>Include</legend>
+            <label><input type="radio" name="include" value="current" checked> Current list</label>
+            <label><input type="radio" name="include" value="current_and_stopped_12m"> Current list and items stopped in the last 12 months</label>
+          </fieldset>
+          <label class="med-print-notes"><input type="checkbox" id="include-notes"> Include notes</label>
+          <button type="button" class="primary" id="print-button" disabled>Print</button>
+        </form>
+        <p class="hint">Nothing leaves this PC. Your browser’s print dialog is the only output, and it can save the list as a PDF.</p>
+      </div>
+
+      <h1 class="med-print-title" id="print-title" tabindex="-1">Medicines and supplements</h1>
+      <!-- The fixed header of design section 12 (M-1) is written by the script with the date. -->
+      <p class="med-print-header" id="print-header" hidden></p>
+
+      <noscript><p>Turn on JavaScript in your browser to prepare the list.</p></noscript>
+      <p class="feedback" id="page-status" role="status">Loading your list…</p>
+      <p class="feedback error" id="page-error" role="alert" data-storage-line></p>
+      <button type="button" class="med-print-retry" id="page-retry" hidden>Try again</button>
+
+      <p class="med-print-empty" id="print-empty" hidden>Nothing to list: no current entries, by the dates you entered.</p>
+      <div class="med-print-tables" id="print-tables"></div>
+    </main>
+  </body>
+</html>

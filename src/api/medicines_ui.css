@@ -1,0 +1,292 @@
+/* Medicines and supplements (EXT-19): the list page and its print view. Tokens from
+   health-ui.css only; light and dark come from theme.js. Neutral styling throughout: no colour
+   here says good or bad. */
+
+/* ----- List page ------------------------------------------------------------------------- */
+
+.med-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1rem;
+}
+.med-head .health-page-heading { min-width: 0; overflow-wrap: anywhere; }
+.med-head-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+/* A link that reads as the tinted pill buttons of health-ui.css. */
+.med-link-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.5rem;
+  padding: .45rem 1rem;
+  border-radius: var(--radius-pill);
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+  font-size: .875rem;
+  font-weight: var(--weight-semibold);
+  line-height: 1.25;
+  text-decoration: none;
+}
+.med-link-button:hover { background: var(--accent-tint-hover); }
+
+.med-intro .med-notice {
+  max-width: 70ch;
+  margin-top: 1rem;
+  padding: .7rem .9rem;
+  border: 1px solid var(--border);
+  border-left: .25rem solid var(--cat-neutral);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: .95rem;
+}
+.med-intro .med-scope { margin-top: .6rem; font-size: .9rem; }
+
+#page-retry { margin: .25rem 0 1rem; }
+.med-empty { margin-top: .5rem; color: var(--text-muted); }
+
+.med-groups { display: grid; gap: 1.5rem; min-width: 0; }
+.med-group { min-width: 0; }
+.med-group-title {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding-bottom: .5rem;
+  border-bottom: 1px solid var(--border);
+}
+.med-count {
+  display: inline-block;
+  min-width: 1.6rem;
+  padding: 0 .45rem;
+  border-radius: var(--radius-pill);
+  background: var(--cat-neutral-tint);
+  color: var(--text);
+  font-size: .8rem;
+  font-weight: var(--weight-semibold);
+  line-height: 1.6;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.med-group-summary { display: flex; align-items: center; gap: .5rem; }
+.med-group-collapsed > .med-cards { margin-top: .75rem; }
+
+.med-cards { display: grid; gap: .75rem; margin: .75rem 0 0; padding: 0; list-style: none; }
+.med-card { display: grid; gap: .6rem; overflow-wrap: anywhere; }
+.med-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; min-width: 0; }
+.med-card-title { min-width: 0; }
+.med-card-name { font-size: 1.1rem; }
+.med-card-name:focus:not(:focus-visible) { outline: none; }
+.med-card-sub { margin-top: .1rem; color: var(--text-muted); font-size: .9rem; }
+.med-dates { font-size: .95rem; font-variant-numeric: tabular-nums; }
+.med-card-more { display: grid; gap: .75rem; min-width: 0; }
+
+.med-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem 1.25rem;
+  padding: .7rem .85rem;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+.med-field { min-width: 0; }
+.med-field dt { color: var(--text-muted); font-size: .8rem; font-weight: var(--weight-semibold); }
+.med-field dd { margin: .1rem 0 0; font-size: 1rem; white-space: pre-wrap; }
+.med-missing { color: var(--text-muted); font-style: italic; }
+.med-dose-count { font-size: .95rem; font-variant-numeric: tabular-nums; }
+.med-label { color: var(--text-muted); font-size: .8rem; font-weight: var(--weight-semibold); }
+.med-notes-text { margin-top: .1rem; white-space: pre-wrap; }
+
+.med-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.med-doses-panel { display: grid; gap: .5rem; padding-top: .5rem; border-top: 1px solid var(--border); }
+.med-doses-panel .feedback { margin: 0; }
+.med-doses-status:focus:not(:focus-visible) { outline: none; }
+.med-dose-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.med-dose { display: grid; gap: .15rem; padding: .55rem 0; border-top: 1px solid var(--border); }
+.med-dose:first-child { border-top: 0; }
+.med-dose-when { font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
+.med-dose-when:focus:not(:focus-visible) { outline: none; }
+.med-dose-amount, .med-dose-note { font-size: .92rem; white-space: pre-wrap; }
+.med-dose-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .25rem; }
+.med-dose-actions button { min-height: 2.25rem; padding: .3rem .85rem; }
+.med-doses-more, .med-doses-retry { justify-self: start; }
+
+/* Narrow screens: each card shows its name, form and dates line, and opens on tap. */
+.med-card-toggle { flex: none; }
+@media (min-width: 36rem) {
+  .med-page .med-card-toggle { display: none; }
+}
+@media (max-width: 35.99rem) {
+  .med-card[data-open="false"] .med-card-more { display: none; }
+  .med-fields { grid-template-columns: minmax(0, 1fr); }
+  .med-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .med-actions button { width: 100%; }
+  .med-head-actions { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ----- Dialogs ----------------------------------------------------------------------------- */
+
+.med-dialog {
+  width: min(40rem, calc(100vw - 1rem));
+  max-width: none;
+  max-height: calc(100dvh - 1rem);
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.med-dialog::backdrop { background: #00000066; }
+.med-confirm { width: min(30rem, calc(100vw - 1rem)); }
+.med-form { display: grid; gap: .85rem; padding: clamp(1rem, 3vw, 1.5rem); }
+.med-form > h2:focus:not(:focus-visible) { outline: none; }
+.med-form .feedback { margin: 0; }
+.med-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.med-form legend { margin-bottom: .3rem; padding: 0; font-size: .875rem; font-weight: var(--weight-semibold); }
+.med-optional { color: var(--text-muted); font-weight: var(--weight-regular); }
+.med-inline-button { justify-self: start; }
+.med-dialog-actions { display: flex; flex-wrap: wrap; gap: .5rem; padding-top: .25rem; }
+#editor-reload, #dose-reload { justify-self: start; }
+
+/* Segmented controls (Apple style): radios inside a pill track. */
+.med-seg {
+  display: grid;
+  gap: 2px;
+  padding: 2px;
+  border-radius: .7rem;
+  background: var(--surface-3);
+}
+.med-seg-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.med-seg-many { grid-template-columns: repeat(auto-fill, minmax(6.4rem, 1fr)); }
+.med-seg label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 2.4rem;
+  padding: .3rem .5rem;
+  border: 1px solid transparent;
+  border-radius: .58rem;
+  color: var(--text);
+  font-size: .875rem;
+  font-weight: var(--weight-medium);
+  text-align: center;
+  cursor: pointer;
+}
+.med-seg label:hover { background: var(--surface-2); }
+.med-seg input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.med-seg label:has(input:checked) {
+  border-color: var(--border-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  font-weight: var(--weight-semibold);
+}
+.med-seg label:has(input:focus-visible) { outline: .16rem solid var(--focus); outline-offset: .1rem; }
+.med-seg-field.is-invalid .med-seg { box-shadow: 0 0 0 2px var(--status-error); }
+.med-seg-fallback { display: none; }
+@media (max-width: 22.49rem) {
+  .med-seg-field { display: none; }
+  .med-seg-fallback { display: grid; }
+}
+
+/* ----- Print view (design 3.6) -------------------------------------------------------------- */
+
+.med-print { background: var(--bg); }
+.med-print-page {
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 3vw, 2.5rem) clamp(.85rem, 3vw, 2.5rem) 3rem;
+  overflow-wrap: anywhere;
+}
+.med-print-page:focus { outline: none; }
+.med-print-controls {
+  display: grid;
+  gap: .75rem;
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.med-print-options { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem 1.5rem; }
+.med-print-options fieldset { display: grid; gap: .35rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.med-print-options legend { margin-bottom: .25rem; padding: 0; font-size: .875rem; font-weight: var(--weight-semibold); }
+.med-print-options label { display: flex; align-items: flex-start; gap: .45rem; font-weight: var(--weight-regular); }
+.med-print-options input { margin-top: .3rem; }
+.med-print-title { margin: 0; font-size: var(--text-2xl); letter-spacing: -.02em; }
+.med-print-title:focus:not(:focus-visible) { outline: none; }
+.med-print-header { margin-top: .35rem; color: var(--text); }
+.med-print .storage-notice { margin-top: 1rem; }
+.med-print-empty { margin-top: 1rem; color: var(--text-muted); }
+.med-print-tables { display: grid; gap: 1.5rem; margin-top: 1.25rem; }
+.med-print-group h2 { margin-bottom: .5rem; font-size: 1.1rem; }
+.med-print-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  font-size: .9rem;
+}
+.med-print-table :is(th, td) {
+  padding: .45rem .55rem;
+  border: 1px solid var(--border-strong);
+  text-align: left;
+  vertical-align: top;
+  white-space: pre-wrap;
+  /* Break a word only when it cannot fit at all, so short words such as "Medicine" stay whole. */
+  overflow-wrap: break-word;
+}
+.med-print-table thead th { background: var(--surface-2); font-size: .8rem; }
+.med-print-table tbody th { font-weight: var(--weight-semibold); }
+
+/* A narrow screen stacks each row; printing always uses the table. */
+@media screen and (max-width: 47.99rem) {
+  .med-print-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .med-print-table, .med-print-table tbody, .med-print-table tr { display: block; }
+  .med-print-table tr { margin-bottom: .75rem; border: 1px solid var(--border-strong); border-radius: var(--radius-md); overflow: hidden; }
+  .med-print-table :is(th, td) {
+    display: grid;
+    grid-template-columns: minmax(0, 9rem) minmax(0, 1fr);
+    gap: .6rem;
+    border: 0;
+    border-top: 1px solid var(--border);
+  }
+  .med-print-table tbody tr > :first-child { border-top: 0; }
+  .med-print-table tbody :is(th, td)::before {
+    content: attr(data-label);
+    color: var(--text-muted);
+    font-size: .8rem;
+    font-weight: var(--weight-semibold);
+  }
+}
+
+@media print {
+  @page { margin: 14mm; }
+  :root, :root[data-theme="dark"] { color-scheme: light; }
+  .med-print, .med-print * {
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+  }
+  .med-print-controls, .med-print #page-status, .med-print #page-retry, .med-print .storage-notice { display: none !important; }
+  .med-print-page { max-width: none; padding: 0; }
+  .med-print-title { font-size: 16pt; }
+  .med-print-header { font-size: 10pt; }
+  .med-print-table { font-size: 9pt; }
+  .med-print-table :is(th, td) { border-color: #555555 !important; padding: 3pt 4pt; }
+  .med-print-table thead { display: table-header-group; }
+  .med-print-table tr { break-inside: avoid; }
+  .med-print-group h2 { font-size: 12pt; break-after: avoid; }
+}

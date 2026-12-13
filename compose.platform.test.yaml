@@ -1,0 +1,65 @@
+# Rehearsal and test overlay (CONTAINER_PLATFORM.md 2.7 and 14; CONT-16, CONT-17, CONT-24).
+# Synthetic data only. Use it ONLY together with compose.platform.yaml and a throwaway
+# env file, project name and host folder:
+#
+#   docker compose -p phi-cont-check --env-file <tmp>\test.env `
+#     -f compose.platform.yaml -f compose.platform.test.yaml up -d --build --wait
+#   ...
+#   docker compose -p phi-cont-check --env-file <tmp>\test.env `
+#     -f compose.platform.yaml -f compose.platform.test.yaml down -v
+#
+# What it changes:
+#   - the project name is phi-cont-check (never personal-health-local), so every volume is
+#     the test project's own; -p overrides it again for parallel runs;
+#   - every service gets PHI_DATA_CLASS=test, and init writes identity class `test`;
+#   - the platform.selftest kinds are registered and runnable (PHI_PLATFORM_SELFTEST=1);
+#   - legacy import stays as the other files set it: off with compose.platform.yaml alone, on
+#     when the migration rehearsal (CONT-17) also passes compose.platform.migrate.yaml;
+#   - the receiver certificate is issued for 127.0.0.1 and the relay publishes on 127.0.0.1
+#     only (no LAN binding);
+#   - the two published ports come from PHI_TEST_DASHBOARD_PORT and PHI_TEST_RECEIVER_PORT,
+#     which must be set (never 3110, 8743 or 8745: the owner's live services hold them).
+#
+# The test env file must also set PHI_REV, PHI_CHECKOUT, PHI_TZ, PHI_RECEIVER_IP=127.0.0.1,
+# PHI_BACKUP_ROOT (a temporary folder outside the checkout) and PHI_NET_PREFIX=10.250.31 (the
+# recommended rehearsal /24; the real stack defaults to 10.229.31, so the two never collide).
+# If 10.250.31 is taken on the PC, pick another free private /24 that is not the real stack's.
+name: phi-cont-check
+
+x-test-env: &test-env
+  PHI_DATA_CLASS: test
+  PHI_PLATFORM_SELFTEST: "1"
+
+services:
+  init-secrets:
+    environment:
+      <<: *test-env
+      PHI_RECEIVER_IP: 127.0.0.1
+  init:
+    environment:
+      <<: *test-env
+      PHI_RECEIVER_IP: 127.0.0.1
+  egress-proxy:
+    environment: *test-env
+  receiver-relay:
+    environment: *test-env
+    ports: !override
+      - target: 8743
+        host_ip: 127.0.0.1
+        published: "${PHI_TEST_RECEIVER_PORT:?Set PHI_TEST_RECEIVER_PORT (not 8743)}"
+        protocol: tcp
+  dashboard:
+    environment:
+      <<: *test-env
+      PHI_PUBLIC_PORT: "${PHI_TEST_DASHBOARD_PORT:?Set PHI_TEST_DASHBOARD_PORT (not 3110)}"
+    ports: !override
+      - target: 3110
+        host_ip: 127.0.0.1
+        published: "${PHI_TEST_DASHBOARD_PORT:?Set PHI_TEST_DASHBOARD_PORT (not 3110)}"
+        protocol: tcp
+  receiver:
+    environment: *test-env
+  research-worker:
+    environment: *test-env
+  health-worker:
+    environment: *test-env

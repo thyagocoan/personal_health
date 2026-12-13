@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="x-dns-prefetch-control" content="off">
+    <title>Workout | Personal Health</title>
+    <script src="/theme.js"></script>
+    <link rel="stylesheet" href="/health-ui.css">
+    <link rel="stylesheet" href="/workout.css">
+    <noscript><style>#page-status { display: none; }</style></noscript>
+    <script src="/workout-icons.js" defer></script>
+    <script src="/workout-map.js" defer></script>
+    <script src="/workout.js" defer></script>
+  </head>
+  <body class="health-page workout-page">
+    <a class="health-skip-link" href="#workout-content">Skip to content</a>
+    <div class="health-workspace">
+      <aside class="health-sidebar">
+        <div class="health-sidebar-top">
+          <a class="health-wordmark" href="/">Personal Health</a>
+          <button type="button" class="health-menu-toggle" aria-expanded="false" aria-controls="health-nav-panel" hidden>Menu</button>
+        </div>
+        <div class="health-nav-panel" id="health-nav-panel">
+          <nav class="health-category-links" aria-label="Health sections">
+            <a href="/#overview">Overview</a>
+            <a href="/health">Health stats</a>
+            <a href="/#cardiovascular">Cardiovascular</a>
+            <a href="/panels">Blood panels</a>
+            <a href="/#training" aria-current="page">Training</a>
+            <a href="/#sleep">Sleep</a>
+            <a href="/#body-composition">Body composition</a>
+            <a href="/nutrition">Nutrition</a>
+            <a href="/records">Medical records</a>
+            <a href="/timeline">Timeline</a>
+            <a href="/medicines">Medicines</a>
+            <a href="/research">Research</a>
+            <a href="/askme">Ask me</a>
+            <a href="/#data-sources">Data sources</a>
+            <a href="/profile">Profile</a>
+            <a href="/system">System</a>
+          </nav>
+          <div class="health-theme-switch" role="group" aria-labelledby="health-theme-label" aria-describedby="health-theme-note" hidden>
+            <span class="health-theme-label" id="health-theme-label">Appearance</span>
+            <span class="visually-hidden" id="health-theme-note">Auto follows the Windows light or dark setting.</span>
+            <div class="health-theme-options">
+              <button type="button" class="health-theme-option" data-theme-choice="auto" aria-pressed="false">Auto</button>
+              <button type="button" class="health-theme-option" data-theme-choice="light" aria-pressed="false">Light</button>
+              <button type="button" class="health-theme-option" data-theme-choice="dark" aria-pressed="false">Dark</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+      <main class="health-content" id="workout-content" tabindex="-1">
+        <a class="workout-back" href="/#training">Training</a>
+        <header class="workout-header" id="workout-header">
+          <span class="health-icon-chip workout-chip workout-chip-large" data-category="activity" id="workout-chip" aria-hidden="true"></span>
+          <div class="workout-heading-text">
+            <h1 class="health-page-heading" id="workout-title" tabindex="-1">Workout</h1>
+            <p class="workout-when" id="workout-when"></p>
+            <p class="workout-source" id="workout-source"></p>
+          </div>
+        </header>
+
+        <noscript><p class="health-card">Turn on JavaScript in your browser to see this workout.</p></noscript>
+        <p class="feedback" id="page-status" role="status">Loading workout…</p>
+        <p class="feedback error" id="page-error" role="alert"></p>
+        <button type="button" id="page-retry" hidden>Try again</button>
+
+        <div class="workout-body" id="workout-body" hidden>
+          <p class="workout-state" id="workout-state" hidden></p>
+
+          <section class="health-card" aria-labelledby="summary-title">
+            <h2 id="summary-title">Summary</h2>
+            <dl class="workout-tiles" id="summary-tiles"></dl>
+          </section>
+
+          <section class="health-card workout-map-card" id="map-section" aria-labelledby="map-title" hidden>
+            <h2 id="map-title">Route</h2>
+            <div class="workout-map-consent" id="map-consent" hidden>
+              <p class="workout-map-notice" id="map-notice">Map images for this area load from OpenStreetMap, which sees each request. It receives your IP address, browser details, the time and the map area shown, but not the route line or any health data. At the default zoom limit that area is a block a few kilometres across. Repeated views of routes near home can show roughly where home is, within about 0.5–1 km.</p>
+              <div class="workout-map-actions">
+                <button type="button" id="map-show" aria-describedby="map-notice" hidden>Show map</button>
+                <button type="button" id="map-hide" hidden>Hide map</button>
+                <a href="/profile#training" id="map-profile-link">Map setting in Profile</a>
+              </div>
+            </div>
+            <p class="workout-map-line" id="map-line" tabindex="-1" hidden></p>
+            <div id="map-mount"></div>
+            <p class="workout-missing-note" id="map-missing" hidden></p>
+          </section>
+
+          <section class="health-card" id="heart-section" aria-labelledby="heart-title">
+            <h2 class="health-section-title" id="heart-title"><span class="health-icon-chip" data-category="heart" data-icon="heart" aria-hidden="true"></span>Heart rate</h2>
+            <div id="heart-body"></div>
+          </section>
+
+          <section class="health-card" id="pace-section" aria-labelledby="pace-title">
+            <h2 id="pace-title">Pace</h2>
+            <div id="pace-body"></div>
+          </section>
+
+          <section class="health-card" id="elevation-section" aria-labelledby="elevation-title">
+            <h2 id="elevation-title">Elevation</h2>
+            <div id="elevation-body"></div>
+          </section>
+
+          <section class="health-card" id="splits-section" aria-labelledby="splits-title">
+            <h2 id="splits-title">Splits, segments and laps</h2>
+            <div id="splits-body"></div>
+          </section>
+
+          <section class="health-card" id="events-section" aria-labelledby="events-title">
+            <h2 id="events-title">Events</h2>
+            <div id="events-body"></div>
+          </section>
+
+          <section class="health-card" id="source-section" aria-labelledby="source-title">
+            <h2 id="source-title">Source</h2>
+            <div id="source-body"></div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>

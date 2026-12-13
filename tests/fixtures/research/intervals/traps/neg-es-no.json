@@ -1,0 +1,61 @@
+{
+  "fixture": "exam-interval-extraction-trap",
+  "fixture_version": 1,
+  "id": "neg-es-no",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "es",
+  "description": "B2 trap: the statement advises against or doubts the interval (cue 'no').",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-neg-es-no",
+    "kind": "article",
+    "language": "spa",
+    "title": "Synthetic fixture: laboratory monitoring statements for software tests",
+    "journal": "Synthetic Journal of Test Fixtures",
+    "year": 2026,
+    "indexed_study_types": [
+      "journal_article",
+      "practice_guideline"
+    ],
+    "is_preprint": false,
+    "abstract": [
+      {
+        "section": "Texto",
+        "text": "Este resumen sintético se redactó para pruebas de software. La determinación de vitamina D cada 12 meses no está indicada en adultos sanos."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:vitamin_d",
+        "label": "25-OH vitamin D",
+        "terms": [
+          "vitamin d",
+          "25-hydroxyvitamin d",
+          "25(oh)d",
+          "vitamina d"
+        ]
+      }
+    ]
+  },
+  "model_output": {
+    "mentions": [
+      {
+        "topic_key": "exam:vitamin_d",
+        "statement_kind": "guideline_or_consensus",
+        "quote": "La determinación de vitamina D cada 12 meses no está indicada en adultos sanos.",
+        "interval_as_printed": "cada 12 meses",
+        "every_low": 12,
+        "every_high": null,
+        "unit": "months",
+        "population": "general_adults",
+        "population_span": "adultos sanos"
+      }
+    ],
+    "none_reason": null
+  },
+  "expected_state": "rejected",
+  "expected_codes": [
+    "negation-cue"
+  ]
+}

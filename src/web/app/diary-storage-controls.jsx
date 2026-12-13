@@ -9,17 +9,19 @@ const messages = {
   revision_conflict: "This diary has changed. Reopen it before saving.",
 }
 
-export default function DiaryStorageControls({ token, request, draft, busy, onLoad, onNew, onDay }) {
+// `busy` is shared with the diary panel: `onBusy` reports this component's own requests so
+// the panel's controls are disabled while a diary is being saved or opened, and vice versa.
+export default function DiaryStorageControls({ token, request, draft, busy, onBusy, onLoad, onNew, onDay }) {
   const [currentId, setCurrentId] = useState("")
   const [revision, setRevision] = useState(0)
   const [lookupId, setLookupId] = useState("")
-  const [pending, setPending] = useState(false)
   const [message, setMessage] = useState("")
   const [error, setError] = useState("")
 
   async function persist(event) {
     event.preventDefault()
-    setPending(true)
+    if (busy) return
+    onBusy(true)
     setError("")
     setMessage("")
     const id = currentId || crypto.randomUUID()
@@ -37,13 +39,14 @@ export default function DiaryStorageControls({ token, request, draft, busy, onLo
     } catch (failure) {
       setError(failure.message)
     } finally {
-      setPending(false)
+      onBusy(false)
     }
   }
 
   async function reopen(event) {
     event.preventDefault()
-    setPending(true)
+    if (busy) return
+    onBusy(true)
     setError("")
     setMessage("")
     try {
@@ -56,7 +59,7 @@ export default function DiaryStorageControls({ token, request, draft, busy, onLo
     } catch (failure) {
       setError(failure.message)
     } finally {
-      setPending(false)
+      onBusy(false)
     }
   }
 
@@ -67,8 +70,8 @@ export default function DiaryStorageControls({ token, request, draft, busy, onLo
         <form onSubmit={persist}>
           <label htmlFor="diary-day">Diary date</label>
           <input id="diary-day" type="date" value={draft.day} onChange={(event) => onDay(event.target.value)} required />
-          <button type="submit" disabled={busy || pending || !draft.entries.length}>Save diary</button>
-          <button type="button" disabled={busy || pending} onClick={() => {
+          <button type="submit" disabled={busy || !draft.entries.length}>Save diary</button>
+          <button type="button" disabled={busy} onClick={() => {
             setCurrentId("")
             setRevision(0)
             setLookupId("")
@@ -80,7 +83,7 @@ export default function DiaryStorageControls({ token, request, draft, busy, onLo
         <form onSubmit={reopen}>
           <label htmlFor="saved-diary-id">Saved diary ID</label>
           <input id="saved-diary-id" value={lookupId} onChange={(event) => setLookupId(event.target.value)} required maxLength={36} />
-          <button type="submit" disabled={busy || pending}>Open diary</button>
+          <button type="submit" disabled={busy}>Open diary</button>
         </form>
       </div>
       {message && <p role="status">{message}</p>}

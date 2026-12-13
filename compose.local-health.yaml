@@ -1,0 +1,156 @@
+# RETIRED FOR THE REAL PROJECT (CONT-20, CONTAINER_PLATFORM.md decision C5). Since the container
+# cutover, `personal-health-local` is the container platform (compose.platform.yaml uses the same
+# project name and volumes). NEVER run this file under that name: it would recreate postgres and
+# qdrant with the old settings and orphan the platform's services. `scripts/local_storage.py start`
+# refuses when the platform owns the project, and health.cmd no longer starts storage. This file
+# stays for tests and rehearsals under their own `phi-test-*` project names. Control the real
+# system from http://127.0.0.1:3110/system.
+#
+# Local companion storage (ADR-015, docs/architecture/LOCAL_STORAGE.md section 1).
+# Holds REAL health data when run under the project name `personal-health-local`.
+#
+# Credentials and ports come only from the profile directory, never from this file:
+#   uv run --locked python -m scripts.local_storage init
+#   docker compose --env-file <profile>\storage\compose.env -p personal-health-local `
+#       -f compose.local-health.yaml up -d --wait
+#
+# Tests and rehearsals MUST pass their own -p and --env-file (a throwaway profile):
+# volumes are named per project, so another project name never touches real data.
+# `down -v` deletes the volumes and therefore every record; never run it against
+# `personal-health-local` without a verified backup.
+#
+# Start-up order: the two services are independent (no depends_on). Each reports
+# healthy only when it accepts connections on its TCP port; `up -d --wait` returns
+# when both are healthy. The host dashboard and receiver retry and spool until then
+# (LOCAL_STORAGE.md 1.4).
+name: personal-health-local
+
+# Shown by `docker compose -f compose.local-health.yaml config`, so the refusal is visible there too.
+x-retired: >-
+  RETIRED for the real project personal-health-local (CONT-20): it is the container platform now.
+  Do not run this file under that name; use http://127.0.0.1:3110/system. Tests and rehearsals
+  pass their own phi-test-* project name.
+
+x-logging: &logging
+  driver: local
+  options: { max-size: 10m, max-file: "3" }
+
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:742f40ea20b9ff2ff31db5458d127452988a2164df9e17441e191f3b72252193
+    entrypoint: ["/bin/sh", "/usr/local/bin/prepare-postgres.sh"]
+    command:
+      - postgres
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - max_connections=30
+      - -c
+      - max_wal_size=512MB
+      - -c
+      - log_statement=none
+      - -c
+      - log_min_duration_statement=-1
+      - -c
+      - log_parameter_max_length=0
+      - -c
+      - log_parameter_max_length_on_error=0
+      # Keep row values out of the server log: no DETAIL/CONTEXT ("Failing row
+      # contains ...") and no statement text after an error.
+      - -c
+      - log_error_verbosity=terse
+      - -c
+      - log_min_error_statement=panic
+    environment:
+      POSTGRES_DB: phi_local
+      POSTGRES_USER: postgres
+      POSTGRES_INITDB_ARGS: --data-checksums --auth-host=scram-sha-256
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+    secrets: [postgres_admin_password, migrator_password, app_password]
+    read_only: true
+    tmpfs:
+      - /run/db-credentials:mode=0700
+      - /var/run/postgresql
+      - /tmp
+    shm_size: 256m
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
+    dns: [127.0.0.1]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infrastructure/local-health/prepare-postgres.sh:/usr/local/bin/prepare-postgres.sh:ro
+      - ./infrastructure/local-health/init-roles.sh:/docker-entrypoint-initdb.d/01-roles.sh:ro
+    ports:
+      - "127.0.0.1:${PHI_LOCAL_PG_PORT:?Run scripts/local_storage.py init and pass --env-file}:5432"
+    healthcheck:
+      # -h 127.0.0.1: the image's first-run initialisation listens on the socket only,
+      # so this passes only once roles exist and the real server is up.
+      test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-U", "phi_app", "-d", "phi_local"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 60s
+      start_interval: 1s
+    restart: unless-stopped
+    logging: *logging
+    networks: [postgres]
+
+  qdrant:
+    # The `-unprivileged` build of v1.20.3 (runs as uid 1000; RESEARCH-01, RT13).
+    # Multi-arch index digest, verified 2026-12-11 with `docker buildx imagetools inspect`.
+    image: qdrant/qdrant:v1.20.3-unprivileged@sha256:0a1e0b01002a7d5d4f5f4d8a6e04ab2df7ae42f796ff1483e2dfc4b8c2aa0dc3
+    entrypoint: ["/bin/sh", "/usr/local/bin/start-qdrant.sh"]
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
+      QDRANT__SERVICE__ENABLE_STATIC_CONTENT: "false"
+      QDRANT__SERVICE__ENABLE_CORS: "false"
+      QDRANT__SERVICE__HOST: 0.0.0.0
+      QDRANT_INIT_FILE_PATH: /tmp/.qdrant-initialized
+    secrets: [qdrant_api_key, qdrant_read_key]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    dns: [127.0.0.1]
+    volumes:
+      - qdrant:/qdrant/storage
+      - qdrant-snapshots:/qdrant/snapshots
+      - ./infrastructure/local-health/start-qdrant.sh:/usr/local/bin/start-qdrant.sh:ro
+    ports:
+      # HTTP only. gRPC (6334) stays unpublished.
+      - "127.0.0.1:${PHI_LOCAL_QDRANT_PORT:?Run scripts/local_storage.py init and pass --env-file}:6333"
+    healthcheck:
+      # /readyz needs no API key. The image has bash but neither curl nor wget.
+      test:
+        - CMD
+        - bash
+        - -c
+        - exec 3<>/dev/tcp/127.0.0.1/6333 && printf 'GET /readyz HTTP/1.0\r\n\r\n' >&3 && head -n 1 <&3 | grep -q ' 200 '
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 60s
+      start_interval: 1s
+    restart: unless-stopped
+    logging: *logging
+    networks: [qdrant]
+
+volumes:
+  # Compose prefixes these with the project name, e.g. personal-health-local_pgdata.
+  pgdata: {}
+  qdrant: {}
+  qdrant-snapshots: {}
+
+networks:
+  # One network per service: Qdrant cannot reach PostgreSQL and vice versa.
+  postgres: { enable_ipv6: false }
+  qdrant: { enable_ipv6: false }
+
+secrets:
+  postgres_admin_password:
+    file: ${PHI_LOCAL_SECRET_ROOT:?Run scripts/local_storage.py init and pass --env-file}/postgres-admin-password
+  migrator_password: { file: "${PHI_LOCAL_SECRET_ROOT}/migrator-password" }
+  app_password: { file: "${PHI_LOCAL_SECRET_ROOT}/app-password" }
+  qdrant_api_key: { file: "${PHI_LOCAL_SECRET_ROOT}/qdrant-api-key" }
+  qdrant_read_key: { file: "${PHI_LOCAL_SECRET_ROOT}/qdrant-read-key" }

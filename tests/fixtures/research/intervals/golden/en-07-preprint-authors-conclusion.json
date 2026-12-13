@@ -1,0 +1,98 @@
+{
+  "fixture": "exam-interval-extraction-golden",
+  "fixture_version": 1,
+  "id": "en-07",
+  "synthetic": true,
+  "notice": "Invented text for software tests. Not a real publication, not health guidance.",
+  "language": "en",
+  "case": "positive",
+  "tags": [
+    "preprint",
+    "authors_conclusion",
+    "dash_monthly_form",
+    "treatment_population",
+    "one_quote_two_topics"
+  ],
+  "description": "Preprint with the UK form '3–6-monthly' (en dash); one sentence names two listed tests, each followed by its own interval, so two mentions share a quote and no other test lies between a test and its interval (ER2).",
+  "topic_queries_version": "2026-12-11.1",
+  "item": {
+    "canonical_key": "doi:10.5555/phi-intervals-en-07",
+    "kind": "preprint",
+    "language": "eng",
+    "title": "Synthetic fixture: Potassium and creatinine during spironolactone treatment in older adults with heart failure, a cohort analysis",
+    "journal": "medRxiv",
+    "year": 2026,
+    "indexed_study_types": [
+      "preprint"
+    ],
+    "is_preprint": true,
+    "abstract": [
+      {
+        "section": "Abstract",
+        "text": "This synthetic preprint abstract was written for software testing and has not been peer reviewed. We analysed routinely collected laboratory data from 2,150 older adults taking spironolactone for heart failure. Our findings support checking serum potassium 3–6-monthly and serum creatinine 3–6-monthly in older adults taking spironolactone for heart failure."
+      }
+    ],
+    "exam_topics": [
+      {
+        "topic_key": "exam:potassium",
+        "label": "Potassium",
+        "terms": [
+          "serum potassium",
+          "plasma potassium",
+          "hyperkalemia",
+          "hyperkalaemia",
+          "hypokalemia",
+          "hypokalaemia"
+        ]
+      },
+      {
+        "topic_key": "exam:creatinine",
+        "label": "Creatinine",
+        "terms": [
+          "serum creatinine",
+          "plasma creatinine",
+          "creatinina"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "mentions": [
+      {
+        "topic_key": "exam:potassium",
+        "statement_kind": "authors_conclusion",
+        "quote": "Our findings support checking serum potassium 3–6-monthly and serum creatinine 3–6-monthly in older adults taking spironolactone for heart failure.",
+        "interval_as_printed": "3–6-monthly",
+        "every_low": 3,
+        "every_high": 6,
+        "unit": "months",
+        "population": "people_on_a_treatment",
+        "population_span": "older adults taking spironolactone for heart failure"
+      },
+      {
+        "topic_key": "exam:creatinine",
+        "statement_kind": "authors_conclusion",
+        "quote": "Our findings support checking serum potassium 3–6-monthly and serum creatinine 3–6-monthly in older adults taking spironolactone for heart failure.",
+        "interval_as_printed": "3–6-monthly",
+        "every_low": 3,
+        "every_high": 6,
+        "unit": "months",
+        "population": "people_on_a_treatment",
+        "population_span": "older adults taking spironolactone for heart failure"
+      }
+    ],
+    "none_reason": null
+  },
+  "expected_locations": [
+    {
+      "part": "abstract",
+      "part_ordinal": 0,
+      "quote_offset": 211
+    },
+    {
+      "part": "abstract",
+      "part_ordinal": 0,
+      "quote_offset": 211
+    }
+  ]
+}
