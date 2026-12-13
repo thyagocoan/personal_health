@@ -13,6 +13,8 @@ runtime. [Model card](https://developers.google.com/health-ai-developer-foundati
 · [Checkpoint](https://huggingface.co/google/medgemma-2-E4B-it)
 · [HAI-DEF terms](https://developers.google.com/health-ai-developer-foundations/terms)
 
+The selected first live run uses the [LiteRT-LM Windows benchmark](MEDGEMMA_LITERT_WINDOWS.md). It tests the pinned quantized bundle separately from the canonical model weights.
+
 For an approved runtime, pass `--runtime-url http://127.0.0.1:PORT` and
 `--model-revision CHECKPOINT_COMMIT_SHA`. The runtime must expose an OpenAI-compatible
 chat completion endpoint and load the declared revision. Record runtime version and
